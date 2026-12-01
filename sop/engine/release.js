@@ -107,6 +107,116 @@ const ENGINE_RELEASE = (function () {
     return { released: failCount === 0, fail_count: failCount, items: items };
   }
 
+  /* stepFlags(steps, files) → { [key]: [reasons] }: the steps that stop the release, by the release check's own rules per step (items
+     3, 4, 6 and 7 above), in words for the dot of the Steps view (build 74, spec/example_say_once_74.md part 2.3). steps = the rows of
+     one revision; files = the photo files ([] when not known) */
+  const FIELD_WORD = { action: 'Action', warning: 'Warning', check: 'Check', if_fail: 'If fail', skip_if: 'Skip if', unit: 'Unit' };
+  function stepFlags(steps, files) {
+    const out = {};
+    const add = (s, why) => { (out[s.key] = out[s.key] || []).push(why); };
+    const fileNames = (files || []).map(f => String(f).split('/').pop());
+    for (const s of steps) {
+      const reads = s.step_type === 'Reading' || s.step_type === 'Hold';
+      if (reads || !empty(s.warning)) {
+        for (const f of READ_FIELDS) { if (!empty(s[f]) && String(s[f]).indexOf('[VALUE NEEDED') >= 0) { add(s, '[VALUE NEEDED] in ' + FIELD_WORD[f]); } }
+        if (reads && s.limit_status === 'Needed') { add(s, 'Limit needed'); }
+      }
+      if (!empty(s.check) && empty(s.if_fail)) { add(s, 'No If fail'); }
+      if (Array.isArray(s.photo_ref) && s.photo_ref.length) {
+        const ok = s.photo_ref.find(n => /-OK\.jpe?g$/i.test(n));
+        if (!ok) { add(s, 'No OK photo'); } else if (fileNames.indexOf(ok) < 0) { add(s, 'OK photo file missing'); }
+      }
+      if (s.step_type === 'Reading' && empty(s.unit)) { add(s, 'No unit'); }
+      if (s.step_type === 'Hold' && (empty(s.hold) || s.hold === 'N')) { add(s, 'No hold label'); }
+    }
+    return out;
+  }
+
+  /* releaseLines(tables, sopId, rev, files, accepted) → the To release list (build 74b, spec/example_to_release_74b.md part 1): one line per
+     release item in fix order (3, 4, 6, 7, 5, 2, 1, 8), then an amber line when a step has no Gujarati line (it never blocks). A line =
+     { item, state: red | green | amber, words, steps: [{ step_no, key }], parts: [text], who: [names], accepted, count, section }. Who:
+     the names in the [VALUE NEEDED: name] tags (item 3; for a limit, the owners of the step's open values needed), the preparer (items 4,
+     6, 7 and the Gujarati line), the sign lists of signersFor (items 2, 1; item 5 the approvers, who release or accept); item 8 nobody.
+     accepted = the item numbers accepted at a floor trial release (acceptedItems) */
+  const FIX_ORDER = [3, 4, 6, 7, 5, 2, 1, 8];
+  const TAG = /\[VALUE NEEDED:\s*([^\]]+?)\s*\]/g;
+  const nameOf = name => (empty(name) ? null : String(name).trim().split(/\s+/)[0].replace(/[^A-Za-z]/g, '') || null);
+  function releaseLines(tables, sopId, rev, files, accepted) {
+    const check = releaseCheck(tables, sopId, rev, files || []);
+    const rv = tables.sop_revisions.find(r => r.sop_id === sopId && r.rev === rev);
+    const steps = tables.steps.filter(s => s.sop_id === sopId && s.rev === rev).slice().sort((a, b) => a.seq - b.seq);
+    const byNo = {};
+    for (const s of steps) { if (!byNo[s.step_no]) { byNo[s.step_no] = s; } }
+    const preparer = nameOf(rv.prepared_by);
+    const signers = signersFor(rv);
+    const acc = accepted || [];
+    const add = (list, x) => { if (x && list.indexOf(x) < 0) { list.push(x); } };
+    /* the step numbers a detail names first ("9.5 check", "3.8 no hold label", "9.6"), in the order given, once each */
+    const stepsOf = names => {
+      const out = [];
+      for (const no of names) { const s = byNo[no]; if (s && !out.some(x => x.key === s.key)) { out.push({ step_no: s.step_no, key: s.key }); } }
+      return out;
+    };
+    const firstNo = d => String(d).split(' ')[0];
+    /* the open values needed linked to each step (engine/links.js), for the owners of a limit needed */
+    const vnRows = (tables.values_needed || []).filter(v => v.sop_id === sopId);
+    const sections = tables.sections.filter(s => s.sop_id === sopId && s.rev === rev);
+    const byKey = steps.length ? L.vnCounts(vnRows, steps, sections, sopId).by_key : {};
+    const vnById = {};
+    for (const v of vnRows) { vnById[v.vn_id] = v; }
+    const lines = [];
+    for (const no of FIX_ORDER) {
+      const it = check.items.find(i => i.no === no);
+      const ln = { item: no, state: it.pass ? 'green' : 'red', words: it.detail, steps: [], parts: [], who: [], accepted: acc.indexOf(no) >= 0 };
+      if (no === 7 && it.pass) { ln.words = 'Record sheet rows for sections ' + it.details.join(', '); }
+      if (!it.pass) {
+        if (no === 3) {
+          ln.words = 'Values needed in floor steps';
+          ln.steps = stepsOf(it.details.map(firstNo));
+          for (const d of it.details) {
+            const s = byNo[firstNo(d)], field = d.split(' ').slice(1).join(' ');
+            if (!s) { continue; }
+            if (field === 'limit') {
+              for (const id of byKey[s.key] || []) { const v = vnById[id]; if (v && empty(v.value)) { add(ln.who, nameOf(v.owner)); } }
+            } else {
+              let m; TAG.lastIndex = 0;
+              while ((m = TAG.exec(String(s[field] || ''))) !== null) { for (const n of m[1].split(/\s*(?:\/|,|\bor\b|\band\b)\s*/)) { add(ln.who, nameOf(n)); } }
+            }
+          }
+          if (!ln.who.length) { add(ln.who, preparer); }
+        } else if (no === 4) {
+          ln.words = 'If fail missing'; ln.steps = stepsOf(it.details); add(ln.who, preparer);
+        } else if (no === 6) {
+          /* "9.1 has no OK photo in Photo ref" names its step; "<file> missing" the step whose Photo ref names the file */
+          ln.words = 'OK photo to take';
+          const nos = it.details.map(d => (/ missing$/.test(d) && !/ has no OK photo/.test(d) ?
+            (steps.find(s => Array.isArray(s.photo_ref) && s.photo_ref.indexOf(d.replace(/ missing$/, '')) >= 0) || {}).step_no : firstNo(d)));
+          ln.steps = stepsOf(nos.filter(Boolean)); add(ln.who, preparer);
+        } else if (no === 7) {
+          ln.words = 'Record sheet'; ln.parts = it.details.slice(); ln.steps = stepsOf(it.details.map(firstNo)); add(ln.who, preparer);
+        } else if (no === 5) {
+          ln.words = it.details.length ? 'Safety items not Available' : it.detail; ln.parts = it.details.slice();
+          for (const n of signers.approved) { add(ln.who, n); }
+        } else if (no === 2 || no === 1) {
+          ln.words = no === 2 ? 'Checked by' : 'Approved by';
+          if (!/ is empty$/.test(it.detail)) { ln.parts = [it.detail]; }
+          for (const n of (no === 2 ? signers.checked : signers.approved)) { add(ln.who, n); }
+        } else if (no === 8) {
+          const walks = (tables.validation_log || []).filter(v => v.sop_id === sopId && v.rev === rev);
+          ln.words = 'Floor trial';
+          ln.parts = [walks.length ? walks.length + (walks.length === 1 ? ' walk' : ' walks') + '; 2 in a row with 0 questions needed' : 'not run'];
+        }
+      }
+      lines.push(ln);
+    }
+    const noGu = steps.filter(s => empty(s.action_gu));
+    if (noGu.length) {
+      lines.push({ item: 'gu', state: 'amber', words: 'Gujarati lines missing', steps: [], parts: [], who: preparer ? [preparer] : [], accepted: false,
+        count: noGu.length, section: noGu[0].section });
+    }
+    return lines;
+  }
+
   const TRIAL = 'Released for floor trial';
   /* releaseLabel(revStatus, check, releaseNote): the Release column; a note starting "Released for floor trial" says which kind of release */
   function releaseLabel(revStatus, check, releaseNote) {
@@ -179,7 +289,7 @@ const ENGINE_RELEASE = (function () {
   function lockText(revision) {
     if (!revision) { fail('lockText', 'no revision'); }
     if (revision.status !== 'Released' && revision.status !== 'Superseded') { return null; }
-    return revision.rev + ' is ' + revision.status + ': make a new revision on the Header tab to change it.';
+    return revision.rev + ' is ' + revision.status + ': make a new revision on the About tab to change it.';
   }
 
   /* signRevision(revision, sign, ctx) → { refusals } or { revision, history }; sign = { role: checked | approved, name, date } */
@@ -343,7 +453,7 @@ const ENGINE_RELEASE = (function () {
     };
   }
 
-  return { releaseCheck, releaseLabel, nextRev, revisionAfterEdit, lockText, signersFor, acceptedItems, releaseResult, floorRev, signRevision, logWalk, compareSummary, releaseRevision, releaseHistoryRow,
+  return { releaseCheck, stepFlags, releaseLines, releaseLabel, nextRev, revisionAfterEdit, lockText, signersFor, acceptedItems, releaseResult, floorRev, signRevision, logWalk, compareSummary, releaseRevision, releaseHistoryRow,
     releaseAsk, signState, SIGNERS, TO_SIGN };
 })();
 if (typeof module !== 'undefined') module.exports = ENGINE_RELEASE;

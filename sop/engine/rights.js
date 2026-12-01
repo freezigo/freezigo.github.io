@@ -16,6 +16,8 @@ const ENGINE_RIGHTS = (function () {
   const SIGN_FIELDS = ['status', 'checked_by', 'checked_date', 'approved_by', 'approved_date', 'release_note'];
   const NOTE_STATES = ['Open', 'Done'];
 
+  /* build 74 renamed the Header tab About; this line keeps "(Header tab)" until the next database step, because the database's
+     sop_check_save says the same words (tools/online_sql.js; tools/edit_check.js compares the two) */
   const goodLine = id => id + ' is the good version: change it in your own copy, then Make this the good version (Header tab).';
   const otherLine = owner => 'This copy is ' + owner + '\'s: only ' + owner + ' changes it. Save a copy to work on your own.';
 

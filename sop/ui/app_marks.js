@@ -22,6 +22,16 @@ const APP_MARKS = (function () {
       card.insertAdjacentHTML('beforeend', RENDER_POP.marks(card.dataset.key, m, r.good));
       n++;
     }
+    /* build 74 (spec/example_say_once_74.md part 2.3): the Steps view shows a card only on a click, so each row carries its step's marks
+       too, at the end of its marks cell */
+    for (const row of root.querySelectorAll('tr.step-row[data-key]')) {
+      const cell = row.querySelector('td.c-marks');
+      if (!cell) { continue; }
+      const old = cell.querySelector('.step-marks');
+      if (old) { old.remove(); }
+      const m = r.marks[row.dataset.key];
+      if (m) { cell.insertAdjacentHTML('beforeend', RENDER_POP.marks(row.dataset.key, m, r.good)); }
+    }
     for (const b of root.querySelectorAll('.step-marks .mark')) {
       b.onclick = function (e) { e.preventDefault(); e.stopPropagation(); APP.guard('ui stepCompare', () => open(tables, sopId, b.dataset.key)); };
     }

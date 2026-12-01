@@ -101,7 +101,8 @@ const ENGINE_LINE = (function () {
       out.facts.push(closed && input.release ? input.release.label : rev.status);
       if (!isCp && !closed && input.release && input.release.check) {
         const n = input.release.check.fail_count;
-        out.door = n ? n + (n === 1 ? ' release item open' : ' release items open') : 'ready to release';
+        /* build 74 (spec/example_say_once_74.md part 1): the door to the To release tab, "5 to release" (was "5 release items open") */
+        out.door = n ? n + ' to release' : 'ready to release';
         out.facts.push(out.door);
       }
       if (!isCp && input.floor_rev) { out.facts.push(input.floor_rev.rev + ' on the floor'); }
@@ -122,9 +123,9 @@ const ENGINE_LINE = (function () {
       d.push('A copy never goes to the floor; ' + mainId + ' does not change while you edit the copy.');
       if ((copy.since || []).length) { d.push('Since this copy was saved: ' + copy.since.map(x => x.line).join('; ') + '.'); }
     } else if (rev && kind === 'good') {
-      d.push('The main SOP changes through a copy: Edit in my copy makes or opens your copy; Make this the good version on the copy\'s Header tab brings it back.');
+      d.push('The main SOP changes through a copy: Edit in my copy makes or opens your copy; Make this the good version on the copy\'s About tab brings it back.');
     }
-    if (rev && !isCp && !rt && CLOSED.indexOf(rev.status) >= 0) { d.push(rev.rev + ' is ' + rev.status + ': make a new revision on the Header tab to change it.'); }
+    if (rev && !isCp && !rt && CLOSED.indexOf(rev.status) >= 0) { d.push(rev.rev + ' is ' + rev.status + ': make a new revision on the About tab to change it.'); }
     if (kind === 'other copy') { d.push('Only ' + (rt.owner || owner) + ' changes this copy. To work on it: ☰ All tabs, Another copy.'); }
     if (view) { d.push(rt.lock_text); }
     if (sop.edited_in === 'SOP project') { d.push('Edited in: SOP project.'); }

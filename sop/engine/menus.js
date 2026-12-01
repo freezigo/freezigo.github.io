@@ -10,7 +10,8 @@
    Node. Answer key: tests/golden8.js, golden9.js, golden10.js, golden16.js and golden42.js. */
 const ENGINE_MENUS = (function () {
   const I = (act, label) => ({ act: act, label: label });
-  const DEFAULT_PINS = ['sections', 'flow', 'vn', 'release'];
+  /* build 74 (spec/example_say_once_74.md part 1): Steps · To release · Values Needed · Flow for a person who has not chosen */
+  const DEFAULT_PINS = ['sections', 'release', 'vn', 'flow'];
   const TITLE_CUT = 50;
   function oneLine(text) {
     const s = String(text || '').split('\n')[0].trim();

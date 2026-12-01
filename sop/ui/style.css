@@ -503,3 +503,64 @@ table.kv.hdr-first th, table.kv.hdr-more th { width: 11.5em; }
    ＋ Add (or ✎ Add a note) on the left; in Big view "ⓘ How to read" stays the last at the right */
 .flow-bar { display: flow-root; }
 .flow-bar .bar-view { float: right; white-space: nowrap; }
+/* build 73 (spec/example_fix_73.md part 2): the admin box after the switch: the line, Admin tools closed; Switch back last, apart, red */
+.online-card .switch-line { margin: 0 0 6px; }
+.online-card .online-actions .gap { display: inline-block; width: 18px; }
+button.danger { color: var(--red); border-color: var(--red); }
+button.danger:hover { background: rgba(240, 96, 93, 0.15); }
+/* build 74 (spec/example_say_once_74.md): the Steps view, Values Needed rows, faded tiles, the Floor PDF buttons */
+.section-btn .sb-n { font-size: 12px; margin-left: 6px; padding: 0 6px; border-radius: 8px; font-weight: bold; }
+.section-btn .sb-n.stop { background: var(--red); color: #fff; }
+.section-btn .sb-n.nogu { color: var(--amber); border: 1px solid var(--amber); }
+.needed { color: var(--red); font-weight: bold; }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: middle; }
+.dot.red { background: var(--red); } .dot.amber { background: var(--amber); } .dot.green { background: var(--green); }
+table.steps td.c-tick, table.steps td.c-dot, table.steps td.c-step, table.steps td.move { width: 1%; white-space: nowrap; }
+table.steps td.c-marks, table.steps td.c-target { width: 1%; white-space: nowrap; }
+table.steps td.c-action { width: auto; }
+tr.step-row { cursor: pointer; }
+tr.step-row:hover > td { background: var(--accent-bg); }
+tr.step-row.open > td { background: var(--accent-bg); border-bottom-color: transparent; }
+tr.card-row > td { padding: 2px 6px 10px 24px; background: var(--accent-bg); }
+tr.card-row .step-card { margin: 0; }
+.tag { display: inline-block; font-size: 11px; line-height: 1.4; padding: 0 5px; border-radius: 3px; border: 1px solid var(--line); color: var(--muted); font-style: normal; font-weight: normal; }
+.tag.nogu { color: var(--amber); border-color: var(--amber); }
+.tag.blocks { color: #fff; background: var(--red); border-color: var(--red); }
+.gu-none { margin: 2px 0 4px; }
+.warn-mark { color: var(--amber); }
+.vn-filters label { margin-right: 10px; }
+tr.vn-row.blocks > td:first-child { border-left: 4px solid var(--red); }
+tr.vn-row.amber > td:first-child { border-left: 4px solid var(--amber); }
+tr.vn-row.can-give { cursor: pointer; }
+tr.vn-row.can-give:hover > td, tr.vn-row.can-give:focus > td { background: var(--accent-bg); }
+tr.give-row > td { background: var(--panel); }
+.steps-more { margin: 0 4px; padding: 0 6px; }
+.steps-list { margin-left: 4px; }
+.tile.zero { opacity: 0.45; }
+.floor-btns button { margin-right: 6px; }
+/* build 74: a step card inside the Steps table keeps the card's own look (no grid lines, the grid's padding) */
+table.grid tr.card-row table.kv th, table.grid tr.card-row table.kv td { border: none; background: none; }
+table.grid tr.card-row table.kv th { padding: 3px 10px 3px 0; color: var(--muted); }
+table.grid tr.card-row table.kv td { padding: 3px 0; }
+table.steps td.c-marks .step-marks { position: static; display: inline-flex; margin-left: 6px; vertical-align: middle; }
+/* build 74b (spec/example_to_release_74b.md): the To release list */
+.rel-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.rel-head .rel-acts button { margin-left: 6px; }
+button.grey, #btn-release.grey { opacity: 0.5; }
+.rel-list { list-style: none; margin: 8px 0 10px; padding: 0; }
+.rel-line { padding: 7px 8px 7px 10px; border-left: 4px solid var(--line); margin-bottom: 4px; background: var(--panel); }
+.rel-line.red { border-left-color: var(--red); }
+.rel-line.amber { border-left-color: var(--amber); }
+.rel-line.green { border-left-color: var(--green); color: var(--muted); }
+.rel-line .rel-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; vertical-align: middle; background: var(--line); }
+.rel-line.red .rel-dot { background: var(--red); } .rel-line.amber .rel-dot { background: var(--amber); } .rel-line.green .rel-dot { background: var(--green); }
+.rel-line .rel-who { font-weight: bold; }
+.rel-line .rel-parts { color: var(--muted); }
+.rel-line .tag.acc { color: var(--amber); border-color: var(--amber); }
+.rel-line .acc-box { margin: 6px 0 0 18px; }
+.rel-line .rel-sign, .rel-line .walk-box { margin: 6px 0 0 18px; }
+.rel-line .rel-sign .note, .rel-line .walk-box .note { margin-top: 2px; }
+.walk-line { color: var(--muted); font-size: 13px; }
+.walk-form .f { margin-top: 4px; }
+.acc-note { margin: 0 0 8px; }
+.rel-items { margin: 4px 0 0 18px; color: var(--muted); }

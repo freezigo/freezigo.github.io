@@ -164,9 +164,13 @@ const APP_ACTIONS = (function () {
     const vn = state.view.vn.rows.find(v => v.vn_id === vnId);
     if (!vn) { throw new Error('ui showGive: no Values Needed row ' + vnId); }
     for (const slot of main().querySelectorAll('.give-slot')) { slot.innerHTML = ''; }
+    /* build 74 (spec/example_say_once_74.md part 3): the form opens in a row of its own under the clicked row */
+    for (const g of main().querySelectorAll('tr.give-row')) { g.remove(); }
+    const row = main().querySelector('tr.vn-row[data-vn="' + vnId + '"]');
+    if (row && !$('give-' + vnId)) { row.insertAdjacentHTML('afterend', '<tr class="give-row"><td colspan="' + row.children.length + '"><div class="give-slot" id="give-' + vnId + '"></div></td></tr>'); }
     $('give-' + vnId).innerHTML = RENDER_TABS.giveForm(vn, nowIso().slice(0, 10), state.editor);
     $('btn-give-save').onclick = function () { guard('ui saveGive', function () { return saveGive(vnId); }); };
-    $('btn-give-cancel').onclick = function () { $('give-' + vnId).innerHTML = ''; };
+    $('btn-give-cancel').onclick = function () { const g = $('give-' + vnId); const tr = g && g.closest('tr.give-row'); if (tr) { tr.remove(); } else if (g) { g.innerHTML = ''; } };
     /* build 70 (spec/example_job1_70.md part 1): Enter in Value saves, Esc cancels */
     $('g-value').onkeydown = function (e) {
       if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $('btn-give-save').click(); }
@@ -206,7 +210,10 @@ const APP_ACTIONS = (function () {
     const step = state.tables.steps.find(s => s.key === key && s.sop_id === sop.sop_id && s.rev === sop.current_rev);
     if (!step) { throw new Error('ui showEdit: no step ' + key + ' in ' + sop.sop_id + ' ' + sop.current_rev); }
     if ($('edit-form') || $('field-form')) { throw new Error('ui showEdit: finish or cancel the open edit first'); }
-    const card = $('step-' + key);
+    /* build 74: on Steps a card shows only when its row is open; Edit from elsewhere (a step link) opens it first */
+    let card = $('step-' + key);
+    if (!card && state.tab === 'sections') { await APP.openStepCard(key); card = $('step-' + key); }
+    if (!card) { throw new Error('ui showEdit: the card of ' + key + ' is not on the page'); }
     /* a step that follows a process SOP as Standard: the note and Make it a Revised copy instead of the form (build 30) */
     if (APP_PROC.openLocked(step, card, async function (r, ctx) {
       await writeTables(r.tables, ctx);

@@ -111,9 +111,11 @@ const RENDER = (function () {
     return h;
   }
 
-  const TABS = [['header', 'Header'], ['sections', 'Sections'], ['flow', 'Flow'], ['vn', 'Values Needed'], ['texts', 'Texts to check'], ['safety', '1 Safety and PPE'], ['materials', '2 Materials, tools and machines'],
-    ['glossary', 'Glossary'], ['gauges', 'Gauges'], ['pictures', 'Pictures'], ['examples', 'Worked examples and tables'], ['release', 'Release check'],
-    ['compare', 'Compare'], ['floor', 'Floor PDF'], ['routing', 'Routing'], ['revisions', 'Revisions'], ['history', 'History']];
+  /* build 74 (spec/example_say_once_74.md part 1): Sections is Steps, Release check is To release, Header is About (the ids stay, so
+     the tabs a person pinned stay); the four daily tabs first, the SOP line shows them in this order */
+  const TABS = [['sections', 'Steps'], ['release', 'To release'], ['vn', 'Values Needed'], ['flow', 'Flow'], ['header', 'About'], ['texts', 'Texts to check'],
+    ['safety', '1 Safety and PPE'], ['materials', '2 Materials, tools and machines'], ['glossary', 'Glossary'], ['gauges', 'Gauges'], ['pictures', 'Pictures'],
+    ['examples', 'Worked examples and tables'], ['compare', 'Compare'], ['floor', 'Floor PDF'], ['routing', 'Routing'], ['revisions', 'Revisions'], ['history', 'History']];
 
   /* tabLabel(view, id): a tab's name with its count ("Values Needed (25 open)"); build 71 (rule 6): no count of zero, and the Release
      check's count is said on the SOP line */
@@ -122,7 +124,6 @@ const RENDER = (function () {
     let label = t[1];
     if (id === 'vn' && view.vn.open) { label += ' (' + view.vn.open + ' open)'; }
     if (id === 'texts' && view.texts_count) { label += ' (' + view.texts_count + ')'; }
-    if (id === 'sections' && view.sections.length) { label += ' (' + view.sections.length + ')'; }
     if (id === 'flow' && view.notes_open) { label += ' (' + view.notes_open + (view.notes_open === 1 ? ' note open)' : ' notes open)'); }
     return label;
   }
@@ -131,10 +132,10 @@ const RENDER = (function () {
      empty tab body (#tab-body). The SOP title shows under the pointer on the heading. */
   function sopPage(view) {
     const sop = view.sop, ln = view.line;
-    const fact = f => (f === ln.door ? '<a href="#" class="line-door" id="line-door" data-tab="release">' + esc(f) + '</a>' : esc(f));
+    const fact = f => (f === ln.door ? '<a href="#" class="line-door" id="line-door" data-tab="release">' + esc(f) + ' ▸</a>' : esc(f));
     const head = esc(ln.main_id) + (ln.label === null ? '' : ' › ' + esc(ln.label)) +
       ' <span class="muted">· ' + ln.facts.map(fact).join(' · ') + '</span>' +
-      (ln.changes ? ' · <a href="#" class="sync-tag" data-sop="' + esc(sop.sop_id) + '" title="Open the list on the Header tab">' + esc(ln.changes) + ' ▸</a>' : '');
+      (ln.changes ? ' · <a href="#" class="sync-tag" data-sop="' + esc(sop.sop_id) + '" title="Open the list on the About tab">' + esc(ln.changes) + ' ▸</a>' : '');
     const btn = { 'compare': '<button id="btn-line-compare">Compare</button>', 'edit-my-copy': '<button id="btn-my-copy" class="primary">Edit in my copy</button>',
       'back-to-main': '<button id="btn-back-main">Back to main SOP</button>' };
     const acts = '<span class="line-acts" id="line-acts">' + (ln.actions.indexOf('undo') >= 0 ? '<span id="undo-slot"></span> ' : '') +
@@ -155,7 +156,7 @@ const RENDER = (function () {
   function tabsLine(view, top, pinned, menuOpen) {
     let h = '';
     for (const t of top) { h += '<button class="tab' + (t.active ? ' active' : '') + (t.pinned ? '' : ' unpinned') + '" data-tab="' + t.id + '">' + esc(tabLabel(view, t.id)) + '</button> '; }
-    h += '<span class="tabmenu"><button id="btn-tabs" aria-haspopup="true"' + (menuOpen ? ' class="active"' : '') + '>☰ All tabs ▾</button><div class="tab-menu" id="tab-menu" role="menu"' + (menuOpen ? '' : ' hidden') + '>';
+    h += '<span class="tabmenu"><button id="btn-tabs" aria-haspopup="true"' + (menuOpen ? ' class="active"' : '') + '>☰ More ▾</button><div class="tab-menu" id="tab-menu" role="menu"' + (menuOpen ? '' : ' hidden') + '>';
     for (const t of TABS) {
       const on = pinned.indexOf(t[0]) >= 0;
       h += '<div class="tm-row"><button class="tm-open" role="menuitem" data-tab="' + t[0] + '">' + esc(tabLabel(view, t[0])) + '</button>' +
@@ -252,16 +253,18 @@ const RENDER = (function () {
         (c.name !== c.label ? ' · ' + esc(c.name) : '') + (c.yours ? ' · <b class="yours">yours</b>' : '') + '</li>').join('') + '</ul></div>';
   }
 
-  /* sectionsTab(view): one button per section with its counts; the section view opens under it */
+  /* sectionsTab(view): the Steps view (the Sections tab; build 74, spec/example_say_once_74.md part 2.1): one button per section with,
+     only when not zero, a red count of the rows that stop the release and an amber count of the rows with no Gujarati line; the
+     section view opens under it */
   function sectionsTab(view) {
-    let h = '<h2>Sections</h2>';
-    if (!view.sections.length) { return h + '<p class="empty">' + (view.rev ? '(no sections yet: add the first on the Flow tab, ＋ Add, then Add a section at the end)' : '(no sections: this SOP has no revision yet)') + '</p>'; }
-    h += '<p>';
+    if (!view.sections.length) { return '<p class="empty">' + (view.rev ? '(no sections yet: add the first on the Flow tab, ＋ Add, then Add a section at the end)' : '(no sections: this SOP has no revision yet)') + '</p>'; }
+    let h = '<p class="section-btns">';
     for (const s of view.sections) {
       h += '<button class="section-btn" data-section="' + esc(s.section) + '">' + esc(s.section) + ' ' + esc(s.name) +
-        ' <span class="muted">' + esc(s.steps_count) + (s.steps_count === 1 ? ' step · ' : ' steps · ') + esc(s.vn_open) + ' open</span></button> ';
+        (s.stop_steps ? ' <span class="sb-n stop" title="' + esc(s.stop_steps) + (s.stop_steps === 1 ? ' step stops' : ' steps stop') + ' the release">' + esc(s.stop_steps) + ' stop</span>' : '') +
+        (s.gu_missing ? ' <span class="sb-n nogu" title="' + esc(s.gu_missing) + (s.gu_missing === 1 ? ' step' : ' steps') + ' with no Gujarati line">' + esc(s.gu_missing) + ' no Gujarati</span>' : '') + '</button> ';
     }
-    return h + '</p><div id="section-view"><p class="muted">Click a section.</p></div>';
+    return h + '</p><div id="section-view"></div>';
   }
 
   return { esc, show, lines, list, yn, plusWords, kvTable, grid, topBar, topBarOnline, crumbRest, loginFirst, noAccess, sopList, sopPage, tabsLine, undoButton, tabLabel, headerTab, copyForm, sectionsTab, TABS };

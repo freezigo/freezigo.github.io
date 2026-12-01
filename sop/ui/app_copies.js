@@ -60,7 +60,7 @@ const APP_COPIES = (function () {
     const warn = replace && others.length ? 'Copy ' + others[others.length - 1].copy_name + ' (' + others[others.length - 1].who + ') replaced ' + r.rev + ' on ' +
       String(others[others.length - 1].at).slice(0, 16).replace('T', ' ') + ', after this copy was saved: Yes puts this copy in its place. ' : '';
     const text = head +
-      (n ? n + (n === 1 ? ' change' : ' changes') + ' made to ' + c.of + ' after the copy was saved ' + (n === 1 ? 'is' : 'are') + ' not applied or skipped (Header tab, Changes in ' + c.of + ').'
+      (n ? n + (n === 1 ? ' change' : ' changes') + ' made to ' + c.of + ' after the copy was saved ' + (n === 1 ? 'is' : 'are') + ' not applied or skipped (About tab, Changes in ' + c.of + ').'
         : 'Changes made to ' + c.of + ' after the copy was saved are in it only where you applied them.') + ' ' + warn + 'The copy is then removed.';
     APP_REASON.confirm('Make this the good version', text, (replace ? 'Yes, replace ' : 'Yes, make ') + r.rev, async function () {
       console.log('[ui] promoteCopy ' + view.sop.sop_id + ' → ' + c.of + ' ' + r.rev + ' (' + r.kind + ')');

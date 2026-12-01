@@ -10,6 +10,7 @@ const APP_ONLINE = (function () {
   const esc = s => RENDER.esc(s);
   let last = null;         /* the lines of the last run, shown again when the page loads anew */
   let lastSource = null;   /* build 57: the folder of the last run that was all the same as this PC: the switch is offered for it */
+  let toolsOpen = false;   /* build 73: Admin tools as left, while the page is open */
 
   function isAdmin(me) { return !!me && (me.roles || []).indexOf('admin') >= 0; }
   /* drawCard(root, me, sw): the card at the top of the SOP list, admin only; sw = ENGINE_ONLINE.switchState (master pc or online) */
@@ -29,13 +30,17 @@ const APP_ONLINE = (function () {
           '<button id="btn-switch">Switch: edit online from now on</button> <span id="switch-confirm"></span></div>' : '') +
         '<div id="online-out" class="online-out"></div>';
     } else {
-      div.innerHTML = '<b>Switch day</b><p class="switch-line" id="switch-line">' + esc(sw.line) + '</p>' +
+      /* build 73 (spec/example_fix_73.md part 2): after the switch the box says when and by whom, once; the tools wait behind a closed
+         line, Switch back last and apart; while the page is open they stay as left */
+      div.innerHTML = '<p class="switch-line" id="switch-line">' + esc(sw.line) + '</p>' +
+        '<button id="btn-admin-tools" class="plus" aria-expanded="' + (toolsOpen ? 'true' : 'false') + '">Admin tools ' + (toolsOpen ? '\u25be' : '\u25b8') + '</button>' +
+        '<div id="admin-tools"' + (toolsOpen ? '' : ' hidden') + '>' +
         '<div class="online-actions"><button id="btn-put-files">Put this PC\'s new files online</button>' +
         '<button id="btn-save-folder">Save the data online as a SOP App folder</button>' +
         '<button id="btn-mark-archive">Mark a PC folder as an archive</button>' +
-        '<button id="btn-switch-back">Switch back to the PC</button> <span id="switch-confirm"></span></div>' +
+        '<span class="gap"></span><button id="btn-switch-back" class="danger">Switch back to the PC</button> <span id="switch-confirm"></span></div>' +
         '<p class="muted">New files: the photos, pictures and chart files of a PC folder that are not online, or differ; nothing online is taken out ' +
-        'and no table changes. Save: into an empty folder; the SOP Builder on a PC can open it. Switch back: everyone is View only online again.</p>' +
+        'and no table changes. Save: into an empty folder; the SOP Builder on a PC can open it. Switch back: everyone is View only online again.</p></div>' +
         '<div id="online-out" class="online-out"></div>';
     }
     root.insertBefore(div, root.firstChild);
@@ -44,6 +49,12 @@ const APP_ONLINE = (function () {
       $('btn-put-online').onclick = function () { APP.guard('ui putOnline', putOnline); };
       if ($('btn-switch')) { $('btn-switch').onclick = function () { confirmThen('Switch now? From now on everyone edits online.', 'Yes, switch', 'ui switch', switchNow); }; }
     } else {
+      $('btn-admin-tools').onclick = function () {
+        toolsOpen = !toolsOpen;
+        $('admin-tools').hidden = !toolsOpen;
+        $('btn-admin-tools').textContent = 'Admin tools ' + (toolsOpen ? '\u25be' : '\u25b8');
+        $('btn-admin-tools').setAttribute('aria-expanded', toolsOpen ? 'true' : 'false');
+      };
       $('btn-put-files').onclick = function () { APP.guard('ui putNewFiles', putFiles); };
       $('btn-save-folder').onclick = function () { APP.guard('ui saveAsFolder', saveFolder); };
       $('btn-mark-archive').onclick = function () { APP.guard('ui markArchive', markArchive); };

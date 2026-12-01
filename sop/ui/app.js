@@ -6,7 +6,10 @@ const APP = (function () {
   /* rightsMode: null = who changes what is checked (build 50, spec/example_rights.md); 'open' = the test seam of the page checks made
      before build 50 (every SOP changes as it did then) */
   const state = { editor: null, tables: null, files: null, sop_id: null, tab: null, section: null, folderName: null,
-    builtOnly: true, vnFilter: { state: 'open', section: '' }, glossaryFind: '', pictureUrls: {}, accepts: {}, rightsMode: null,
+    builtOnly: true, vnFilter: { state: 'open', section: '', mine: false }, glossaryFind: '', pictureUrls: {}, accepts: {}, rightsMode: null,
+    /* build 74 (spec/example_say_once_74.md): per SOP while the page is open, the section last opened on Steps and the step whose card is
+       open; the History rows past the newest 20 and its raw columns, and the Floor PDF words, while the page is open */
+    lastSection: {}, secOpen: {}, histMore: false, histDetails: false, floorWords: false, relOpen: {}, relWords: false,
     viewOnly: false, me: null,   /* build 52: viewOnly = the page inside the Freezigo app (spec/example_online.md part 6); me = the login */
     online: false, master: null, viewLine: null, fileUrls: null, contractLine: null };   /* build 56 (spec/example_edit_online.md): online = the page inside the
     Freezigo app; viewOnly there unless editRights lets the login edit (the edit role, switch day come); viewLine = the line of a view-only
@@ -154,7 +157,7 @@ const APP = (function () {
     if (state.online) { APP_ONLINE.drawCard(main(), state.me, state.switch); }
     if (!state.viewOnly) { APP_KICK.draw(); }
     for (const a of main().querySelectorAll('.sop-link')) {
-      a.onclick = function (e) { e.preventDefault(); guard('ui showSop', function () { return showSop(a.dataset.sop, 'header'); }); };
+      a.onclick = function (e) { e.preventDefault(); guard('ui showSop', function () { return showSop(a.dataset.sop, 'sections'); }); };   /* build 74: opens on Steps */
     }
     $('built-only').onchange = function (e) { state.builtOnly = e.target.checked; guard('ui showSopList', showSopList); };
     APP_SYNC.wireTags(main());
@@ -198,7 +201,7 @@ const APP = (function () {
     if ($('crumb-rest')) { $('crumb-rest').innerHTML = RENDER.crumbRest(view.line); }
     APP_SYNC.wireTags(main());
     APP_LINE.wire();
-    await showTab(tab || 'header');
+    await showTab(tab || 'sections');   /* build 74: an SOP opens on Steps */
   }
 
   /* ---- the SOP line: pinned tabs and the "☰ All tabs" menu (spec/example_look.md part 5); the pins are kept in this browser ---- */
@@ -284,7 +287,8 @@ const APP = (function () {
         APP_LINE.wireHeader(body);   /* build 71: + more fields, the copies door, a double-click on a row */
         break;
       case 'floor':
-        body.innerHTML = T.floorTab(view);
+        body.innerHTML = T.floorTab(view, state.floorWords);
+        if ($('btn-floor-details')) { $('btn-floor-details').onclick = function () { state.floorWords = !state.floorWords; guard('ui floorTab', function () { return showTab('floor'); }); }; }
         if ($('btn-floor')) { $('btn-floor').onclick = function () { guard('ui floorCopy', function () { return APP_ACTIONS.openFloorCopy(null); }); }; }
         if ($('btn-floor-on')) { $('btn-floor-on').onclick = function () { guard('ui floorCopy', function () { return APP_ACTIONS.openFloorCopy($('btn-floor-on').dataset.rev); }); }; }
         if ($('btn-draft-save')) { $('btn-draft-save').onclick = function () { guard('ui exportDraft', saveDraftFile); }; }
@@ -297,19 +301,36 @@ const APP = (function () {
         if ($('cmp-against')) { $('cmp-against').onchange = function (e) { state.compareAgainst = e.target.value; guard('ui compareTab', function () { return showTab('compare'); }); }; }
         break;
       case 'flow': await APP_FLOW.showFlow(); break;
-      case 'sections':
+      case 'sections': {
         body.innerHTML = RENDER.sectionsTab(view);
         for (const b of body.querySelectorAll('.section-btn')) {
           b.onclick = function () { guard('ui showSection', function () { return showSection(Number(b.dataset.section)); }); };
         }
+        /* build 74 (spec/example_say_once_74.md part 1): Steps opens at the section last opened on this SOP while the page is open, else
+           at section 3, else at the first section */
+        const nums = view.sections.map(x => x.section), want = state.lastSection[view.sop.sop_id];
+        const first = nums.indexOf(want) >= 0 ? want : (nums.indexOf(3) >= 0 ? 3 : nums[0]);
+        if (first !== undefined) { await showSection(first); }
         break;
+      }
       case 'vn':
-        body.innerHTML = T.vnTab(view, state.vnFilter);
+        const nos = {};
+        for (const x of state.tables.steps) { if (x.sop_id === view.sop.sop_id && x.rev === view.sop.current_rev) { nos[x.key] = x.step_no; } }
+        body.innerHTML = T.vnTab(view, state.vnFilter, state.editor, nos);
         $('vn-state').onchange = function (e) { state.vnFilter.state = e.target.value; guard('ui vnTab', function () { return showTab('vn'); }); };
         $('vn-section').onchange = function (e) { state.vnFilter.section = e.target.value.trim(); guard('ui vnTab', function () { return showTab('vn'); }); };
-        for (const b of body.querySelectorAll('.btn-give')) {
-          b.onclick = function () { guard('ui showGive', function () { return APP_ACTIONS.showGive(b.dataset.vn); }); };
+        $('vn-mine').onchange = function (e) { state.vnFilter.mine = e.target.checked; guard('ui vnTab', function () { return showTab('vn'); }); };
+        /* build 74 (spec/example_say_once_74.md part 3): the row is the button (a click or Enter opens Give the value under it); the
+           step numbers are links to the step's card; "70 steps ▸" shows the list in place */
+        for (const r of body.querySelectorAll('tr.vn-row.can-give')) {
+          const go = function () { guard('ui showGive', function () { return APP_ACTIONS.showGive(r.dataset.vn); }); };
+          r.onclick = function (e) { if (!e.target.closest('a, button, input, select, textarea, .give-form')) { go(); } };
+          r.onkeydown = function (e) { if (e.key === 'Enter' && e.target === r) { e.preventDefault(); go(); } };
         }
+        for (const b of body.querySelectorAll('.steps-more')) {
+          b.onclick = function (e) { e.stopPropagation(); const l = b.nextElementSibling; l.hidden = !l.hidden; b.textContent = (l.hidden ? '' : '− ') + b.dataset.n + ' steps' + (l.hidden ? ' ▸' : ''); };
+        }
+        wireStepLinks(body);
         if (state.givenNote) { body.insertAdjacentHTML('afterbegin', state.givenNote); state.givenNote = null; APP_ACTIONS.wireGotoSteps(body); }
         break;
       case 'safety': body.innerHTML = T.safetyTab(view); APP_LISTS.wire(body); break;
@@ -330,11 +351,15 @@ const APP = (function () {
         view.today = nowIso().slice(0, 10); view.editor = state.editor;
         /* build 59: online, the login signs as itself; who may check, approve and release (spec/example_edit_online.md part 11.3) */
         view.sign_state = state.online && state.me && view.rev ? ENGINE_RELEASE.signState(view.rev, state.me) : null;
-        /* the Accept ticks and reasons stay while the page is open (example_release.md part 8.3), per SOP and revision */
+        /* the Accept ticks and reasons stay while the page is open (example_release.md part 8.3), per SOP and revision; build 74b
+           (spec/example_to_release_74b.md part 4): so do the open Accept boxes */
         const keepKey = view.sop.sop_id + '|' + view.sop.current_rev;
         const kept = state.accepts[keepKey] || (state.accepts[keepKey] = {});
-        body.innerHTML = T.releaseTab(view, kept);
-        const keep = function (no) { kept[no] = { on: $('acc-tick-' + no).checked, reason: $('acc-reason-' + no).value }; };
+        const ro = state.relOpen[keepKey] || (state.relOpen[keepKey] = { acceptOpen: false });
+        body.innerHTML = T.releaseTab(view, kept, { acceptOpen: ro.acceptOpen, walkOpen: false, words: state.relWords });
+        const lines = (view.release && view.release.lines) || [];
+        const grey = function () { const b = $('btn-release'); if (b) { b.classList.toggle('grey', T.relGrey(lines, kept)); } };
+        const keep = function (no) { kept[no] = { on: $('acc-tick-' + no).checked, reason: $('acc-reason-' + no).value }; grey(); };
         for (const t of body.querySelectorAll('.acc-tick')) { t.onchange = function () { keep(t.dataset.no); }; }
         for (const r of body.querySelectorAll('.acc-reason')) { r.oninput = function () { keep(r.dataset.no); }; }
         /* the name of a sign: online the login's (build 59), on the PC the one picked from the list; the date: online today, one line with
@@ -345,15 +370,32 @@ const APP = (function () {
         if ($('btn-sign-approved')) { $('btn-sign-approved').onclick = function () { guard('ui sign', function () { return APP_ACTIONS.sign('approved', signName('sg-appr-name'), signDate('sg-appr-date')); }); }; }
         if ($('btn-walk')) { $('btn-walk').onclick = function () { guard('ui walk', APP_ACTIONS.addWalk); }; }
         if ($('btn-release')) { $('btn-release').onclick = function () { guard('ui release', APP_ACTIONS.release); }; }
-        for (const f of body.querySelectorAll('.fail-click')) {
-          f.onclick = function () { const t = $('acc-tick-' + f.dataset.no); if (t) { t.checked = true; keep(f.dataset.no); $('acc-reason-' + f.dataset.no).focus(); } };
+        if ($('btn-accept')) { $('btn-accept').onclick = function () { ro.acceptOpen = true; guard('ui accept', function () { return showTab('release'); }); }; }
+        if ($('btn-walk-open')) {
+          $('btn-walk-open').onclick = function () { const f = body.querySelector('.walk-form'); $('btn-walk-open').remove(); if (f) { f.hidden = false; } $('wk-walked').focus(); };
         }
+        if ($('btn-rel-details')) {
+          $('btn-rel-details').onclick = function () {
+            state.relWords = !state.relWords; const w = body.querySelector('.rel-words'); if (w) { w.hidden = !state.relWords; }
+            this.textContent = state.relWords ? '− details' : '+ details'; this.setAttribute('aria-expanded', state.relWords ? 'true' : 'false');
+          };
+        }
+        for (const a of body.querySelectorAll('a.rel-go')) {
+          a.onclick = function (e) { e.preventDefault(); guard('ui relGo', function () { return relGo(a.dataset.go, a.dataset.section); }); };
+        }
+        wireStepLinks(body);
         break;
       }
       case 'texts': APP_TEXTS.tab(body); break;
       case 'routing': body.innerHTML = T.routingTab(view); break;
       case 'revisions': body.innerHTML = T.revisionsTab(view); break;
-      case 'history': body.innerHTML = T.historyTab(view); break;
+      case 'history': {
+        /* build 74 (spec/example_say_once_74.md part 5): in words, newest 20, "+ n more", "+ details" for the raw columns */
+        body.innerHTML = T.historyTab(view, { more: state.histMore, details: state.histDetails, steps: state.tables.steps });
+        if ($('btn-hist-more')) { $('btn-hist-more').onclick = function () { state.histMore = true; guard('ui historyTab', function () { return showTab('history'); }); }; }
+        $('btn-hist-details').onclick = function () { state.histDetails = !state.histDetails; guard('ui historyTab', function () { return showTab('history'); }); };
+        break;
+      }
       default: throw new Error('ui showTab: unknown tab "' + tab + '"');
     }
   }
@@ -368,9 +410,12 @@ const APP = (function () {
     }
   }
 
-  async function showSection(section) {
+  /* showSection(section, openKey): the section's card and rows under the section buttons (build 74, spec/example_say_once_74.md part 2);
+     openKey: a step whose card opens under its row, null for none, undefined for the one open before on this SOP */
+  async function showSection(section, openKey) {
     const sop = state.view.sop;
-    const input = { tables: state.tables, sop_id: sop.sop_id, rev: sop.current_rev, section: section };
+    if (openKey !== undefined) { state.secOpen[sop.sop_id] = openKey; }
+    const input = { tables: state.tables, files: state.files || [], sop_id: sop.sop_id, rev: sop.current_rev, section: section };
     console.log('[ui → engine] sectionView ' + sop.sop_id + ' ' + sop.current_rev + ' section ' + section);
     const view = ENGINE.sectionView(input);
     console.log('[engine → ui] sectionView: ' + (view && view.steps ? view.steps.length : '?') + ' steps');
@@ -378,12 +423,28 @@ const APP = (function () {
     const rt = rightsOf(sop.sop_id);
     if (rt && !rt.can_change) { view.sop.lock_text = rt.lock_text; view.sop.read_only = rt.read_only; }
     state.section = section;
+    state.lastSection[sop.sop_id] = section;
     state.sectionSteps = view.steps;
     const vnById = {};
     for (const v of state.view.vn.rows) { vnById[v.vn_id] = v; }
-    $('section-view').innerHTML = '<div id="sec-texts"></div>' + RENDER_SECTION.sectionView(view, vnById);
-    APP_TEXTS.show($('sec-texts'));
+    const openKey2 = view.steps.some(x => x.key === state.secOpen[sop.sop_id]) ? state.secOpen[sop.sop_id] : null;
+    $('section-view').innerHTML = RENDER_SECTION.sectionView(view, vnById, openKey2);
     for (const b of main().querySelectorAll('.section-btn')) { b.classList.toggle('active', Number(b.dataset.section) === section); }
+    /* a click on a row (not on its tick, a button or a link) opens its card under it; a second click closes it; the ticks stay */
+    for (const tr of $('section-view').querySelectorAll('tr.step-row')) {
+      tr.onclick = function (e) {
+        if (e.target.closest('input, button, a, select, textarea, label')) { return; }
+        guard('ui stepCard', function () { return toggleCard(tr.dataset.key); });
+      };
+    }
+    const door = $('section-view').querySelector('.vn-door');
+    if (door) {
+      door.onclick = function (e) {
+        e.preventDefault();
+        state.vnFilter = { state: 'open', section: door.dataset.section, mine: false };
+        guard('ui vnTab', function () { return showTab('vn'); });
+      };
+    }
     const images = {};
     for (const st of view.steps) { images[st.key] = st.images; }
     APP_PHOTOS.wire($('section-view'), images);
@@ -410,11 +471,45 @@ const APP = (function () {
     APP_MARKS.draw($('section-view'), state.tables, sop.sop_id);
   }
 
+  /* toggleCard(key): the step's card opens under its row, or closes when it is the open one; the ticked club boxes stay ticked */
+  async function toggleCard(key) {
+    const sop = state.view.sop;
+    const ticked = Array.from($('section-view').querySelectorAll('.club-tick')).filter(x => x.checked).map(x => x.dataset.key);
+    const next = state.secOpen[sop.sop_id] === key ? null : key;
+    console.log('[ui] step card ' + (next ? 'open ' + next : 'closed'));
+    await showSection(state.section, next);
+    for (const k of ticked) { const b = $('section-view').querySelector('.club-tick[data-key="' + k + '"]'); if (b) { b.checked = true; } }
+  }
+  /* openStepCard(key): the Steps view at the step's section with its card open (the search box, the step links, Edit from elsewhere) */
+  async function openStepCard(key) {
+    const sop = state.view.sop;
+    const step = state.tables.steps.find(x => x.key === key && x.sop_id === sop.sop_id && x.rev === sop.current_rev);
+    if (!step) { throw new Error('ui openStepCard: no step ' + key + ' in ' + sop.sop_id + ' ' + sop.current_rev); }
+    if (state.tab !== 'sections') { state.lastSection[sop.sop_id] = step.section; state.secOpen[sop.sop_id] = key; await showTab('sections'); }
+    else { await showSection(step.section, key); }
+    const card = $('step-' + key);
+    if (card && card.scrollIntoView) { card.scrollIntoView({ block: 'nearest' }); }
+  }
+  /* relGo(go, section): a link of the To release list (build 74b, spec/example_to_release_74b.md part 2) */
+  async function relGo(go, section) {
+    const sop = state.view.sop;
+    if (go === 'vn-blocks') { state.vnFilter = { state: 'blocks', section: '', mine: false }; return showTab('vn'); }
+    if (go === 'gu') { state.lastSection[sop.sop_id] = Number(section); return showTab('sections'); }
+    if (go === 'safety' || go === 'floor') { return showTab(go); }
+    throw new Error('ui relGo: unknown link "' + go + '"');
+  }
+  /* wireStepLinks(root): a.step-link[data-key] opens the step's card on Steps */
+  function wireStepLinks(root) {
+    for (const a of root.querySelectorAll('a.step-link')) {
+      a.onclick = function (e) { e.preventDefault(); e.stopPropagation(); guard('ui stepLink', function () { return openStepCard(a.dataset.key); }); };
+    }
+  }
+
   async function refreshSection(scrollKey) {
     const sop = state.view.sop;
     const section = state.section;
     await showSop(sop.sop_id, 'sections');
-    await showSection(section);
+    if (state.section !== section) { await showSection(section); }
     const card = $('step-' + scrollKey);
     if (card) { card.scrollIntoView(); }
   }
@@ -487,8 +582,22 @@ const APP = (function () {
     if (section !== null && section !== undefined && tab === 'sections') { await showSection(section); }
   }
 
+  /* build 73 (spec/example_fix_73.md part 1): on the Freezigo site the page joins the SOP Builder's own service worker (sw_sop.js, scope
+     /sop/, no files held), so the Freezigo app's worker no longer sends an open SOP Builder page away when a new Freezigo build goes live.
+     Not awaited: the page starts as before; a browser without service workers starts as before too */
+  function joinOwnWorker() {
+    try {
+      if (!('serviceWorker' in navigator) || !/^https?:$/.test(location.protocol)) { return; }
+      navigator.serviceWorker.register('sw_sop.js', { scope: './' }).catch(function (e) { console.log('[ui] own service worker: ' + e.message); });
+    } catch (e) { console.log('[ui] own service worker: ' + e.message); }
+  }
+
   async function start() {
-    if (CONFIG.online && CONFIG.online.site) { ERRORS.install(); console.log('[ui] ' + CONFIG.app_name + ' build ' + CONFIG.builder_build + ' online'); return startOnline(); }
+    if (CONFIG.online && CONFIG.online.site) {
+      ERRORS.install(); console.log('[ui] ' + CONFIG.app_name + ' build ' + CONFIG.builder_build + ' online');
+      joinOwnWorker();
+      return startOnline();
+    }
     ERRORS.install();
     state.editor = editorKept() || SETS.editor[0];
     state.folderName = await guard('ui rememberedFolder', STORE.rememberedFolderName);
@@ -497,11 +606,24 @@ const APP = (function () {
     console.log('[ui] ' + CONFIG.app_name + ' build ' + CONFIG.builder_build + ' ready');
   }
 
+  /* build 74 (spec/example_say_once_74.md part 2.4): "+ n empty fields" on a step card (Steps and Flow) shows the card's empty rows, so a
+     right-click or a double-click fills them in place; a second click hides them */
+  document.addEventListener('click', function (e) {
+    const b = e.target && e.target.closest ? e.target.closest('.btn-empty-rows') : null;
+    if (!b) { return; }
+    const card = b.closest('.step-card');
+    const rows = card ? card.querySelectorAll('tr.kv-empty') : [];
+    const show = rows.length && rows[0].hidden;
+    for (const r of rows) { r.hidden = !show; }
+    b.textContent = (show ? '− ' : '+ ') + b.dataset.n + (b.dataset.n === '1' ? ' empty field' : ' empty fields');
+    console.log('[ui] empty fields ' + (show ? 'shown' : 'hidden'));
+  });
+
   /* the actions (edit, add, club, split, move, give, sign, walk, release, new revision, floor copy) live in ui/app_actions.js;
      APP keeps their names so callers and checks see one object */
   const ACT = ['showEdit', 'saveEdit', 'showAdd', 'saveAdd', 'clubTicked', 'showSplit', 'splitNow', 'moveStep', 'showGive', 'saveGive',
     'newRevision', 'sign', 'addWalk', 'release', 'floorHtml', 'openFloorCopy', 'compareNow', 'wireGotoSteps'];
-  const api = { start, startOnline, state, loadTables, showSopList, showSop, showTab, showSection, refreshSection, openFile, guard, nowIso, writeTables, rightsOf, lockOn, el: $, main };
+  const api = { start, startOnline, state, loadTables, showSopList, showSop, showTab, showSection, refreshSection, openStepCard, toggleCard, wireStepLinks, openFile, guard, nowIso, writeTables, rightsOf, lockOn, el: $, main };
   for (const name of ACT) { api[name] = function () { return APP_ACTIONS[name].apply(null, arguments); }; }
   return api;
 })();

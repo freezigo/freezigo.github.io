@@ -7,9 +7,36 @@ const RENDER_TABS = (function () {
   const R = RENDER;
   const esc = R.esc, show = R.show, lines = R.lines, grid = R.grid, yn = R.yn;
 
-  function vnTab(view, filter) {
-    const f = filter || {};
-    let h = '<h2>Values Needed <span class="muted">' + esc(view.vn.open) + ' open, ' + esc(view.vn.given) + ' given</span></h2>';
+  /* build 74 (spec/example_say_once_74.md part 3) */
+  const txt = v => (v === null || v === undefined ? '' : esc(v).replace(/\n/g, '<br>'));
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  /* shortDate('2026-10-27') → '27 Oct' */
+  function shortDate(d) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d || ''));
+    return m ? Number(m[3]) + ' ' + MON[Number(m[2]) - 1] : txt(d);
+  }
+  /* a run of 10 or more step numbers in a text ("Steps: 3.2, 3.7, …") folds into "70 steps ▸"; the click shows them in place */
+  const STEP_RUN = /\d+(?:\.\d+)+(?:\s*,\s*\d+(?:\.\d+)+){9,}/;
+  function folded(text) {
+    const t = String(text === null || text === undefined ? '' : text), m = STEP_RUN.exec(t);
+    if (!m) { return txt(t); }
+    const n = m[0].split(',').length;
+    return txt(t.slice(0, m.index)) + '<button class="plus steps-more" data-n="' + n + '">' + n + ' steps ▸</button><span class="steps-list" hidden>' + esc(m[0]) + '</span>' + txt(t.slice(m.index + m[0].length));
+  }
+  /* the Step cell: the text as written; one linked step: a link to its card; several: "▸" opens their numbers as links. Keys never show */
+  function stepCell(v, stepNos) {
+    const keys = v.links && v.links.scope === 'Step' ? v.links.keys : [];
+    const link = k => '<a href="#" class="step-link" data-key="' + esc(k) + '">' + esc(stepNos[k] || k) + '</a>';
+    if (keys.length === 1) { return '<a href="#" class="step-link" data-key="' + esc(keys[0]) + '">' + txt(v.step_text) + '</a>'; }
+    if (keys.length > 1) {
+      return txt(v.step_text) + ' <button class="plus steps-more" data-n="' + keys.length + '">' + keys.length + ' steps ▸</button><span class="steps-list" hidden>' + keys.map(link).join(' · ') + '</span>';
+    }
+    return txt(v.step_text);
+  }
+  /* vnTab(view, filter, me, stepNos): filter = { state, section, mine }; me = the name at the top; stepNos = { key: step number } */
+  function vnTab(view, filter, me, stepNos) {
+    const f = filter || {}, nos = stepNos || {};
+    let h = '<h2>Values Needed</h2>';
     /* build 39: a copy shows the Values Needed of its good version for reading; they are given there */
     const own = (view.vn.own || []);
     if (view.copy) {
@@ -18,27 +45,36 @@ const RENDER_TABS = (function () {
         (own.length ? ' ' + (own.length === 1 ? 'One row came' : own.length + ' rows came') + ' with this copy\'s draft file (marked "this copy\'s"): ' + (own.length === 1 ? 'it goes' : 'they go') +
           ' to ' + esc(view.copy.of) + ' with Make this the good version, and with Delete this copy ' + (own.length === 1 ? 'it goes' : 'they go') + ' too.' : '') + '</p>';
     }
-    h += '<p><label>Show <select id="vn-state"><option value="all"' + (f.state === 'all' ? ' selected' : '') + '>all</option>' +
-      '<option value="open"' + (f.state !== 'all' && f.state !== 'given' ? ' selected' : '') + '>open</option>' +
-      '<option value="given"' + (f.state === 'given' ? ' selected' : '') + '>given</option></select></label> ' +
-      '<label>Section <input id="vn-section" size="3" value="' + esc(f.section || '') + '"></label> <span class="muted">(empty = every section)</span></p>';
+    /* build 74b: "blocks release" = the open rows with Blocks = Y (the door of the To release list's value line) */
+    const st = f.state === 'all' || f.state === 'given' || f.state === 'blocks' ? f.state : 'open';
+    h += '<p class="vn-filters"><label>Show <select id="vn-state"><option value="all"' + (st === 'all' ? ' selected' : '') + '>all</option>' +
+      '<option value="open"' + (st === 'open' ? ' selected' : '') + '>open</option>' +
+      '<option value="blocks"' + (st === 'blocks' ? ' selected' : '') + '>blocks release</option>' +
+      '<option value="given"' + (st === 'given' ? ' selected' : '') + '>given</option></select></label> ' +
+      '<label>Section <input id="vn-section" size="4" placeholder="all" value="' + esc(f.section || '') + '"></label> ' +
+      '<label title="The rows whose Owner is ' + esc(me || 'the name at the top') + '"><input type="checkbox" id="vn-mine"' + (f.mine ? ' checked' : '') + '> Only mine</label></p>';
     const rows = view.vn.rows.filter(function (v) {
-      if (f.state === 'given' && v.state !== 'given') { return false; }
-      if ((!f.state || f.state === 'open') && v.state !== 'open') { return false; }
+      if (st === 'given' && v.state !== 'given') { return false; }
+      if (st === 'open' && v.state !== 'open') { return false; }
+      if (st === 'blocks' && (v.state !== 'open' || !v.blocks_release)) { return false; }
       if (f.section && v.links.sections.indexOf(Number(f.section)) < 0) { return false; }
+      if (f.mine && String(v.owner || '').toLowerCase() !== String(me || '').toLowerCase()) { return false; }
       return true;
     });
-    h += grid([['No.', 'no'], ['Step', 'step_text'], ['Links to', 'links'], ['Value needed', 'value_needed'], ['Unit', 'unit'], ['Owner', 'owner'],
-      ['Blocks', 'blocks_release'], ['State', 'state'], ['Value', 'value'], ['Date given', 'date_given'], ['Sign', 'sign'], ['', 'give']], rows, function (v, fld) {
-      if (fld === 'links') { return vnLinksText(v.links); }
-      if (fld === 'blocks_release') { return yn(v.blocks_release); }
-      if (fld === 'give') {
-        if (view.copy) { return own.indexOf(v.vn_id) >= 0 ? '<span class="muted">this copy\'s</span>' : '<span class="muted">in ' + esc(view.copy.of) + '</span>'; }
-        return '<button class="btn-give" data-vn="' + esc(v.vn_id) + '">' + (v.state === 'open' ? 'Give the value' : 'Change') + '</button><div class="give-slot" id="give-' + esc(v.vn_id) + '"></div>';
-      }
-      return lines(v[fld]);
-    });
-    return h;
+    const withGiven = st === 'all' || st === 'given';
+    const heads = ['No.', 'Step', 'Value needed', 'Unit', 'Owner'].concat(withGiven ? ['Value', 'Given'] : []);
+    h += '<table class="grid vn-grid"><tr>' + heads.map(x => '<th>' + esc(x) + '</th>').join('') + '</tr>';
+    if (!rows.length) { h += '<tr><td colspan="' + heads.length + '" class="empty">(no rows)</td></tr>'; }
+    for (const v of rows) {
+      const cls = v.state === 'given' ? 'given' : (v.blocks_release ? 'blocks' : 'amber');
+      const can = !view.copy;
+      h += '<tr class="vn-row ' + cls + (can ? ' can-give' : '') + '" data-vn="' + esc(v.vn_id) + '"' + (can ? ' tabindex="0" title="' + (v.state === 'open' ? 'Click to give the value' : 'Click to change the value') + '"' : '') + '>' +
+        '<td>' + esc(v.no) + '</td><td>' + stepCell(v, nos) + '</td><td>' + folded(v.value_needed) +
+        (v.state === 'open' && v.blocks_release ? ' <span class="tag blocks">blocks release</span>' : '') + (view.copy && own.indexOf(v.vn_id) >= 0 ? ' <span class="tag">this copy\'s</span>' : '') + '</td>' +
+        '<td>' + txt(v.unit) + '</td><td>' + txt(v.owner) + '</td>' +
+        (withGiven ? '<td>' + (v.state === 'given' ? txt(v.value) : '') + '</td><td>' + (v.state === 'given' ? txt(v.sign) + (v.date_given ? ' · ' + shortDate(v.date_given) : '') : '') + '</td>' : '') + '</tr>';
+    }
+    return h + '</table>';
   }
   function vnLinksText(links) {
     return links.scope === 'Step' ? 'steps ' + esc(links.keys.join(', ')) : (links.scope === 'Section' ? 'sections ' + esc(links.sections.join(', ')) : 'the SOP');
@@ -117,79 +153,101 @@ const RENDER_TABS = (function () {
     const w = String(now || '').trim().split(/\s+/)[0].toLowerCase();
     return '<select id="' + esc(id) + '"><option value="">choose</option>' + list.map(n => '<option' + (w && n.toLowerCase() === w ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</select>';
   }
-  /* releaseTab(view, kept): kept = { [item no]: { on, reason } }, the Accept ticks and reasons typed so far on this page; they stay when
-     the tab is drawn again (a sign, a walk-through, another tab and back; example_release.md part 8.3) */
-  function releaseTab(view, kept) {
-    if (!view.release) { return '<h2>Release check</h2><p class="empty">(no revision)</p>'; }
+  /* build 74b (spec/example_to_release_74b.md): the To release list. relList(view, o): one line per release item in fix order
+     (ENGINE_RELEASE.releaseLines), the person who must act, each line a link to its item; o = { acceptOpen, kept, canAccept, signs,
+     walks, locked }. A passing line stays, green and struck through; the Gujarati line is amber and never blocks */
+  const REL_GO = { 3: 'vn-blocks', 5: 'safety', 7: 'floor', gu: 'gu' };
+  function relLine(ln, o) {
+    const go = REL_GO[ln.item];
+    if (ln.state === 'green') {
+      return '<li class="rel-line green" data-item="' + esc(ln.item) + '"><span class="rel-dot"></span><s>' + esc(ln.words) + '</s>' +
+        (o.signs && o.signs[ln.item] ? o.signs[ln.item] : '') + (ln.item === 8 && o.walks ? o.walks : '') + '</li>';
+    }
+    const words = go ? '<a href="#" class="rel-go" data-go="' + go + '"' + (ln.item === 'gu' ? ' data-section="' + esc(ln.section) + '"' : '') + '>' + esc(ln.words) + '</a>' : esc(ln.words);
+    const steps = ln.steps.length ? ' · ' + ln.steps.map(x => '<a href="#" class="step-link" data-key="' + esc(x.key) + '">' + esc(x.step_no) + '</a>').join(', ') : '';
+    const count = ln.item === 'gu' ? ' · ' + esc(ln.count) + (ln.count === 1 ? ' step' : ' steps') : '';
+    const parts = ln.parts.length ? ' · <span class="rel-parts">' + ln.parts.map(esc).join('; ') + '</span>' : '';
+    const who = ln.who.length ? ' · <span class="rel-who">' + esc(ln.who.join(' or ')) + '</span>' : '';
+    const acc = ln.accepted ? ' <span class="tag acc">accepted for the floor trial</span>' : '';
+    let box = '';
+    if (o.acceptOpen && ln.item !== 'gu') {
+      const k = (o.kept || {})[ln.item] || {};
+      box = '<div class="acc-box"><label class="radio"><input type="checkbox" class="acc-tick" id="acc-tick-' + esc(ln.item) + '" data-no="' + esc(ln.item) + '"' + (k.on ? ' checked' : '') + '> Accept for the floor trial</label> ' +
+        '<span class="muted">reason</span> <input class="acc-reason" id="acc-reason-' + esc(ln.item) + '" data-no="' + esc(ln.item) + '" size="44" value="' + esc(k.reason || '') + '"></div>';
+    }
+    return '<li class="rel-line ' + esc(ln.state) + '" data-item="' + esc(ln.item) + '"><span class="rel-dot"></span>' + words + steps + count + parts + who + acc + box +
+      (o.signs && o.signs[ln.item] ? o.signs[ln.item] : '') + (ln.item === 8 && o.walks ? o.walks : '') + '</li>';
+  }
+  function relList(lines, o) { return '<ul class="rel-list" id="rel-list">' + lines.map(ln => relLine(ln, o)).join('') + '</ul>'; }
+  /* relGrey(lines, kept): Release stays grey until every red line is ticked Accept with a reason (the release rule; the engine decides) */
+  function relGrey(lines, kept) {
+    return lines.some(ln => ln.state === 'red' && !(kept && kept[ln.item] && kept[ln.item].on && String(kept[ln.item].reason || '').trim()));
+  }
+  /* relWords(view): "+ details" of the tab, the rule in words */
+  function relWords(view, open) {
+    const items = view.release.check.items.map(it => '<li>' + esc(it.no) + ' ' + esc(it.name) + '</li>').join('');
+    return '<p class="rel-more"><button class="plus" id="btn-rel-details" aria-expanded="' + (open ? 'true' : 'false') + '">' + (open ? '− details' : '+ details') + '</button></p>' +
+      '<div class="rel-words"' + (open ? '' : ' hidden') + '><p>Release needs every line green, or ticked Accept with a reason for a floor trial. The earlier Released revision becomes Superseded. ' +
+      'A missing Gujarati line never stops the release: the floor copy shows the English line.</p><p class="muted">The release check of the skill:</p><ol class="rel-items">' + items + '</ol></div>';
+  }
+  /* signBox(view, role): the sign on the Checked by (role checked) or Approved by line: on the PC the name list, the date and the button;
+     online the login's name and today with the button, or who signs (ENGINE_RELEASE.signState) */
+  function signBox(view, role) {
+    const rv = view.rev, sg = view.sign_state || null, today = view.today || '';
+    const c = role === 'checked';
+    const by = c ? rv.checked_by : rv.approved_by, date = c ? rv.checked_date : rv.approved_date;
+    const btn = c ? 'btn-sign-checked' : 'btn-sign-approved', word = c ? 'Sign as checked' : 'Sign as approved';
+    if (sg) {
+      const s = c ? sg.checked : sg.approved;
+      const now = date ? '<span class="muted sg-now">Now: ' + esc(by) + ', ' + esc(date) + '.</span> ' : '';
+      return '<div class="rel-sign sign-box">' + now + (s.can ? '<span class="sg-who" id="' + (c ? 'sg-check-who' : 'sg-appr-who') + '">' + esc(ENGINE_MENUS.signLine(s.name, today)) + '</span> <button id="' + btn + '">' + word + '</button>' +
+        '<div class="note">You sign with your login name and today\'s date.' + (c ? '' : ' A new check clears the approval.') + '</div>' :
+        '<span class="muted" id="' + (c ? 'sg-check-line' : 'sg-appr-line') + '">' + esc(s.line) + '</span>') + '<div class="refusal" data-for="' + role + '"></div></div>';
+    }
+    const list = c ? view.release.signers.checked : view.release.signers.approved;
+    const nameId = c ? 'sg-check-name' : 'sg-appr-name', dateId = c ? 'sg-check-date' : 'sg-appr-date';
+    const note = c ? esc(list.join(' or ')) + ', never the preparer' + (rv.prepared_by ? ' (' + esc(rv.prepared_by) + ')' : '') + '. Date YYYY-MM-DD. Example: ' + esc(list[0] || 'Raj') + ', ' + esc(today) + '.'
+      : esc(list.join(' or ')) + ', after the check. A new check clears the approval. Example: ' + esc(list[0] || 'Samrat') + ', ' + esc(today) + '.';
+    return '<div class="rel-sign sign-box">' + names(nameId, list, date ? by : '') + ' <input id="' + dateId + '" size="12" value="' + esc(date || today) + '"> <button id="' + btn + '">' + word + '</button>' +
+      '<div class="note">' + note + '</div><div class="refusal" data-for="' + role + '"></div></div>';
+  }
+  /* walkBox(view, open): the walks so far under the Floor trial line, Add a walk, and its form (H5) */
+  function walkBox(view, open) {
+    const walks = (view.validation_log || []).map(w => '<div class="walk-line">' + esc(shortDate(w.date) || w.date) + ' · ' + esc(w.walked_by) + (w.watched_by ? ', watched by ' + esc(w.watched_by) : '') + ' · ' +
+      esc(w.questions_asked) + (Number(w.questions_asked) === 1 ? ' question' : ' questions') + (w.defects_found ? ' · ' + esc(w.defects_found) : '') + '</div>').join('');
+    return '<div class="walk-box">' + walks + (open ? '' : '<button class="plus" id="btn-walk-open">Add a walk</button>') +
+      '<div class="walk-form"' + (open ? '' : ' hidden') + '><div class="f"><label>Add a walk</label><div class="v">Date <input id="wk-date" size="12" value="' + esc(view.today || '') + '"> Newcomer <input id="wk-walked" size="14"> Watched by <input id="wk-watched" size="14" value="' + esc(view.editor || '') + '"> ' +
+      'Questions asked <input id="wk-q" size="3" value="0"> Defects found <input id="wk-defects" size="24"> <button id="btn-walk">Add</button>' +
+      '<div class="note">One row per walk: the newcomer runs the SOP, the watcher counts the questions. Two walks in a row with 0 questions pass. Example: 2026-11-20, Ramesh, Divyal, 0 questions.</div><div class="refusal" data-for="walk"></div></div></div></div></div>';
+  }
+  /* releaseTab(view, kept, o): kept = { [item no]: { on, reason } }, the Accept ticks and reasons typed so far on this page; they stay when
+     the tab is drawn again (a sign, a walk, another tab and back; example_release.md part 8.3); o = { acceptOpen, walkOpen, words } */
+  function releaseTab(view, kept, opt) {
+    if (!view.release) { return '<h2>To release</h2><p class="empty">(no revision)</p>'; }
     if (view.release.copy) { return copyReleaseTab(view); }
-    const ch = view.release.check, keep = kept || {};
+    const o = opt || {}, keep = kept || {};
+    const lines = view.release.lines || [];
     const rv = view.rev;
     const locked = rv.status === 'Released' || rv.status === 'Superseded';
-    let h = '<h2>Release check <span class="muted">' + esc(view.sop.sop_id) + ' ' + esc(view.sop.current_rev) + '</span></h2>' +
-      '<p class="' + (ch.released || locked ? 'ok' : 'notok') + '" id="release-result"><b>Result: ' + esc(view.release.result) + '</b> · ' + esc(view.release.label) + '</p>';
-    const cols = [['No.', 'no'], ['Check', 'name'], ['Result', 'pass'], ['Detail', 'detail']];
-    /* build 59: online, only a login that releases accepts items for a floor trial */
-    const canAccept = !locked && !(view.sign_state && !view.sign_state.release.can);
-    if (canAccept) { cols.push(['Accept for a floor trial', 'accept']); }
-    h += grid(cols, ch.items, function (it, f) {
-      if (f === 'pass') { return it.pass ? '<span class="ok">PASS</span>' : (canAccept ? '<span class="notok fail-click" data-no="' + esc(it.no) + '" title="Click to accept this item for a floor trial">FAIL</span>' : '<span class="notok">FAIL</span>'); }
-      if (f === 'detail') { return esc(it.detail) + (it.details.length ? '<br><span class="muted">' + esc(it.details.join(' · ')) + '</span>' : ''); }
-      if (f === 'accept') {
-        if (it.pass) { return '<span class="muted">—</span>'; }
-        const k = keep[it.no] || {};
-        return '<label class="radio"><input type="checkbox" class="acc-tick" id="acc-tick-' + esc(it.no) + '" data-no="' + esc(it.no) + '"' + (k.on ? ' checked' : '') + '> Accept</label>' +
-          '<div>Reason: <input class="acc-reason" id="acc-reason-' + esc(it.no) + '" data-no="' + esc(it.no) + '" size="28" value="' + esc(k.reason || '') + '"></div>';
-      }
-      return esc(it[f]);
-    });
-    if (canAccept && ch.fail_count) {
-      h += '<div class="note">Clicking the word FAIL ticks the row\'s Accept box. Accepted items need a reason each. Ticks and reasons stay while this page is open. Example: Divyal gives the datum next week; trial with the Rev 02 value.</div>';
+    const head = t => '<div class="rel-head"><h2>To release <span class="muted">' + esc(view.sop.sop_id) + ' ' + esc(view.sop.current_rev) + '</span></h2>' + t + '</div>';
+    if (locked) {
+      return head('') + '<p class="ok" id="release-result"><b>Result: ' + esc(view.release.result) + '</b> · ' + esc(view.release.label) + '</p>' + relList(lines, {}) +
+        '<p class="ok">' + esc(rv.rev) + ' is ' + esc(rv.status) + '. ' + show(rv.release_note) + '</p>' + relWords(view, o.words);
     }
-    const today = view.today || '';
-    const sg = view.sign_state || null;   /* build 59: online, the login signs as itself (ENGINE_RELEASE.signState); null on the PC */
-    /* signed(by, date): the sign in place, online */
-    const signed = (by, date) => (date ? '<span class="muted sg-now">Now: ' + esc(by) + ', ' + esc(date) + '.</span> ' : '');
-    if (!locked) {
-      h += '<div class="card sign-box"><h3>Sign-offs <span class="muted">a sign is a name and a date</span></h3>' +
-        '<div class="f"><label>Prepared by</label><div class="v fixed">' + show(rv.prepared_by) + '</div></div>';
-      if (sg) {
-        h += '<div class="f"><label>Checked by</label><div class="v">' + signed(rv.checked_by, rv.checked_date) +
-          (sg.checked.can ? '<span class="sg-who" id="sg-check-who">' + esc(ENGINE_MENUS.signLine(sg.checked.name, today)) + '</span> <button id="btn-sign-checked">Sign as checked</button>' +
-            '<div class="note">You sign with your login name and today\'s date.</div>' : '<span class="muted" id="sg-check-line">' + esc(sg.checked.line) + '</span>') +
-          '<div class="refusal" data-for="checked"></div></div></div>' +
-          '<div class="f"><label>Approved by</label><div class="v">' + signed(rv.approved_by, rv.approved_date) +
-          (sg.approved.can ? '<span class="sg-who" id="sg-appr-who">' + esc(ENGINE_MENUS.signLine(sg.approved.name, today)) + '</span> <button id="btn-sign-approved">Sign as approved</button>' +
-            '<div class="note">You sign with your login name and today\'s date, after the check. A new check clears the approval.</div>' : '<span class="muted" id="sg-appr-line">' + esc(sg.approved.line) + '</span>') +
-          '<div class="refusal" data-for="approved"></div></div></div></div>';
-      } else {
-        h += '<div class="f"><label for="sg-check-name">Checked by</label><div class="v">' + names('sg-check-name', view.release.signers.checked, rv.checked_date ? rv.checked_by : '') + ' ' +
-          '<input id="sg-check-date" size="12" value="' + esc(rv.checked_date || today) + '"> <button id="btn-sign-checked">Sign as checked</button>' +
-          '<div class="note">' + esc(view.release.signers.checked.join(' or ')) + ', never the preparer' + (rv.prepared_by ? ' (' + esc(rv.prepared_by) + ')' : '') + '. Date YYYY-MM-DD. Example: ' +
-          esc(view.release.signers.checked[0] || 'Raj') + ', ' + esc(today) + '.</div><div class="refusal" data-for="checked"></div></div></div>' +
-          '<div class="f"><label for="sg-appr-name">Approved by</label><div class="v">' + names('sg-appr-name', view.release.signers.approved, rv.approved_date ? rv.approved_by : '') + ' ' +
-          '<input id="sg-appr-date" size="12" value="' + esc(rv.approved_date || today) + '"> <button id="btn-sign-approved">Sign as approved</button>' +
-          '<div class="note">' + esc(view.release.signers.approved.join(' or ')) + ', after the check. A new check clears the approval. Example: ' + esc(view.release.signers.approved[0] || 'Samrat') + ', ' + esc(today) + '.</div><div class="refusal" data-for="approved"></div></div></div></div>';
-      }
-      h += '<div class="card walk-box"><h3>Floor trial <span class="muted">a newcomer runs the SOP twice in a row with zero questions</span></h3>' +
-        grid([['No.', 'val_id'], ['Date', 'date'], ['Walked by', 'walked_by'], ['Watched by', 'watched_by'], ['Questions', 'questions_asked'], ['Defects found', 'defects_found']], view.validation_log || []) +
-        '<div class="f"><label>Add a walk-through</label><div class="v">Date <input id="wk-date" size="12" value="' + esc(today) + '"> Walked by <input id="wk-walked" size="14"> Watched by <input id="wk-watched" size="14" value="' + esc(view.editor || '') + '"> ' +
-        'Questions asked <input id="wk-q" size="3" value="0"> Defects found <input id="wk-defects" size="24"> <button id="btn-walk">Add</button>' +
-        '<div class="note">One row per walk-through. Example: 2026-11-20, Ramesh, Divyal, 0 questions.</div><div class="refusal" data-for="walk"></div></div></div></div>';
-      h += '<div class="card release-box">' + (sg && !sg.release.can ? '<span class="muted" id="release-line">' + esc(sg.release.line) + '</span>' :
-        '<button id="btn-release">Release ' + esc(rv.rev) + ' to the floor</button> <span class="muted">every item must pass or be accepted with a reason; the earlier Released revision becomes Superseded</span>') +
-        '<div class="refusal" data-for="release"></div></div>';
-    } else {
-      h += '<p class="ok">' + esc(rv.rev) + ' is ' + esc(rv.status) + '. ' + show(rv.release_note) + '</p>';
+    /* build 59: online, only a login that releases accepts items for a floor trial and releases */
+    const sg = view.sign_state || null;
+    const canRelease = !(sg && !sg.release.can);
+    const anyRed = lines.some(ln => ln.state === 'red');
+    const acceptOpen = canRelease && anyRed && (o.acceptOpen || Object.keys(keep).some(k => keep[k] && (keep[k].on || String(keep[k].reason || '').trim())));
+    const acts = canRelease ? (anyRed && !acceptOpen ? '<button id="btn-accept">Accept for a floor trial</button> ' : '') +
+      '<button id="btn-release"' + (relGrey(lines, keep) ? ' class="grey"' : '') + '>Release ' + esc(rv.rev) + ' to the floor</button>'
+      : '<span class="muted" id="release-line">' + esc(sg.release.line) + '</span>';
+    let h = head('<span class="rel-acts">' + acts + '</span>') + '<div class="refusal" data-for="release"></div>';
+    h += relList(lines, { acceptOpen: acceptOpen, kept: keep, signs: { 2: signBox(view, 'checked'), 1: signBox(view, 'approved') }, walks: walkBox(view, o.walkOpen) });
+    if (acceptOpen) {
+      h += '<div class="note acc-note">Accepted items need a reason each. Ticks and reasons stay while this page is open. Example: Divyal gives the datum next week; trial with the Rev 02 value.</div>';
     }
-    if (view.record_sheet) {
-      h += '<h3>Record sheet rows (from the Reading and Hold steps)</h3>' +
-        grid([['Sec', 'section'], ['Steps', 'step_nos'], ['Signed by', 'signed_by'], ['Readings and signs', 'items']], view.record_sheet.rows, function (r, f) {
-          if (f === 'step_nos') { return esc(r.step_nos.join(', ')); }
-          if (f === 'items') { return r.items.map(i => esc(i.label)).join('<br>'); }
-          return esc(r[f]);
-        }) + '<p>' + esc(view.record_sheet.handover) + '</p>';
-    }
-    return h;
+    return h + relWords(view, o.words);
   }
   /* textsTab(list, lockText): the Texts to check tab (example_renumber.md part 7, build 40): each text in a box of its own, with what
      it names, Save and Keep as it is; list = ENGINE_CHART.textsToCheck(...); lockText = the lock line of a Released revision, else null */
@@ -197,22 +255,26 @@ const RENDER_TABS = (function () {
     const of = x.of || m.link_sop || null;
     if (of) { return esc(x.old) + ' of ' + esc(of) + (x.new === null ? ': not in this copy' : ': here ' + esc(x.new)); }
     if (x.new !== null) { return esc(x.old) + ': now ' + esc(x.new); }
-    if (x.into) { return esc(x.old) + ': deleted (clubbed into ' + esc(x.into) + ', now ' + esc(x.into_now) + ')'; }
+    /* build 74 (spec/example_say_once_74.md part 7): the number it went into, not its Key */
+    if (x.into) { return esc(x.old) + ': clubbed into ' + esc(x.into_now); }
     return esc(x.old) + ': deleted' + (x.reason ? ' (' + esc(x.reason) + ')' : '');
   }
   function textsTab(list, lockText) {
-    let h = '<h2>Texts to check <span class="muted">' + (list.length ? esc(list.length) + (list.length === 1 ? ' text names' : ' texts name') + ' a step number that changed since it was written' : '') + '</span></h2>';
+    let h = '<h2>Texts to check</h2>';
     if (!list.length) { return h + '<p class="ok" id="tc-none">No text names a step number that changed.</p>'; }
+    /* build 74 (spec/example_say_once_74.md part 7): each changed number once, at the top */
+    const changed = [];
+    for (const m of list) { for (const x of m.mentions) { const l = namesLine(m, x); if (changed.indexOf(l) < 0) { changed.push(l); } } }
+    h += '<p class="muted">These texts name a step number that changed since they were written:</p><ul class="tc-changed">' + changed.map(l => '<li>' + l + '</li>').join('') + '</ul>';
     /* build 71: the lock is said on the SOP line */
-    else {
+    {
       /* build 41 (example_renumber.md part 10): the options, and Apply all suggestions */
       const n = list.filter(m => m.suggested).length;
       h += (n ? '<p><button id="btn-tc-all">Apply all suggestions (' + esc(n) + ')</button> <span class="muted">every option of every text, in one save; you see the list first</span></p>' : '') +
         '<p class="note">Click an option to put the new number in the box, then Save. Example: Use 3.3 for 3.6. Or change the text yourself. Keep as it is: the text is right (for example it names a value, not a step).</p>';
     }
     list.forEach(function (m, i) {
-      h += '<div class="card tc-card" id="tc-' + i + '" data-i="' + i + '"><div class="tc-where"><b>' + esc(RENDER_FLOW.whereOf(m)) + '</b></div>' +
-        '<ul class="tc-names">' + m.mentions.map(x => '<li>' + namesLine(m, x) + '</li>').join('') + '</ul>';
+      h += '<div class="card tc-card" id="tc-' + i + '" data-i="' + i + '"><div class="tc-where"><b>' + esc(RENDER_FLOW.whereOf(m)) + '</b></div>';
       if (lockText) { h += '<div class="tc-ro">' + lines(m.full === undefined ? m.text : m.full) + '</div></div>'; return; }
       if (m.options && m.options.length) {
         h += '<p class="tc-opts">' + m.options.map((o, j) => '<button class="tc-opt" data-i="' + i + '" data-o="' + j + '">' + esc(o.label) + '</button>').join(' ') + '</p>';
@@ -225,23 +287,8 @@ const RENDER_TABS = (function () {
   }
   /* copyReleaseTab(view): the 8 items of a copy for reading only; no sign-offs, no floor trial, no release (example_copy.md part 6) */
   function copyReleaseTab(view) {
-    const ch = view.release.check;
-    let h = '<h2>Release check <span class="muted">' + esc(view.sop.sop_id) + ' ' + esc(view.sop.current_rev) + ' · for reading</span></h2>' +
-      '<p class="copy-line" id="release-result"><b>' + esc(view.release.result) + '</b></p>';
-    h += grid([['No.', 'no'], ['Check', 'name'], ['Result', 'pass'], ['Detail', 'detail']], ch.items, function (it, f) {
-      if (f === 'pass') { return it.pass ? '<span class="ok">PASS</span>' : '<span class="notok">FAIL</span>'; }
-      if (f === 'detail') { return esc(it.detail) + (it.details.length ? '<br><span class="muted">' + esc(it.details.join(' · ')) + '</span>' : ''); }
-      return esc(it[f]);
-    });
-    if (view.record_sheet) {
-      h += '<h3>Record sheet rows (from the Reading and Hold steps)</h3>' +
-        grid([['Sec', 'section'], ['Steps', 'step_nos'], ['Signed by', 'signed_by'], ['Readings and signs', 'items']], view.record_sheet.rows, function (r, f) {
-          if (f === 'step_nos') { return esc(r.step_nos.join(', ')); }
-          if (f === 'items') { return r.items.map(i => esc(i.label)).join('<br>'); }
-          return esc(r[f]);
-        });
-    }
-    return h;
+    return '<div class="rel-head"><h2>To release <span class="muted">' + esc(view.sop.sop_id) + ' ' + esc(view.sop.current_rev) + ' · for reading</span></h2></div>' +
+      '<p class="copy-line" id="release-result"><b>' + esc(view.release.result) + '</b></p>' + relList(view.release.lines || [], {});
   }
   /* compareTab(cmp): cmp = ENGINE.compare(...), or ENGINE.compareCopy(...) for a copy (copy_name set); build 50 (example_rights.md part
      6.6): a copy is compared with the good version or with any other copy of the same SOP (cmp.choices) */
@@ -272,27 +319,46 @@ const RENDER_TABS = (function () {
       return show(r[f]);
     });
   }
-  /* floorTab(view): while a draft sits over a released revision, the copy of the revision on the floor comes first (example_release.md part 8.1) */
-  function floorTab(view) {
+  /* floorTab(view, words): while a draft sits over a released revision, the copy of the revision on the floor comes first (example_release.md
+     part 8.1). Build 74 (spec/example_say_once_74.md part 6): the buttons first, in one row; the words behind "+ details" (words = open) */
+  /* recordSheet(view): the record sheet rows of the floor copy (build 74b: on the Floor PDF tab, spec/example_to_release_74b.md part 5) */
+  function recordSheet(view) {
+    if (!view.record_sheet) { return ''; }
+    return '<h3>Record sheet rows (from the Reading and Hold steps)</h3>' +
+      grid([['Sec', 'section'], ['Steps', 'step_nos'], ['Signed by', 'signed_by'], ['Readings and signs', 'items']], view.record_sheet.rows, function (r, f) {
+        if (f === 'step_nos') { return esc(r.step_nos.join(', ')); }
+        if (f === 'items') { return r.items.map(i => esc(i.label)).join('<br>'); }
+        return esc(r[f]);
+      }) + '<p>' + esc(view.record_sheet.handover) + '</p>';
+  }
+  function floorTab(view, words) {
     if (!view.rev) { return '<h2>Floor PDF</h2><p class="empty">(no revision)</p>'; }
     const fr = view.floor_rev, cur = esc(view.sop.current_rev);
+    const more = '<button class="plus" id="btn-floor-details" aria-expanded="' + (words ? 'true' : 'false') + '">' + (words ? '− details' : '+ details') + '</button>';
+    const save = '<button id="btn-draft-save">Save as a draft file</button>';
+    const tail = '<div id="draft-saved"></div><div class="refusal" data-for="floor"></div>';
     if (view.copy) {
       return '<h2>Floor PDF <span class="muted">' + esc(view.sop.sop_id) + ' ' + cur + '</span></h2>' +
-        '<p class="copy-line">A copy never goes to the floor. Its floor copy prints for review, with the band "for review only, never for the floor" on top.</p>' +
-        '<p><button id="btn-floor">Open the copy for review</button> <span class="muted">opens in a new tab; there, Print / Save as PDF.</span></p>' + draftSave(view) + '<div class="refusal" data-for="floor"></div>';
+        '<p class="floor-btns"><button id="btn-floor">Open the copy for review</button> ' + save + ' ' + more + '</p>' +
+        '<div class="floor-words"' + (words ? '' : ' hidden') + '><p class="copy-line">A copy never goes to the floor. Its floor copy prints for review, with the band "for review only, never for the floor" on top.</p>' +
+        '<p class="muted">The copy opens in a new tab; there, Print / Save as PDF.</p>' + draftWords(view) + '</div>' + tail + recordSheet(view);
     }
     return '<h2>Floor PDF <span class="muted">' + esc(view.sop.sop_id) + ' ' + cur + '</span></h2>' +
-      '<p>The floor copy is made from the data each time: page 1 header and revision history, 1 Safety and PPE, 2 Materials, tools and machines, then every process section with the English line and the Gujarati line under it, warnings in boxes, HOLD marks and tick boxes; the record sheet last.</p>' +
-      (fr ? '<p><button id="btn-floor-on" data-rev="' + esc(fr.rev) + '">Open the floor copy of ' + esc(fr.rev) + ' (on the floor)</button> <span class="muted">' + esc(fr.label) + '</span></p>' : '') +
-      '<p><button id="btn-floor">' + (fr ? 'Open the draft ' + cur + ' (for review, not for the floor)' : 'Open the floor copy') + '</button> <span class="muted">opens in a new tab; there, Print / Save as PDF. Pictures and OK photos are included when the SOP App folder is open.</span></p>' +
+      '<p class="floor-btns">' + (fr ? '<button id="btn-floor-on" data-rev="' + esc(fr.rev) + '">Open the floor copy of ' + esc(fr.rev) + ' (on the floor)</button> ' : '') +
+      '<button id="btn-floor">' + (fr ? 'Open the draft ' + cur + ' (for review, not for the floor)' : 'Open the floor copy') + '</button> ' + save + ' ' + more + '</p>' +
       (view.rev.status === 'Released' ? '' : '<p class="notok">' + cur + ' is ' + esc(view.rev.status) + ', not Released: this copy is for review, not for the floor.</p>') +
-      draftSave(view) + '<div class="refusal" data-for="floor"></div><div id="final-slot"></div>';
+      '<div class="floor-words"' + (words ? '' : ' hidden') + '>' +
+      '<p>The floor copy is made from the data each time: page 1 header and revision history, 1 Safety and PPE, 2 Materials, tools and machines, then every process section with the English line and the Gujarati line under it, warnings in boxes, HOLD marks and tick boxes; the record sheet last.</p>' +
+      (fr ? '<p class="muted">' + esc(fr.label) + '</p>' : '') +
+      '<p class="muted">The floor copy opens in a new tab; there, Print / Save as PDF. Pictures and OK photos are included when the SOP App folder is open.</p>' + draftWords(view) + '</div>' +
+      tail + '<div id="final-slot"></div>' + recordSheet(view);
   }
-  /* draftSave(view): build 60 (spec/example_draft_file.md part 8): the SOP's data as a draft file, the same format a chat makes */
-  function draftSave(view) {
+  /* draftWords(view): build 60 (spec/example_draft_file.md part 8): what Save as a draft file does (the SOP's data as a draft file, the same
+     format a chat makes) */
+  function draftWords(view) {
     const id = view.copy ? view.copy.of : view.sop.sop_id;
-    return '<p class="draft-save"><button id="btn-draft-save">Save as a draft file</button> <span class="muted">' + esc(view.sop.sop_id) + ' ' + esc(view.sop.current_rev) + ' as ' + esc(id) +
-      ' draft.json in your Downloads folder: the same format a chat makes with the draft prompt. New SOP, Start from: A draft file brings it back as your own copy.</span></p><div id="draft-saved"></div>';
+    return '<p class="muted draft-save">Save as a draft file: ' + esc(view.sop.sop_id) + ' ' + esc(view.sop.current_rev) + ' as ' + esc(id) +
+      ' draft.json in your Downloads folder: the same format a chat makes with the draft prompt. New SOP, Start from: A draft file brings it back as your own copy.</p>';
   }
   /* finalCard(f): build 50 (example_rights.md part 9.4): the Final PDF line of the revision on the floor; f = { name, rev, saved } */
   function finalCard(f) {
@@ -309,12 +375,51 @@ const RENDER_TABS = (function () {
     return '<h2>Revision history <span class="muted">the human log' + (view.copy ? ' of the good version ' + esc(view.copy.of) + '; Make this the good version adds the next row' : '') + '</span></h2>' +
       grid([['No.', 'rh_id'], ['Rev', 'rev'], ['Date', 'date'], ['What changed', 'what_changed'], ['Changed by', 'changed_by'], ['Approved by', 'approved_by']], view.revision_history);
   }
-  function historyTab(view) {
-    const rows = view.history.slice().reverse();
-    return '<h2>History <span class="muted">every change made in the Builder, newest first</span></h2>' +
-      grid([['No.', 'hist_id'], ['When', 'at'], ['Who', 'who'], ['Rev', 'rev'], ['Table', 'table'], ['Row', 'row_id'], ['Field', 'field'], ['Old value', 'old_value'], ['New value', 'new_value'], ['Reason', 'reason']], rows,
-        function (r, f) { return f === 'at' ? esc(String(r.at).slice(0, 16).replace('T', ' ')) : lines(r[f]); });
+  /* build 74 (spec/example_say_once_74.md part 5): History in words; newest 20, "+ n more"; "+ details" for the raw columns */
+  const HIST_THING = {
+    sections: id => 'Section ' + String(id).split(' ').pop(), values_needed: id => 'Values Needed ' + id, sops: () => 'Header',
+    sop_revisions: id => 'Revision ' + String(id).split(' ').slice(-2).join(' '), chart_notes: id => 'Note ' + String(id).split(' ')[0],
+    tools: id => 'Tool ' + String(id).split(' ').pop(), materials: id => 'Material ' + String(id).split(' ').pop(),
+    safety_items: id => 'Safety item ' + String(id).split(' ').pop(), worked_examples: id => 'Worked example ' + String(id).split(' ').pop(),
+    ref_tables: id => 'Table ' + String(id).split(' ').pop(), revision_history: id => 'Revision history row ' + id, validation_log: id => 'Walk-through ' + id,
+    routing: id => 'Routing row ' + id, pictures: id => 'Picture ' + String(id).split(' ').slice(-2).join(' '), glossary: id => 'Glossary ' + id, gauges: id => 'Gauge ' + id };
+  const HIST_FIELD = { skilled: 'Skilled', helper: 'Helper', est_min: 'Est min', est_min_total: 'Est min total', status: 'Status', step_no: 'Step no', name_gu: 'Gujarati name',
+    action_gu: 'Gujarati line', photo_ref: 'Photo ref', needs_sections: 'Needs sections', needs_sops: 'Needs SOPs', wait_after: 'Wait after', wait_min: 'Wait min',
+    pin_ref: 'Pin', x: 'Place across', y: 'Place down', checked_by: 'Checked by', approved_by: 'Approved by', checked_date: 'Checked date', approved_date: 'Approved date',
+    prepared_by: 'Prepared by', rev_date: 'Rev date', revision_note: 'Revision note', who_does_it: 'Who does it', input_from: 'Input from', output_to: 'Output to',
+    edited_in: 'Edited in', hold_points: 'Hold points', from_id: 'From', to_id: 'To' };
+  const fieldWord = f => HIST_FIELD[f] || (typeof ENGINE_EDIT !== 'undefined' && ENGINE_EDIT.LABEL[f]) || (String(f).charAt(0).toUpperCase() + String(f).slice(1).replace(/_/g, ' '));
+  const HEADS = ['added', 'retired', 'removed', 'replaced', 'applied', 'draft file'];
+  /* histWords(r, stepNo) → { what, old, new } for one History row */
+  function histWords(r, stepNo) {
+    const thing = r.table === 'steps' ? (stepNo[r.row_id] ? 'Step ' + stepNo[r.row_id] : r.row_id) : (HIST_THING[r.table] ? HIST_THING[r.table](r.row_id) : r.table + ' ' + r.row_id);
+    if (r.field !== 'row') { return { what: thing + ' · ' + fieldWord(r.field) + ' changed', old: r.old_value, new: r.new_value }; }
+    const nv = String(r.new_value === null || r.new_value === undefined ? '' : r.new_value);
+    const head = HEADS.find(x => nv.indexOf(x + ':') === 0);
+    if (head) { return { what: thing + ' ' + head, old: r.old_value, new: nv.slice(head.length + 1).trim() }; }
+    if (r.table === 'steps') { return { what: thing + ' moved', old: r.old_value, new: r.new_value }; }
+    return { what: thing + ' changed', old: r.old_value, new: r.new_value };
+  }
+  /* historyTab(view, opt): opt = { more: all rows, details: the raw columns, steps: the steps table (a Key named by its step number now) } */
+  function historyTab(view, opt) {
+    const o = opt || {};
+    const all = view.history.slice().reverse();
+    const shown = o.more ? all : all.slice(0, 20);
+    const stepNo = {};
+    for (const s of (o.steps || [])) { if (s.sop_id === view.sop.sop_id && s.rev === view.sop.current_rev) { stepNo[s.key] = s.step_no; } }
+    const heads = ['When', 'Who', 'What', 'Old value', 'New value', 'Reason'].concat(o.details ? ['No.', 'Table', 'Row', 'Field'] : []);
+    let h = '<h2>History <span class="muted">every change made in the Builder, newest first</span> <button class="plus" id="btn-hist-details" aria-expanded="' + (o.details ? 'true' : 'false') + '">' +
+      (o.details ? '− details' : '+ details') + '</button></h2><table class="grid hist-grid"><tr>' + heads.map(x => '<th>' + esc(x) + '</th>').join('') + '</tr>';
+    if (!all.length) { h += '<tr><td colspan="' + heads.length + '" class="empty">(no rows)</td></tr>'; }
+    for (const r of shown) {
+      const w = histWords(r, stepNo);
+      h += '<tr><td>' + esc(String(r.at).slice(0, 16).replace('T', ' ')) + '</td><td>' + txt(r.who) + '</td><td>' + esc(w.what) + '</td><td>' + txt(w.old) + '</td><td>' + txt(w.new) + '</td><td>' + txt(r.reason) + '</td>' +
+        (o.details ? '<td>' + esc(r.hist_id) + '</td><td>' + txt(r.table) + '</td><td>' + txt(r.row_id) + '</td><td>' + txt(r.field) + '</td>' : '') + '</tr>';
+    }
+    h += '</table>';
+    if (all.length > shown.length) { h += '<p><button class="plus" id="btn-hist-more">+ ' + (all.length - shown.length) + ' more</button></p>'; }
+    return h;
   }
 
-  return { finalCard, vnTab, giveForm, givenNote, safetyTab, materialsTab, glossaryTab, gaugesTab, picturesTab, examplesTab, releaseTab, compareTab, floorTab, routingTab, revisionsTab, historyTab, textsTab };
+  return { finalCard, vnTab, giveForm, givenNote, safetyTab, materialsTab, glossaryTab, gaugesTab, picturesTab, examplesTab, releaseTab, relGrey, compareTab, floorTab, routingTab, revisionsTab, historyTab, textsTab };
 })();

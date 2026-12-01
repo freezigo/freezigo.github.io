@@ -23,7 +23,7 @@ const RENDER_FLOW = (function () {
     if (b.kind === 'input') { inner += '<div class="l2 muted">input from another SOP</div>'; }
     if (!locked && (b.kind === 'section' || b.kind === 'input')) { inner += '<span class="fdot" data-dot="' + esc(b.id) + '" title="Drag onto another box to draw a Needs arrow"></span>'; }
     /* build 65: the Input and Output boxes say what a click does */
-    const tip = b.kind === 'io' ? ' title="Click: ' + (b.id === 'output' ? 'Output to' : 'Input from') + ' on the Header tab"' : '';
+    const tip = b.kind === 'io' ? ' title="Click: ' + (b.id === 'output' ? 'Output to' : 'Input from') + ' on the About tab"' : '';
     return '<div class="fbox kind-' + esc(b.kind) + (b.band ? ' band-' + esc(b.band) : '') + (sel === b.id ? ' selected' : '') + '" data-id="' + esc(b.id) + '" data-kind="' + esc(b.kind) + '"' + tip + '>' + inner + '</div>';
   }
   /* a note: drag it by any part but its buttons; it stays with its box, step or arrow (parts 14 and 18.3) */
@@ -128,7 +128,9 @@ const RENDER_FLOW = (function () {
      release_label (a Released or Superseded revision) shows in place of the items that fail (example_release.md part 8.4) */
   function tiles(v, counts) {
     const st = v.stats;
-    const tile = (n, word, id, tab) => (tab ? '<button class="tile link" id="' + id + '" data-tab="' + tab + '"' : '<div class="tile" id="' + id + '"') + '><b>' + esc(n) + '</b> <span>' + esc(word) + (tab ? ' ▸' : '') + '</span>' + (tab ? '</button>' : '</div>');
+    /* build 74 (spec/example_say_once_74.md part 4): a tile with 0 fades */
+    const zero = n => (n === 0 || n === '0' ? ' zero' : '');
+    const tile = (n, word, id, tab) => (tab ? '<button class="tile link' + zero(n) + '" id="' + id + '" data-tab="' + tab + '"' : '<div class="tile' + zero(n) + '" id="' + id + '"') + '><b>' + esc(n) + '</b> <span>' + esc(word) + (tab ? ' ▸' : '') + '</span>' + (tab ? '</button>' : '</div>');
     const w = (n, one, many) => (n === 1 ? one : many);
     return '<div class="flow-tiles" id="flow-tiles">' + tile(st.sections, w(st.sections, 'section', 'sections'), 'tile-sections') + tile(st.steps, w(st.steps, 'step', 'steps'), 'tile-steps') +
       tile(st.sub_steps, w(st.sub_steps, 'sub-step', 'sub-steps'), 'tile-subs') + tile(st.holds, w(st.holds, 'hold', 'holds'), 'tile-holds') + tile(st.readings, w(st.readings, 'reading', 'readings'), 'tile-readings') +

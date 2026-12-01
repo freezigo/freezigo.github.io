@@ -14,12 +14,10 @@ const APP_FLOW = (function () {
   const state = APP.state;
   const $ = APP.el, guard = APP.guard, nowIso = APP.nowIso, writeTables = APP.writeTables;
   const FORMS = () => RENDER_FLOW_FORMS;
-  /* the Short / Full choice is kept in this browser (part 16); the page works without storage. How to read is in the top line (part 19.1) */
-  const KEEP = { boxes: 'sopBuilder.flow.boxes' };
-  const kept = (k, d) => { try { const v = window.localStorage.getItem(KEEP[k]); return v === null ? d : v; } catch (e) { return d; } };
-  const keep = (k, v) => { try { window.localStorage.setItem(KEEP[k], v); } catch (e) { /* private window: the choice lasts this visit */ } };
+  /* build 74 (spec/example_say_once_74.md part 4): boxes start Short on every visit; Full lasts while the page stays open (as "+ details",
+     build 72), not kept in the browser. How to read is in the top line (part 19.1) */
   const ui = () => (state.flow = state.flow || { section: null, selected: null, selectedArrow: null, step: null, mode: null, modeText: '', arrowFrom: null,
-    boxes: kept('boxes', 'short') === 'full' ? 'full' : 'short' });
+    boxes: state.flowBoxes === 'full' ? 'full' : 'short' });
   const sopId = () => state.view.sop.sop_id;
   const ctxOf = async reason => ({ who: state.editor, now: nowIso(), next_hist_id: await STORE.nextId('history', 'hist_id'), reason: reason });
   const refuse = r => { if ($('flow-refusal')) { $('flow-refusal').textContent = r.refusals.map(x => x.message).join(' · '); } console.log('[engine → ui] refused: ' + r.refusals.map(x => x.message).join('; ')); };
@@ -89,7 +87,7 @@ const APP_FLOW = (function () {
     $('tab-body').innerHTML = RENDER_FLOW.flowTab(v, Object.assign({}, u, { big: !!state.flowBig }), counts);
     if (state.kickReport) { $('tab-body').insertAdjacentHTML('afterbegin', '<div class="given-note kick-report">' + RENDER.esc(state.kickReport) + '</div>'); state.kickReport = null; }
     document.body.classList.toggle('flow-big', !!state.flowBig);
-    APP_TEXTS.show($('flow-mentions'));
+    /* build 74: no Texts to check panel; the tile opens the tab */
     wireBar(v);
     wireSvg($('flow-svg'), 'sections', v);
     if (u.selected && !v.sections.some(s => String(s.section) === u.selected)) { u.selected = null; u.step = null; }
@@ -132,11 +130,11 @@ const APP_FLOW = (function () {
     };
   }
 
-  /* Short or Full boxes (part 16): kept in this browser, the chart redrawn with the same selection */
+  /* Short or Full boxes (part 16): while the page stays open (build 74), the chart redrawn with the same selection */
   function setBoxes(mode) {
     const u = ui();
     if (u.boxes === mode) { return; }
-    u.boxes = mode; keep('boxes', mode);
+    u.boxes = mode; state.flowBoxes = mode;
     log('ui', 'boxes ' + mode);
     return showFlow();
   }

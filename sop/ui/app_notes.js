@@ -58,16 +58,21 @@ const APP_NOTES = (function () {
   function askDelete(noteId) {
     APP_REASON.confirm('Delete note ' + noteId + '?', 'It leaves the chart; History keeps its text.', 'Delete', () => noteChange('noteDelete', noteId));
   }
-  /* Minimise: the note ids folded into tags, kept in this browser per SOP and revision; nothing is written */
-  const MIN_KEY = 'sopBuilder.notes.min';
-  let minMem = {};
-  function minAll() { try { const v = JSON.parse(window.localStorage.getItem(MIN_KEY) || '{}'); return v && typeof v === 'object' ? v : minMem; } catch (e) { return minMem; } }
+  /* Minimise (build 74, spec/example_say_once_74.md part 4): the notes there at the first look of a visit start as tags; a click shows one
+     in full, – folds it again; a note written in this visit shows in full. Per SOP and revision, while the page stays open; nothing is
+     kept in the browser, nothing is written */
+  const first = {}, choice = {};
   const where = () => sopId() + ' ' + state.view.sop.current_rev;
-  function minimised() { const v = minAll()[where()]; return Array.isArray(v) ? v : []; }
+  const notesHere = () => (state.tables.chart_notes || []).filter(n => n.sop_id === sopId() && n.rev === state.view.sop.current_rev).map(n => n.note_id);
+  function minimised() {
+    const w = where(), ids = notesHere();
+    if (!first[w]) { first[w] = ids.slice(); }
+    const c = choice[w] || {};
+    return ids.filter(id => (Object.prototype.hasOwnProperty.call(c, id) ? c[id] : first[w].indexOf(id) >= 0));
+  }
   function setMin(noteId, on) {
-    const all = minAll(), list = minimised().filter(id => id !== noteId).concat(on ? [noteId] : []);
-    all[where()] = list; minMem = all;
-    try { window.localStorage.setItem(MIN_KEY, JSON.stringify(all)); } catch (e) { /* a private window: kept for this visit */ }
+    const w = where();
+    (choice[w] = choice[w] || {})[noteId] = !!on;
     log('ui', 'note ' + noteId + (on ? ' minimised' : ' shown in full'));
     return APP_FLOW.showFlow();
   }

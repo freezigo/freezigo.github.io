@@ -133,15 +133,15 @@ const APP_LINE = (function () {
   }
   async function markSection(section, key) {
     if (section === null || section === undefined) { return; }
-    await APP.showSection(section);
+    await APP.showSection(section, key || undefined);   /* build 74: the found step's card opens under its row */
     const row = key ? document.querySelector('#section-view tr.step-row[data-key="' + key + '"]') : null;
     if (row) { row.classList.add('row-mark'); row.scrollIntoView({ block: 'center' }); }
   }
   async function markVn(vnId) {
     if (state.tab !== 'vn') { await APP.showTab('vn'); }
-    let b = document.querySelector('#tab-body .btn-give[data-vn="' + vnId + '"]');
-    if (!b && state.vnFilter) { state.vnFilter.state = 'all'; state.vnFilter.section = ''; await APP.showTab('vn'); b = document.querySelector('#tab-body .btn-give[data-vn="' + vnId + '"]'); }
-    const row = b ? b.closest('tr') : null;
+    /* build 74: the row is the button (tr.vn-row); a row the filters hide: every row shown */
+    let row = document.querySelector('#tab-body tr.vn-row[data-vn="' + vnId + '"]');
+    if (!row && state.vnFilter) { state.vnFilter.state = 'all'; state.vnFilter.section = ''; state.vnFilter.mine = false; await APP.showTab('vn'); row = document.querySelector('#tab-body tr.vn-row[data-vn="' + vnId + '"]'); }
     if (row) { row.classList.add('row-mark'); row.scrollIntoView({ block: 'center' }); }
   }
 

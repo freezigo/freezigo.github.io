@@ -53,7 +53,7 @@ const RENDER_LISTS = (function () {
       h += typedRow('hd-', d, sop[n], n === 'level' ? SETS.level.filter(l => l !== 'Process') : null);
     }
     h += '<div class="fhead">This revision (' + esc(rev.rev) + ')</div>' +
-      fixedRow('Revision', esc(rev.status) + ' · ' + show(rev.rev_date) + ' · prepared by ' + show(rev.prepared_by) + ' <span class="muted">(Checked and Approved are signed on the Release check tab)</span>');
+      fixedRow('Revision', esc(rev.status) + ' · ' + show(rev.rev_date) + ' · prepared by ' + show(rev.prepared_by) + ' <span class="muted">(Checked and Approved are signed on the To release tab)</span>');
     for (const n of L().REV_TYPED) { h += typedRow('hd-', def(rd, n), rev[n], null); }
     return h + buttons('btn-hd-save', 'btn-hd-cancel', 'Save checks the form, then asks the reason for the change.') + '</form></div>';
   }

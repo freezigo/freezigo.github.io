@@ -275,7 +275,7 @@ const ENGINE_ONLINE = (function () {
     own_name: 'Not saved: a sign carries the name of the login ({v}).',
     preparer: 'Not saved: the preparer ({v}) does not check.',
     check_first: 'Not saved: Checked by and the check date are needed before approval.',
-    copy_sign: 'Not saved: a copy is not signed or released: make it the good version first (Header tab).',
+    copy_sign: 'Not saved: a copy is not signed or released: make it the good version first (About tab).',
     new_rev: 'Not saved: a new revision starts as a Draft with no sign-offs.',
     /* build 69 (spec/example_people_69.md part 6): a page of another data layout ({v}: the database's) */
     contract: 'Not saved: this page does not match the database\'s data layout ({v}). Reload the page.'

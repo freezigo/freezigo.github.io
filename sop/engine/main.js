@@ -32,11 +32,22 @@ const ENGINE = (function () {
   const KINDS = ['step', 'sub'];
   /* a copy (build 39, spec/example_copy.md part 6): never signed, released or walked; no new revision; Values Needed stay the good version's
      (build 64: but the rows of the copy's draft file stay with the copy until Make this the good version) */
-  const COPY_LOCK = 'A copy cannot be signed or released: make it the good version first (Header tab).';
+  const COPY_LOCK = 'A copy cannot be signed or released: make it the good version first (About tab).';
   const copyRefusal = field => ({ refusals: [{ field: field, message: COPY_LOCK }] });
   /* vnOf(t, sop) → the Values Needed rows the SOP shows (engine/copies.js vnOfSop): its own; a copy the good version's with the copy's SOP ID
      (so they link to its steps) and its own (build 64) */
   const vnOf = (t, sop) => CP.vnOfSop(t, sop.sop_id);
+  /* build 74 (spec/example_say_once_74.md part 2.3): the dot of a step on the Steps view and its reasons: red when the step stops the
+     release (flags = ENGINE_RELEASE.stepFlags, or an open value needed with Blocks = Y), amber when a value needed is open on it, else
+     green. vnIds = the Values Needed rows linked to the step; vnById = those rows by vn_id */
+  function dotOf(step, flags, vnIds, vnById) {
+    const why = (flags[step.key] || []).slice();
+    const open = (vnIds || []).map(id => vnById[id]).filter(v => v && T.empty(v.value));
+    for (const v of open) { why.push(v.vn_id + (v.blocks_release ? ' blocks release' : ' open')); }
+    const red = (flags[step.key] || []).length > 0 || open.some(v => v.blocks_release);
+    return { dot: red ? 'red' : (open.length ? 'amber' : 'green'), dot_why: why };
+  }
+  const byId = rows => { const o = {}; for (const v of rows) { o[v.vn_id] = v; } return o; };
   /* texts of one SOP revision that may name a step number (sections, steps, Values Needed) */
   function textsOf(t, sopId, rev, steps) {
     const out = [];
@@ -116,11 +127,17 @@ const ENGINE = (function () {
       return Object.assign({}, v, { state: T.empty(v.value) ? 'open' : 'given', links: L.vnLinks(v, steps, sections) });
     });
     const rel = release(t, input.files, sop);
+    /* build 74b (spec/example_to_release_74b.md): the To release list; a copy's values needed are its good version's (vnOf) */
+    if (rel) { rel.lines = R.releaseLines(Object.assign({}, t, { values_needed: vnAll }), sop.sop_id, sop.current_rev, input.files || [], rel.accepted); }
     const goodId = CP.isCopy(sop) ? sop.copy_of : sop.sop_id;
+    /* build 74: per section, the rows that stop the release and the rows with no Gujarati line (the counts on the section buttons) */
+    const flags = R.stepFlags(steps, input.files || []), vnById = byId(vnAll);
     const sectionRows = sections.map(function (sec) {
       const c = counts.by_section[sec.section] || { open: 0, given: 0, rows: 0 };
-      const n = SEL.stepCount(SEL.stepsInSection(steps, sec.section));
-      return Object.assign({}, sec, { steps_count: n.steps, sub_steps: n.sub_steps, first_step: n.first, last_step: n.last, vn_open: c.open, vn_given: c.given, vn_rows: c.rows });
+      const rows = SEL.stepsInSection(steps, sec.section);
+      const n = SEL.stepCount(rows);
+      return Object.assign({}, sec, { steps_count: n.steps, sub_steps: n.sub_steps, first_step: n.first, last_step: n.last, vn_open: c.open, vn_given: c.given, vn_rows: c.rows,
+        stop_steps: rows.filter(s => dotOf(s, flags, counts.by_key[s.key], vnById).dot === 'red').length, gu_missing: rows.filter(s => T.empty(s.action_gu)).length });
     });
     const forRev = name => (rev ? SEL.rowsOf(t, name, sop.sop_id, sop.current_rev) : []);
     return {
@@ -157,9 +174,10 @@ const ENGINE = (function () {
     const counts = L.vnCounts(vnOf(t, sop), allSteps, sections, sop.sop_id);
     /* a copy's steps find their defect codes under the good version's name (BMC-L1-TANK-01-COPY1 → TANK-01) */
     const goodId = CP.isCopy(sop) ? sop.copy_of : sop.sop_id;
+    const flags = R.stepFlags(allSteps, input.files || []), vnById = byId(vnOf(t, sop));   /* build 74: the dots */
     const steps = SEL.stepsInSection(allSteps, input.section).map(function (s) {
       const pics = T.pictureRefs(s, t.pictures);
-      return Object.assign({}, s, {
+      return Object.assign({}, s, dotOf(s, flags, counts.by_key[s.key], vnById), {
         target: T.targetText(s), vn_ids: counts.by_key[s.key] || [], parts_count: T.parts(s.action).length,
         defect_codes: T.defectCodes(Object.assign({}, s, { sop_id: goodId }), t.defects), picture_ids: pics, icons: FA.stepIcons(Object.assign({}, s, { picture_ids: pics })),
         images: T.stepImages(s, pics, t.pictures), link_text: FA.linkText(s) });
@@ -402,7 +420,7 @@ const ENGINE = (function () {
     const t = input.tables;
     const sop = SEL.sopOf(t, input.sop_id);
     if (!sop.current_rev) { throw new Error('engine.newRevision: ' + sop.sop_id + ' has no revision to copy'); }
-    if (CP.isCopy(sop)) { return { refusals: [{ field: 'note', message: 'A copy has no new revision: make it the good version first (Header tab).' }] }; }
+    if (CP.isCopy(sop)) { return { refusals: [{ field: 'note', message: 'A copy has no new revision: make it the good version first (About tab).' }] }; }
     const revision = SEL.revisionOf(t, sop.sop_id, sop.current_rev);
     const extras = {};
     for (const name of EXTRA_TABLES) { extras[name] = t[name]; }

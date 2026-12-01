@@ -98,7 +98,7 @@ const RENDER_SYNC = (function () {
   }
   /* tag(n): the words on the copy's SOP line and SOP list row */
   /* build 71 (plan 4.6): the words of ENGINE_LINE.sopLine's changes, as a door */
-  const tag = (n, sopId) => (n ? '<a href="#" class="sync-tag" data-sop="' + esc(sopId) + '" title="Open the list on the Header tab">' + n + (n === 1 ? ' change' : ' changes') + ' in the main SOP to decide ▸</a>' : '');
+  const tag = (n, sopId) => (n ? '<a href="#" class="sync-tag" data-sop="' + esc(sopId) + '" title="Open the list on the About tab">' + n + (n === 1 ? ' change' : ' changes') + ' in the main SOP to decide ▸</a>' : '');
 
   return { syncPop, changesCard, body, confirmStrip, popWords, cardWords, tag, when };
 })();
