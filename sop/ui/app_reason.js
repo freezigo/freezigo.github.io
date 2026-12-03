@@ -27,11 +27,12 @@ const APP_REASON = (function () {
   function close() { const b = $('pop-back'); if (b) { b.remove(); } }
   const isOpen = () => !!$('pop-back');
 
-  async function ask(what, attempt, onRefusals) {
+  async function ask(what, attempt, onRefusals, at) {
     const st = APP.state;
-    const rev = st.sop_id && st.view ? st.view.rev : null;
+    /* build 75: at = { rev, sop } names the SOP when no SOP is open (Change photo on the SOPs page: its current revision decides) */
+    const rev = at ? at.rev : (st.sop_id && st.view ? st.view.rev : null);
     if (!ENGINE_MENUS.reasonAsked(rev)) {
-      const reason = ENGINE_MENUS.draftReason(rev, st.view.sop);
+      const reason = ENGINE_MENUS.draftReason(rev, at ? at.sop : st.view.sop);
       console.log('[ui] draft mode: "' + what + '" saved with the reason ' + reason);
       const ref = await attempt(reason, false);
       if (ref && ref.length) { onRefusals(ref); }

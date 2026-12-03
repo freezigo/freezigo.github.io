@@ -1,4 +1,4 @@
-/* SOP App contract 1.7: SOP tables (machine version of schema/contract.md
+/* SOP App contract 1.8: SOP tables (machine version of schema/contract.md
    parts 3 and 4). Every field: name, type, req (required), note and
    example (shown under the input on Builder screens). Types: text, int,
    number, bool, date, datetime, list_text, list_int, set (with set name).
@@ -31,7 +31,9 @@ const TYPES = (function () {
     f('edited_in', 'set', true, 'SOP project = import may overwrite. Builder = import never overwrites.', 'SOP project', { set: 'edited_in' }),
     f('copy_of', 'text', false, 'The SOP this copy was saved from (the good version). Empty for an SOP that is not a copy.', 'BMC-L1-TANK-01'),
     f('copy_name', 'text', false, 'The name the editor gave the copy, 40 letters at most. Empty for an SOP that is not a copy.', 'Club trial 13 Nov'),
-    f('owner', 'text', false, 'The person who saved the copy: only this person changes it (1.6). Empty for an SOP that is not a copy.', 'Samrat')
+    f('owner', 'text', false, 'The person who saved the copy: only this person changes it (1.6). Empty for an SOP that is not a copy.', 'Samrat'),
+    /* contract 1.8 (Vishal 2026-11-27, claude/ui_design_decisions.md section 5; spec/example_cards_75.md part 2): the photo on the SOP's card */
+    f('card_photo', 'text', false, 'Card photo. Photo of the finished part, a file in source/Photos. Empty = the grey tile "Photo to take".', 'BMC-L1-TANK-01-card.jpg')
   ] };
 
   tables.sop_revisions = { key: ['sop_id', 'rev'], fields: REV.concat([
@@ -275,7 +277,7 @@ const TYPES = (function () {
   ]) };
 
   tables.meta = { key: [], fields: [
-    f('contract_version', 'text', true, 'Contract this data follows.', '1.7'),
+    f('contract_version', 'text', true, 'Contract this data follows.', '1.8'),
     f('data_build', 'int', true, 'Master build the data came from.', '14'),
     f('imported_at', 'datetime', true, 'When the import ran.', '2026-11-05T18:30:00+05:30'),
     f('import_note', 'text', true, 'What the import did.', '116 keys, 16 sections'),
@@ -286,6 +288,6 @@ const TYPES = (function () {
      without them (engine/online.js asContract) */
   const removed = { sections: ['manpower_people'] };
 
-  return { version: '1.7', tables: tables, removed: removed };
+  return { version: '1.8', tables: tables, removed: removed };
 })();
 if (typeof module !== 'undefined') module.exports = TYPES;

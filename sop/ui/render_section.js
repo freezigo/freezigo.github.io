@@ -9,11 +9,12 @@ const RENDER_SECTION = (function () {
   /* build 74 (spec/example_say_once_74.md part 2): a missing line is a small "no Gujarati" tag; its meaning is the tag's title */
   const NO_GU = 'No Gujarati line: the floor copy shows English only';
   const noGu = (a, title) => '<div class="gu-none"' + (a || '') + '><span class="tag nogu" title="' + esc(title || NO_GU) + '">no Gujarati</span></div>';
+  /* build 76 (spec/example_folded_76.md part 2, check doc row 10): a clubbed row's Gujarati line breaks per part, as the English does */
   function gu(text, key, attr) {
     const a = attr || '';
     if (!text) { return noGu(a); }
-    if (!ENGINE_TEXT.guDraft(text)) { return '<div class="gu"' + a + '>' + esc(text) + '</div>'; }
-    return '<div class="gu draft"' + a + '>' + esc(text) + (key ? ' <button class="btn-gu-check" data-key="' + esc(key) + '" title="Read it, fix it if needed, then click: (draft) comes off">Gujarati checked</button>' : '') + '</div>';
+    if (!ENGINE_TEXT.guDraft(text)) { return '<div class="gu"' + a + '>' + lines(text) + '</div>'; }
+    return '<div class="gu draft"' + a + '>' + lines(text) + (key ? ' <button class="btn-gu-check" data-key="' + esc(key) + '" title="Read it, fix it if needed, then click: (draft) comes off">Gujarati checked</button>' : '') + '</div>';
   }
   function vnLabel(vn) {
     return 'No. ' + esc(vn.no) + ' (' + (vn.state === 'open' ? 'open' + (vn.blocks_release ? ', blocks release' : '') : 'given') + ')';
@@ -23,32 +24,58 @@ const RENDER_SECTION = (function () {
   const filled = v => !(v === null || v === undefined || v === '' || (Array.isArray(v) && !v.length));
   const needed = v => (filled(v) ? esc(v) : '<span class="needed">needed</span>');
   const joined = v => (Array.isArray(v) ? v.join(', ') : String(v));
-  /* sectionCard(s, locked): the section's rows that hold something; Est min, Skilled and Helper always; the door to its values needed */
-  function sectionCard(s, locked) {
-    const rows = [];
-    for (const [label, v] of [['Needs note', s.needs_note], ['Ends with', s.ends_with], ['Restart', s.restart_step], ['Max wait', s.max_wait], ['Manpower', s.manpower]]) {
-      if (filled(v)) { rows.push([label, lines(v)]); }
-    }
-    rows.push(['Est min', needed(s.est_min)], ['Skilled', needed(s.skilled)], ['Helper', needed(s.helper)]);
-    if (filled(s.source_ref)) { rows.push(['Chart ref', esc(s.source_ref)]); }
+  /* build 76 (spec/example_folded_76.md part 1): the section's details, five rows (Needs, Ends with, Est min, Skilled, Helper) and the
+     other filled rows behind "+ n more"; one renderer for the Steps view and the Flow tab's right column (check doc rows 2, 3 and 15) */
+  function flowNeeds(s) {
     const needs = [];
     if (filled(s.needs_sections)) { needs.push('Needs sections ' + esc(joined(s.needs_sections))); }
     if (filled(s.needs_sops)) { needs.push('Needs SOPs ' + esc(joined(s.needs_sops))); }
     if (s.needs_setup === true || s.needs_setup === false) { needs.push('Set-up this shift ' + (s.needs_setup ? 'Y' : 'N')); }
     if (filled(s.wait_after)) { needs.push('Wait after ' + esc(s.wait_after) + (filled(s.wait_min) ? ', ' + esc(s.wait_min) + ' min' : '')); }
     if (filled(s.any_time_steps)) { needs.push('Any time steps ' + esc(joined(s.any_time_steps))); }
-    if (needs.length) { rows.push(['Needs (set on the Flow tab)', needs.join(' · ')]); }
-    let h = '<div class="card" id="sec-card"><h2>Section ' + esc(s.section) + ' ' + esc(s.name) +
+    return needs.join(' · ');
+  }
+  function secRows(s) {
+    const five = [], more = [], fn = flowNeeds(s);
+    if (filled(s.needs_note)) { five.push(['Needs', lines(s.needs_note)]); if (fn) { more.push(['Needs (set on the Flow tab)', fn]); } }
+    else if (fn) { five.push(['Needs', fn]); }
+    if (filled(s.ends_with)) { five.push(['Ends with', lines(s.ends_with)]); }
+    five.push(['Est min', needed(s.est_min)], ['Skilled', needed(s.skilled)], ['Helper', needed(s.helper)]);
+    for (const [label, v] of [['Restart', s.restart_step], ['Max wait', s.max_wait], ['Manpower', s.manpower]]) { if (filled(v)) { more.push([label, lines(v)]); } }
+    if (filled(s.source_ref)) { more.push(['Chart ref', esc(s.source_ref)]); }
+    return { five: five, more: more };
+  }
+  /* secDetails(s, more): the five rows, the others hidden until "+ n more" (more = shown) */
+  function secDetails(s, more) {
+    const r = secRows(s);
+    const tr = (x, cls) => '<tr data-sec-row="' + esc(x[0]) + '"' + (cls ? ' class="' + cls + '"' + (more ? '' : ' hidden') : '') + '><th>' + esc(x[0]) + '</th><td>' + x[1] + '</td></tr>';
+    return '<table class="kv sec-kv">' + r.five.map(x => tr(x)).join('') + r.more.map(x => tr(x, 'sec-more')).join('') + '</table>' +
+      (r.more.length ? '<p><button class="plus btn-sec-more" id="btn-sec-more" data-n="' + r.more.length + '">' + (more ? '− ' : '+ ') + r.more.length + ' more</button></p>' : '');
+  }
+  /* addWrap(id, items): "Add ▾" and its list under it, shut (rule 7: one label per action); items = HTML buttons */
+  function addWrap(id, items) {
+    return '<span class="add-wrap"><button class="btn-add-menu"' + (id ? ' id="' + id + '"' : '') + ' aria-haspopup="true">Add ▾</button><span class="add-menu"' + (id ? ' id="' + id.replace(/^btn-/, '').replace(/-menu$/, '') + '-menu"' : '') + ' hidden>' + items + '</span></span>';
+  }
+  /* sectionCard(s, locked, o): o = { open, more } (the person's choice while the page is open). Level 1: the title line as one button,
+     the Gujarati name, the door to its values needed, the section's button row (an open copy); the details under the title on a click */
+  function sectionCard(s, locked, o) {
+    const op = !!(o && o.open);
+    let h = '<div class="card" id="sec-card"><h2><button class="sec-name" id="sec-name" aria-expanded="' + (op ? 'true' : 'false') + '" title="Section details">Section ' + esc(s.section) + ' ' + esc(s.name) + ' ' + (op ? '▾' : '▸') + '</button>' +
       ' <span class="muted">' + esc(s.steps_count) + ' steps' + (s.first_step ? ', ' + esc(s.first_step) + ' to ' + esc(s.last_step) : '') + (s.sub_steps ? ' (' + esc(s.sub_steps) + ' sub-step' + (s.sub_steps > 1 ? 's' : '') + ' not counted)' : '') + '</span></h2>';
     h += s.name_gu ? '<div class="gu">' + esc(s.name_gu) + '</div>' : noGu('', 'No Gujarati section name: the floor copy shows English only');
-    h += '<table class="kv sec-kv">' + rows.map(r => '<tr data-sec-row="' + esc(r[0]) + '"><th>' + esc(r[0]) + '</th><td>' + r[1] + '</td></tr>').join('') + '</table>';
+    h += '<div class="sec-box" id="sec-box"' + (op ? '' : ' hidden') + '>' + secDetails(s, !!(o && o.more)) + '</div>';
     if (s.vn_open) { h += '<p><a href="#" class="vn-door" data-section="' + esc(s.section) + '">' + esc(s.vn_open) + (s.vn_open === 1 ? ' value needed' : ' values needed') + ' ▸</a></p>'; }
-    return h + (locked ? '' : '<p><button class="btn-add" data-section="' + esc(s.section) + '" data-after="" data-kind="step">Add a step at the start of section ' + esc(s.section) + '</button></p>') + '</div>';
+    if (!locked) {
+      h += '<div class="row-btns sec-btns club-bar">' + addWrap(null, '<button class="btn-add" data-section="' + esc(s.section) + '" data-after="" data-kind="step">Step at the start of section ' + esc(s.section) + '</button>') +
+        ' <button id="btn-club" title="Tick 2 or 3 steps that follow each other (up to 6 checks), then click: they become one row. ▲ ▼ move a step inside the section. Each change asks its reason.">Club the ticked steps</button> ' +
+        '<label title="Up to 6 screen settings in one row"><input type="checkbox" id="club-screen"> screen settings (up to 6 parts)</label><div class="refusal" id="club-refusal"></div></div>';
+    }
+    return h + '</div>';
   }
   /* the marks of a row: the step's icons but the plain action one, the hold label, and ⚠ for a Warning */
   function marks(st) {
     const ic = (st.icons || []).filter(i => i !== 'action');
-    return (ic.length ? RENDER_ICONS.icons(ic) : '') + (st.step_type === 'Hold' && st.hold && st.hold !== 'N' ? ' <span class="hold">' + esc(st.hold) + '</span>' : '') +
+    return (ic.length ? RENDER_ICONS.icons(ic) : '') + (st.step_type === 'Hold' && st.hold && st.hold !== 'N' ? ' <span class="hold" title="' + esc(holdWords(st.hold)) + '">' + esc(st.hold) + '</span>' : '') +
       (st.warning ? ' <span class="warn-mark" title="' + esc('Warning: ' + st.warning) + '">⚠</span>' : '');
   }
   const DOT_WORD = { red: 'Stops the release', amber: 'A value needed is open', green: 'Nothing open' };
@@ -56,15 +83,12 @@ const RENDER_SECTION = (function () {
 
   /* sectionView(v, vnById, openKey): v = ENGINE.sectionView(...); vnById = Values Needed rows by vn_id (for the labels); openKey = the
      step whose card is open under its row (build 74, spec/example_say_once_74.md parts 2.2 to 2.4), else none */
-  function sectionView(v, vnById, openKey) {
-    const s = v.section;
+  /* o (build 76) = { secOpen, secMore, cardMore }: what the person opened while the page is open */
+  function sectionView(v, vnById, openKey, o) {
+    const s = v.section, f = o || {};
     /* the lock line: a Released or Superseded revision (engine), or build 50 the good version or someone else's copy (APP.showSection) */
     const locked = !!v.sop.lock_text;
-    let h = sectionCard(s, locked);
-    if (!locked) {
-      h += '<div class="club-bar"><button id="btn-club" title="Tick 2 or 3 steps that follow each other (up to 6 checks), then click: they become one row. ▲ ▼ move a step inside the section. Each change asks its reason.">Club the ticked steps</button> ' +
-        '<label title="Up to 6 screen settings in one row"><input type="checkbox" id="club-screen"> screen settings (up to 6 parts)</label><div class="refusal" id="club-refusal"></div></div>';
-    }
+    let h = sectionCard(s, locked, { open: f.secOpen, more: f.secMore });
     h += '<table class="grid steps"><tr><th></th><th></th><th>Step</th><th>Action</th><th></th><th>Target</th><th></th></tr>';
     for (const st of v.steps) {
       const open = openKey === st.key, k = esc(st.key);
@@ -74,7 +98,7 @@ const RENDER_SECTION = (function () {
         '<td class="c-step">' + esc(st.step_no) + '</td><td class="c-action">' + lines(st.action) + gu(st.action_gu) + '</td>' +
         '<td class="c-marks">' + marks(st) + '</td><td class="c-target">' + target + '</td><td class="move">' + (locked ? '' :
         '<button class="btn-move" data-key="' + k + '" data-dir="up" title="Move up">▲</button><button class="btn-move" data-key="' + k + '" data-dir="down" title="Move down">▼</button>') + '</td></tr>';
-      if (open) { h += '<tr class="card-row" data-key="' + k + '"><td colspan="7">' + stepCard(st, vnById, locked) + '</td></tr>'; }
+      if (open) { h += '<tr class="card-row" data-key="' + k + '"><td colspan="7">' + stepCard(st, vnById, locked, { more: f.cardMore }) + '</td></tr>'; }
     }
     return h + '</table>';
   }
@@ -102,45 +126,65 @@ const RENDER_SECTION = (function () {
       ' <button class="btn-pic-add" data-key="' + esc(st.key) + '">Add a picture</button>' +
       '<div class="photo-slot"></div></div>';
   }
-  /* stepCard(st, vnById, locked): the read-only card of one step; its title line, Gujarati line and rows carry data-row: a right-click
+  /* stepBtns(st): the step's one button row on the Steps view (build 76, rule 7): Edit · Add ▾ · Split (a clubbed row) · a gap · Delete
+     step; ▲ ▼ stay at the row's right end */
+  function stepBtns(st) {
+    const k = esc(st.key), no = esc(st.step_no), sub = String(st.step_no).split('.').length > 2;
+    return '<div class="row-btns step-btns"><button class="btn-edit" data-key="' + k + '">Edit</button> ' +
+      addWrap(null, '<button class="btn-add" data-section="' + esc(st.section) + '" data-after="' + k + '" data-kind="step">Step after ' + no + '</button>' +
+        '<button class="btn-add" data-section="' + esc(st.section) + '" data-after="' + k + '" data-kind="sub">Sub-step under ' + no + '</button>') +
+      (st.parts_count > 1 ? ' <button class="btn-split" data-key="' + k + '">Split into ' + esc(st.parts_count) + ' rows</button>' : '') +
+      '<span class="btn-gap"></span><button class="btn-del danger" data-key="' + k + '">' + (sub ? 'Delete sub-step' : 'Delete step') + '</button></div>';
+  }
+  /* the rows of level 2 (plan v3 section 3: with the title and the Gujarati line, the card's six rows); the rest wait behind "+ n more" */
+  const LEVEL2 = ['Warning', 'Check', 'Target', 'If fail', 'Photos and pictures'];
+  /* "None" in Tool or Material says nothing: an empty field (check doc row 5) */
+  const none = v => /^none\.?$/i.test(String(v === null || v === undefined ? '' : v).trim());
+  /* stepCard(st, vnById, locked, o): the read-only card of one step; its title line, Gujarati line and rows carry data-row: a right-click
      there edits only that row (example_flow.md part 20, build 35). Build 74 (spec/example_say_once_74.md part 2.4): only the rows that
-     hold something; in an open copy the empty ones wait behind "+ n empty fields", so a right-click or a double-click still fills them */
-  function stepCard(st, vnById, locked) {
+     hold something; in an open copy the empty ones wait behind "+ n empty fields", so a right-click or a double-click still fills them.
+     Build 76 (spec/example_folded_76.md part 2): o = { more, flow }: the level 2 rows first, the rest behind "+ n more" (more = shown);
+     Key and Seq last there; the title line has no Key, no Seq and no button; the button row on top (not on the Flow tab: its row is
+     above the card) */
+  function stepCard(st, vnById, locked, o) {
+    const f = o || {};
     const vns = st.vn_ids.map(id => (vnById && vnById[id] ? vnLabel(vnById[id]) : esc(id)));
     const has = v => !(v === null || v === undefined || v === '');
-    const parts = [has(st.repeat_count) ? 'Repeat count ' + esc(st.repeat_count) : null, has(st.est_min) ? 'Est min ' + esc(st.est_min) : null].filter(x => x);
+    const rep = has(st.repeat_count) && Number(st.repeat_count) !== 1;
+    const parts = [rep ? 'Repeat count ' + esc(st.repeat_count) : null, has(st.est_min) ? 'Est min ' + esc(st.est_min) : null].filter(x => x);
     const tools = (locked || st.link_mode === 'Standard' ? '' : photoTools(st));
+    const tool = has(st.tool) && !none(st.tool);
     /* [label, html or null when empty]; Warning first, then Check with its Target and If fail, Why after Remark (Samrat 2026-11-12, part 19.2) */
     const rows = [['Warning', has(st.warning) ? '⚠ ' + lines(st.warning) : null], ['Check', has(st.check) ? lines(st.check) : null],
       ['Target', st.limit_status && st.limit_status !== 'Not applicable' ? '<b>' + esc(st.target) + '</b>' : null],
       ['If fail', has(st.if_fail) ? lines(st.if_fail) : null],
+      ['Photos and pictures', (st.images || []).length || tools ? RENDER_POP.thumbs(st.key, st.images || []) + tools : null],
       ['Type', esc(st.step_type) + ' · Class ' + esc(st.class) + ' · Signed by ' + esc(st.signed_by)],
-      ['Hold', has(st.hold) && st.hold !== 'N' ? esc(holdWords(st.hold)) : null],
-      ['Tool', has(st.tool) || has(st.gauge_id) ? (has(st.tool) ? lines(st.tool) : '') + (st.gauge_id ? (has(st.tool) ? ' · ' : '') + 'Gauge ' + esc(st.gauge_id) : '') : null],
-      ['Material', has(st.material) ? lines(st.material) : null], ['Skip if', has(st.skip_if) ? lines(st.skip_if) : null],
+      ['Tool', tool || st.gauge_id ? (tool ? lines(st.tool) : '') + (st.gauge_id ? (tool ? ' · ' : '') + 'Gauge ' + esc(st.gauge_id) : '') : null],
+      ['Material', has(st.material) && !none(st.material) ? lines(st.material) : null], ['Skip if', has(st.skip_if) ? lines(st.skip_if) : null],
       ['Repeat and time', parts.length ? parts.join(' · ') : null],
       ['Photo required', st.photo_required === true ? esc(photoWords(true)) : null],
-      ['Photos and pictures', (st.images || []).length || tools ? RENDER_POP.thumbs(st.key, st.images || []) + tools : null],
       ['Remark', has(st.remark) ? lines(st.remark) : null], ['Why', has(st.why) ? lines(st.why) : null],
       ['Values Needed on this step', vns.length ? vns.join(', ') : null],
       ['Defects found at this step', st.defect_codes.length ? esc(st.defect_codes.join(', ')) : null]]
-      .concat(st.link_text ? [['Process SOP', RENDER_PROC.cardRow(st)]] : []);
-    /* the rows in their own order; an empty one, in an open copy, waits hidden in its place (Values Needed and Defects are not typed on
-       the card: none when empty) */
-    const canFill = r => !locked && r[0] !== 'Values Needed on this step' && r[0] !== 'Defects found at this step';
+      .concat(st.link_text ? [['Process SOP', RENDER_PROC.cardRow(st)]] : []).concat([['Key · Seq', esc(st.key) + ' · ' + esc(st.seq)]]);
+    /* the rows in their own order; an empty one, in an open copy, waits hidden in its place (Values Needed, Defects and Key · Seq are not
+       typed on the card: none when empty) */
+    const canFill = r => !locked && ['Values Needed on this step', 'Defects found at this step', 'Key · Seq'].indexOf(r[0]) < 0;
     const empty = rows.filter(r => r[1] === null && canFill(r));
-    const tr = (r, cls) => '<tr data-row="' + esc(r[0]) + '"' + (cls ? ' class="' + cls + '" hidden' : '') + '><th>' + esc(r[0]) + '</th><td>' + (r[1] === null ? '' : r[1]) + '</td></tr>';
-    const kv = '<table class="kv">' + rows.map(r => (r[1] !== null ? tr(r) : (canFill(r) ? tr(r, 'kv-empty') : ''))).join('') + '</table>' +
-      (empty.length ? '<p><button class="plus btn-empty-rows" data-n="' + empty.length + '">+ ' + empty.length + (empty.length === 1 ? ' empty field' : ' empty fields') + '</button></p>' : '');
-    return '<div class="card step-card" id="step-' + esc(st.key) + '" data-key="' + esc(st.key) + '"><h3 data-row="Action">' + (st.icons ? RENDER_ICONS.icons(st.icons) + ' ' : '') + esc(st.step_no) + ' ' + lines(st.action) +
-      (st.hold !== 'N' ? ' <span class="hold">HOLD ' + esc(st.hold) + '</span>' : '') +
+    const isMore = r => LEVEL2.indexOf(r[0]) < 0;
+    const moreN = rows.filter(r => isMore(r) && r[1] !== null).length;
+    const tr = (r, cls, hide) => '<tr data-row="' + esc(r[0]) + '"' + (cls ? ' class="' + cls + '"' : '') + (hide ? ' hidden' : '') + '><th>' + esc(r[0]) + '</th><td>' + (r[1] === null ? '' : r[1]) + '</td></tr>';
+    const kv = '<table class="kv">' + rows.map(r => (r[1] !== null ? tr(r, isMore(r) ? 'kv-more' : '', isMore(r) && !f.more)
+      : (canFill(r) ? tr(r, 'kv-empty' + (isMore(r) ? ' kv-more' : ''), true) : ''))).join('') + '</table>' +
+      '<p class="card-plus">' + (moreN ? '<button class="plus btn-card-more" data-n="' + moreN + '">' + (f.more ? '− ' : '+ ') + moreN + ' more</button> ' : '') +
+      (empty.length ? '<button class="plus btn-empty-rows" data-n="' + empty.length + '">+ ' + empty.length + (empty.length === 1 ? ' empty field' : ' empty fields') + '</button>' : '') + '</p>';
+    const hold = st.hold !== 'N' && has(st.hold) ? ' <span class="hold" title="' + esc(holdWords(st.hold)) + '">HOLD ' + esc(st.hold) + '</span>' : '';
+    return '<div class="card step-card" id="step-' + esc(st.key) + '" data-key="' + esc(st.key) + '">' + (locked || f.flow ? '' : stepBtns(st)) +
+      '<h3 data-row="Action">' + (st.icons ? RENDER_ICONS.icons(st.icons) + ' ' : '') + esc(st.step_no) + ' ' + lines(st.action) + hold +
       (st.link_text ? ' <span class="link-chip' + (st.link_mode === 'Standard' ? ' std' : '') + '">' + esc(st.link_text) + '</span>' : '') +
-      ' <span class="muted">Key ' + esc(st.key) + ' · Seq ' + esc(st.seq) + '</span>' +
-      (locked ? '' : ' <button class="btn-edit" data-key="' + esc(st.key) + '">Edit</button>' +
-      ' <button class="btn-add" data-section="' + esc(st.section) + '" data-after="' + esc(st.key) + '" data-kind="step">Add a step after this one</button>' +
-      ' <button class="btn-add" data-section="' + esc(st.section) + '" data-after="' + esc(st.key) + '" data-kind="sub">Add a sub-step under this one</button>' +
-      (st.parts_count > 1 ? ' <button class="btn-split" data-key="' + esc(st.key) + '">Split into ' + esc(st.parts_count) + ' rows</button>' : '')) +
-      '</h3><div class="split-slot" id="split-' + esc(st.key) + '"></div>' + gu(st.action_gu, locked || st.link_mode === 'Standard' ? null : st.key, ' data-row="Gujarati line"') + kv + '</div>';
+      '</h3><div class="split-slot" id="split-' + esc(st.key) + '"></div><div class="del-slot" id="del-' + esc(st.key) + '"></div>' +
+      gu(st.action_gu, locked || st.link_mode === 'Standard' ? null : st.key, ' data-row="Gujarati line"') + kv + '</div>';
   }
 
   /* splitForm(st): which part keeps the reading (Reading steps only), a reason, Split now */
@@ -159,5 +203,5 @@ const RENDER_SECTION = (function () {
     return h;
   }
 
-  return { sectionView, stepCard, splitForm, vnLabel };
+  return { sectionView, stepCard, splitForm, vnLabel, secDetails, addWrap, holdWords };
 })();

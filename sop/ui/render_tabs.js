@@ -70,7 +70,7 @@ const RENDER_TABS = (function () {
       const can = !view.copy;
       h += '<tr class="vn-row ' + cls + (can ? ' can-give' : '') + '" data-vn="' + esc(v.vn_id) + '"' + (can ? ' tabindex="0" title="' + (v.state === 'open' ? 'Click to give the value' : 'Click to change the value') + '"' : '') + '>' +
         '<td>' + esc(v.no) + '</td><td>' + stepCell(v, nos) + '</td><td>' + folded(v.value_needed) +
-        (v.state === 'open' && v.blocks_release ? ' <span class="tag blocks">blocks release</span>' : '') + (view.copy && own.indexOf(v.vn_id) >= 0 ? ' <span class="tag">this copy\'s</span>' : '') + '</td>' +
+        (v.state === 'open' && v.blocks_release && st !== 'blocks' ? ' <span class="tag blocks">blocks release</span>' : '')   /* build 76: not when the filter says it */ + (view.copy && own.indexOf(v.vn_id) >= 0 ? ' <span class="tag">this copy\'s</span>' : '') + '</td>' +
         '<td>' + txt(v.unit) + '</td><td>' + txt(v.owner) + '</td>' +
         (withGiven ? '<td>' + (v.state === 'given' ? txt(v.value) : '') + '</td><td>' + (v.state === 'given' ? txt(v.sign) + (v.date_given ? ' · ' + shortDate(v.date_given) : '') : '') + '</td>' : '') + '</tr>';
     }
@@ -156,26 +156,32 @@ const RENDER_TABS = (function () {
   /* build 74b (spec/example_to_release_74b.md): the To release list. relList(view, o): one line per release item in fix order
      (ENGINE_RELEASE.releaseLines), the person who must act, each line a link to its item; o = { acceptOpen, kept, canAccept, signs,
      walks, locked }. A passing line stays, green and struck through; the Gujarati line is amber and never blocks */
-  const REL_GO = { 3: 'vn-blocks', 5: 'safety', 7: 'floor', gu: 'gu' };
+  const REL_GO = { 3: 'vn-blocks', 5: 'safety', 7: 'floor', gu: 'gu', 'gu-draft': 'gu-draft' };   /* build 75: the drafts' line opens the first draft */
   function relLine(ln, o) {
     const go = REL_GO[ln.item];
     if (ln.state === 'green') {
       return '<li class="rel-line green" data-item="' + esc(ln.item) + '"><span class="rel-dot"></span><s>' + esc(ln.words) + '</s>' +
         (o.signs && o.signs[ln.item] ? o.signs[ln.item] : '') + (ln.item === 8 && o.walks ? o.walks : '') + '</li>';
     }
-    const words = go ? '<a href="#" class="rel-go" data-go="' + go + '"' + (ln.item === 'gu' ? ' data-section="' + esc(ln.section) + '"' : '') + '>' + esc(ln.words) + '</a>' : esc(ln.words);
-    const steps = ln.steps.length ? ' · ' + ln.steps.map(x => '<a href="#" class="step-link" data-key="' + esc(x.key) + '">' + esc(x.step_no) + '</a>').join(', ') : '';
-    const count = ln.item === 'gu' ? ' · ' + esc(ln.count) + (ln.count === 1 ? ' step' : ' steps') : '';
-    const parts = ln.parts.length ? ' · <span class="rel-parts">' + ln.parts.map(esc).join('; ') + '</span>' : '';
+    const gu = ln.item === 'gu' || ln.item === 'gu-draft';
+    const words = go ? '<a href="#" class="rel-go" data-go="' + go + '"' + (gu ? ' data-section="' + esc(ln.section) + '"' : '') + (ln.item === 'gu-draft' && ln.steps.length ? ' data-key="' + esc(ln.steps[0].key) + '"' : '') + '>' + esc(ln.words) + '</a>' : esc(ln.words);
+    const steps = ln.steps.length && ln.item !== 'gu-draft' ? ' · ' + ln.steps.map(x => '<a href="#" class="step-link" data-key="' + esc(x.key) + '">' + esc(x.step_no) + '</a>').join(', ') : '';
+    const count = ln.item === 'gu' ? ' · ' + esc(ln.count) + (ln.count === 1 ? ' step' : ' steps') : (ln.item === 'gu-draft' ? ' · ' + esc(ln.count) : '');
+    /* build 76 (spec/example_folded_76.md part 5): the safety items wait behind ▸, one per line under the line */
+    const folded = ln.item === 5 && ln.parts.length > 0;
+    const pOpen = folded && !!(o.partsOpen && o.partsOpen[ln.item]);
+    const parts = folded ? ' <button class="plus btn-rel-parts" data-item="' + esc(ln.item) + '" aria-expanded="' + (pOpen ? 'true' : 'false') + '" title="The items">' + (pOpen ? '▾' : '▸') + '</button>'
+      : (ln.parts.length ? ' · <span class="rel-parts">' + ln.parts.map(esc).join('; ') + '</span>' : '');
+    const plist = folded ? '<ul class="rel-parts-list"' + (pOpen ? '' : ' hidden') + '>' + ln.parts.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>' : '';
     const who = ln.who.length ? ' · <span class="rel-who">' + esc(ln.who.join(' or ')) + '</span>' : '';
     const acc = ln.accepted ? ' <span class="tag acc">accepted for the floor trial</span>' : '';
     let box = '';
-    if (o.acceptOpen && ln.item !== 'gu') {
+    if (o.acceptOpen && !gu) {
       const k = (o.kept || {})[ln.item] || {};
       box = '<div class="acc-box"><label class="radio"><input type="checkbox" class="acc-tick" id="acc-tick-' + esc(ln.item) + '" data-no="' + esc(ln.item) + '"' + (k.on ? ' checked' : '') + '> Accept for the floor trial</label> ' +
         '<span class="muted">reason</span> <input class="acc-reason" id="acc-reason-' + esc(ln.item) + '" data-no="' + esc(ln.item) + '" size="44" value="' + esc(k.reason || '') + '"></div>';
     }
-    return '<li class="rel-line ' + esc(ln.state) + '" data-item="' + esc(ln.item) + '"><span class="rel-dot"></span>' + words + steps + count + parts + who + acc + box +
+    return '<li class="rel-line ' + esc(ln.state) + '" data-item="' + esc(ln.item) + '"><span class="rel-dot"></span>' + words + steps + count + parts + who + acc + plist + box +
       (o.signs && o.signs[ln.item] ? o.signs[ln.item] : '') + (ln.item === 8 && o.walks ? o.walks : '') + '</li>';
   }
   function relList(lines, o) { return '<ul class="rel-list" id="rel-list">' + lines.map(ln => relLine(ln, o)).join('') + '</ul>'; }
@@ -192,7 +198,7 @@ const RENDER_TABS = (function () {
   }
   /* signBox(view, role): the sign on the Checked by (role checked) or Approved by line: on the PC the name list, the date and the button;
      online the login's name and today with the button, or who signs (ENGINE_RELEASE.signState) */
-  function signBox(view, role) {
+  function signBox(view, role, words) {
     const rv = view.rev, sg = view.sign_state || null, today = view.today || '';
     const c = role === 'checked';
     const by = c ? rv.checked_by : rv.approved_by, date = c ? rv.checked_date : rv.approved_date;
@@ -201,7 +207,7 @@ const RENDER_TABS = (function () {
       const s = c ? sg.checked : sg.approved;
       const now = date ? '<span class="muted sg-now">Now: ' + esc(by) + ', ' + esc(date) + '.</span> ' : '';
       return '<div class="rel-sign sign-box">' + now + (s.can ? '<span class="sg-who" id="' + (c ? 'sg-check-who' : 'sg-appr-who') + '">' + esc(ENGINE_MENUS.signLine(s.name, today)) + '</span> <button id="' + btn + '">' + word + '</button>' +
-        '<div class="note">You sign with your login name and today\'s date.' + (c ? '' : ' A new check clears the approval.') + '</div>' :
+        '<div class="note sign-note"' + (words ? '' : ' hidden') + '>You sign with your login name and today\'s date.' + (c ? '' : ' A new check clears the approval.') + '</div>' :   /* build 76: behind "+ details" (rule 6) */
         '<span class="muted" id="' + (c ? 'sg-check-line' : 'sg-appr-line') + '">' + esc(s.line) + '</span>') + '<div class="refusal" data-for="' + role + '"></div></div>';
     }
     const list = c ? view.release.signers.checked : view.release.signers.approved;
@@ -231,7 +237,7 @@ const RENDER_TABS = (function () {
     const locked = rv.status === 'Released' || rv.status === 'Superseded';
     const head = t => '<div class="rel-head"><h2>To release <span class="muted">' + esc(view.sop.sop_id) + ' ' + esc(view.sop.current_rev) + '</span></h2>' + t + '</div>';
     if (locked) {
-      return head('') + '<p class="ok" id="release-result"><b>Result: ' + esc(view.release.result) + '</b> · ' + esc(view.release.label) + '</p>' + relList(lines, {}) +
+      return head('') + '<p class="ok" id="release-result"><b>Result: ' + esc(view.release.result) + '</b> · ' + esc(view.release.label) + '</p>' + relList(lines, { partsOpen: o.partsOpen }) +
         '<p class="ok">' + esc(rv.rev) + ' is ' + esc(rv.status) + '. ' + show(rv.release_note) + '</p>' + relWords(view, o.words);
     }
     /* build 59: online, only a login that releases accepts items for a floor trial and releases */
@@ -243,7 +249,7 @@ const RENDER_TABS = (function () {
       '<button id="btn-release"' + (relGrey(lines, keep) ? ' class="grey"' : '') + '>Release ' + esc(rv.rev) + ' to the floor</button>'
       : '<span class="muted" id="release-line">' + esc(sg.release.line) + '</span>';
     let h = head('<span class="rel-acts">' + acts + '</span>') + '<div class="refusal" data-for="release"></div>';
-    h += relList(lines, { acceptOpen: acceptOpen, kept: keep, signs: { 2: signBox(view, 'checked'), 1: signBox(view, 'approved') }, walks: walkBox(view, o.walkOpen) });
+    h += relList(lines, { acceptOpen: acceptOpen, kept: keep, signs: { 2: signBox(view, 'checked', o.words), 1: signBox(view, 'approved', o.words) }, walks: walkBox(view, o.walkOpen), partsOpen: o.partsOpen });
     if (acceptOpen) {
       h += '<div class="note acc-note">Accepted items need a reason each. Ticks and reasons stay while this page is open. Example: Divyal gives the datum next week; trial with the Rev 02 value.</div>';
     }

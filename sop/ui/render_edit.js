@@ -71,7 +71,9 @@ const RENDER_EDIT = (function () {
   /* fieldForm(step, fields, fieldDefs, sets, gauges, row): the editor of one row of the step card (part 20): the inputs of that row's
      fields (ENGINE_MENUS.cardFields), each with its note and example, then Save, Cancel and Edit the whole step. A field gets its own
      label when the row has more than one, or when its name is not the row's (Hold edits Step type). */
-  const ROW_NOTE = { Hold: 'Step type Hold makes the step a hold; the Builder gives its number (H1, H2) in order.', Type: 'Class and Signed by follow the Step type.' };
+  /* build 76: the card has no Hold row (its sentence is the H1 mark's title), so the Type row says the hold number's line too */
+  const ROW_NOTE = { Hold: 'Step type Hold makes the step a hold; the Builder gives its number (H1, H2) in order.',
+    Type: 'Class and Signed by follow the Step type. Step type Hold makes the step a hold; the Builder gives its number (H1, H2) in order.' };
   function fieldForm(step, fields, fieldDefs, sets, gauges, row) {
     let h = '<div class="field-editor" id="field-editor" data-key="' + esc(step.key) + '" data-row="' + esc(row) + '"><form id="field-form" onsubmit="return false">';
     for (const name of fields) {

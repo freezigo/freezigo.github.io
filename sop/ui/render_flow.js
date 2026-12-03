@@ -34,24 +34,27 @@ const RENDER_FLOW = (function () {
     const mine = String(n.written_by || '').trim().toLowerCase() === String(v.me || '').trim().toLowerCase();
     return '<div class="nbtn"><button class="btn-note-' + (done ? 'reopen' : 'done') + '" data-note="' + id + '">' + (done ? 'Open again' : 'Done') + '</button> ' +
       (mine && !done ? '<button class="btn-note-edit" data-note="' + id + '">Edit</button> ' : '') +
-      '<button class="btn-note-min" data-note="' + id + '" title="Minimise: fold into a small tag">–</button>' +
-      (mine ? ' <button class="btn-note-del" data-note="' + id + '" title="Delete note">✕</button>' : '') + '</div>';
+      (mine ? '<button class="btn-note-del" data-note="' + id + '" title="Delete note">✕</button>' : '') + '</div>';
   }
-  function noteHtml(n, locked, readOnly, v) {
+  /* build 75 (spec/example_cards_75.md part 6; check doc part 2 rows 11, 12 and 14): the open note keeps its tag (✎, no number) at its top
+     left, a click on it folds the note; no – button; its text only inside the note, never as a tooltip over the chart. A loose note
+     (no place on the chart) has no tag: it cannot fold */
+  function noteHtml(n, locked, readOnly, v, loose) {
     const done = n.status === 'Done', id = esc(n.note_id);
-    return '<div class="fnote' + (done ? ' done' : '') + (locked ? '' : ' movable') + '" data-note="' + id + '" title="' + (locked ? '' : 'Drag the note to move it') + '">' +
-      '<div class="nhead">✎ ' + id + ' <span class="muted">' + esc(n.written_by) + ' ' + esc(String(n.written_at).slice(0, 10)) + (done ? ' · Done ' + esc(n.closed_by) + ' ' + esc(String(n.closed_at).slice(0, 10)) : '') + '</span></div>' +
-      '<div class="ntext" title="' + esc(n.text) + '">' + esc(n.text) + '</div>' +
+    return '<div class="fnote' + (done ? ' done' : '') + (locked ? '' : ' movable') + '" data-note="' + id + '"' + (locked ? '' : ' title="Drag the note to move it"') + '>' +
+      '<div class="nhead">' + (loose ? '✎' : '<button class="ftag in-note" data-note="' + id + '" title="note">✎</button>') + ' <span class="muted">' + esc(n.written_by) + ' ' + esc(String(n.written_at).slice(0, 10)) + (done ? ' · Done ' + esc(n.closed_by) + ' ' + esc(String(n.closed_at).slice(0, 10)) : '') + '</span></div>' +
+      '<div class="ntext">' + esc(n.text) + '</div>' +
       /* build 50: someone else's copy: no button (example_rights.md part 6.7) */
       (readOnly ? (v && v.notes_ok ? otherCopyButtons(n, v) : '') :
       /* a Released revision: Done or Open again only (build 31) */
       locked ? '<div class="nbtn"><button class="btn-note-' + (done ? 'reopen' : 'done') + '" data-note="' + id + '">' + (done ? 'Open again' : 'Done') + '</button></div>' :
         '<div class="nbtn"><button class="btn-note-' + (done ? 'reopen' : 'done') + '" data-note="' + id + '">' + (done ? 'Open again' : 'Done') + '</button> ' +
         (done ? '' : '<button class="btn-note-edit" data-note="' + id + '">Edit</button> ') +
-        '<button class="btn-note-min" data-note="' + id + '" title="Minimise: fold into a small tag">–</button> <button class="btn-note-del" data-note="' + id + '" title="Delete note">✕</button></div>') + '</div>';
+        '<button class="btn-note-del" data-note="' + id + '" title="Delete note">✕</button></div>') + '</div>';
   }
-  /* a minimised note: a small tag at the corner of its box (part 18.3); a click shows it in full */
-  function tagHtml(n) { return '<button class="ftag" data-note="' + esc(n.note_id) + '" title="Note ' + esc(n.note_id) + ': ' + esc(n.text) + ' (click to show in full)">✎' + esc(n.note_id) + '</button>'; }
+  /* a folded note: a small tag at the corner of its box (part 18.3); a click opens it and folds the one open before. Build 75 (check doc
+     part 2 rows 12 and 14): the pencil only, its title "note": the number is in the notes list and History, the text in the open note */
+  function tagHtml(n) { return '<button class="ftag" data-note="' + esc(n.note_id) + '" title="note">✎</button>'; }
   function notesSvg(v) {
     let h = '';
     for (const n of v.notes) {
@@ -126,7 +129,30 @@ const RENDER_FLOW = (function () {
   }
   /* tiles(v, counts): the line of number tiles (part 16.3); counts = { vn_open, notes_open, release_fail, release_label } from the SOP view;
      release_label (a Released or Superseded revision) shows in place of the items that fail (example_release.md part 8.4) */
-  function tiles(v, counts) {
+  /* the notes tile (build 75, part 6): a door to the notes list when the revision has a note, open or done; "0 notes open" fades */
+  function notesTile(v, counts, list) {
+    const n = counts.notes_open, L = v.notes_list, any = !!L && L.open.length + L.done.length > 0;
+    const words = '<b>' + esc(n) + '</b> <span>' + (n === 1 ? 'note open' : 'notes open') + (any ? (list && list.open ? ' ▾' : ' ▸') : '') + '</span>';
+    return any ? '<button class="tile link' + (n === 0 ? ' zero' : '') + '" id="tile-notes" aria-expanded="' + (list && list.open ? 'true' : 'false') + '">' + words + '</button>'
+      : '<div class="tile' + (n === 0 ? ' zero' : '') + '" id="tile-notes">' + words + '</div>';
+  }
+  /* notesList(v, list): the notes list under the tiles while the notes tile is open (build 75, part 6; check doc part 2 rows 12 and 13): one
+     line per open note, its number, where it sits, who and when, its text (a click opens it on the chart); then "+ n done" with each done
+     note and Open again for a person who may change the notes. list = { open, done } (APP_NOTES.listState) */
+  function notesList(v, list) {
+    const L = v.notes_list;
+    if (!L || !list || !list.open) { return ''; }
+    const can = !v.read_only || !!v.notes_ok;
+    const head = n => 'Note ' + esc(n.note_id) + ' · ' + esc(n.where) + ' · ';
+    const open = n => '<div class="nl-line"><a href="#" class="nl-open" data-note="' + esc(n.note_id) + '" data-chart="' + esc(n.chart) + '"' + (n.section === null || n.section === undefined ? '' : ' data-section="' + esc(n.section) + '"') +
+      ' title="Show on the chart">' + head(n) + esc(n.written_by) + ' ' + esc(n.day || '') + '</a> <span class="nl-text">' + esc(n.text) + '</span></div>';
+    const done = n => '<div class="nl-line done">' + head(n) + 'Done ' + esc(n.done_day || '') + (n.closed_by ? ' (' + esc(n.closed_by) + ')' : '') + ' <span class="nl-text">' + esc(n.text) + '</span>' +
+      (can ? ' <button class="btn-note-reopen" data-note="' + esc(n.note_id) + '">Open again</button>' : '') + '</div>';
+    return '<div class="card notes-list" id="notes-list">' + L.open.map(open).join('') +
+      (L.done.length ? '<button class="plus" id="notes-done-more" aria-expanded="' + (list.done ? 'true' : 'false') + '">' + (list.done ? '− ' : '+ ') + L.done.length + ' done</button>' +
+        (list.done ? '<div class="nl-done">' + L.done.map(done).join('') + '</div>' : '') : '') + '</div>';
+  }
+  function tiles(v, counts, list) {
     const st = v.stats;
     /* build 74 (spec/example_say_once_74.md part 4): a tile with 0 fades */
     const zero = n => (n === 0 || n === '0' ? ' zero' : '');
@@ -134,7 +160,7 @@ const RENDER_FLOW = (function () {
     const w = (n, one, many) => (n === 1 ? one : many);
     return '<div class="flow-tiles" id="flow-tiles">' + tile(st.sections, w(st.sections, 'section', 'sections'), 'tile-sections') + tile(st.steps, w(st.steps, 'step', 'steps'), 'tile-steps') +
       tile(st.sub_steps, w(st.sub_steps, 'sub-step', 'sub-steps'), 'tile-subs') + tile(st.holds, w(st.holds, 'hold', 'holds'), 'tile-holds') + tile(st.readings, w(st.readings, 'reading', 'readings'), 'tile-readings') +
-      tile(counts.vn_open, w(counts.vn_open, 'value needed', 'values needed'), 'tile-vn', 'vn') + tile(counts.notes_open, w(counts.notes_open, 'note open', 'notes open'), 'tile-notes') +
+      tile(counts.vn_open, w(counts.vn_open, 'value needed', 'values needed'), 'tile-vn', 'vn') + notesTile(v, counts, list) +
       (counts.release_label ? '<button class="tile link" id="tile-release" data-tab="release"><span>' + esc(counts.release_label) + ' ▸</span></button>'
         : (counts.release_fail === null || counts.release_fail === undefined ? '' : tile(counts.release_fail + ' of 8', 'release items fail', 'tile-release', 'release'))) +
       (counts.texts ? '<button class="tile link" id="tile-texts"><b>' + esc(counts.texts) + '</b> <span>' + w(counts.texts, 'text to check', 'texts to check') + ' ▸</span></button>' : '') + '</div>';
@@ -175,7 +201,7 @@ const RENDER_FLOW = (function () {
         ? '<p class="muted hint">No Needs arrows yet. Draw them from the Needs note on each box. The build 15 import fills only the Needs fields that are still empty.</p>'
         : '<p class="muted hint">No Needs arrows yet. Drag the dot under a box onto the box that needs it.</p>') : '');
     const wb = v.layout.error ? 320 : Math.max(280, size(v).w + PAD);
-    return bar(v, ui) + tiles(v, counts) + '<div class="flow-work" id="flow-work">' +
+    return bar(v, ui) + tiles(v, counts, ui.notesList) + notesList(v, ui.notesList) + '<div class="flow-work" id="flow-work">' +
       '<div class="flow-col col-b" id="col-b" style="flex-basis:' + wb + 'px">' + before(v) + hint + chartB(v, ui) + looseNotes(v) + '</div>' + split('b') +
       '<div class="flow-col col-c" id="col-c"></div>' + split('c') +
       '<div class="flow-col col-d" id="col-d"><div id="flow-mentions"></div><div id="flow-form"></div><div id="step-area"></div></div></div>';
@@ -190,10 +216,17 @@ const RENDER_FLOW = (function () {
     const s = sv.section;
     const needs = Array.isArray(s.needs_sections) && s.needs_sections.length ? s.needs_sections.join(', ') : (Array.isArray(s.needs_sops) && s.needs_sops.length ? s.needs_sops.join(', ') : 'none');
     const num = x => (x === null || x === undefined || x === '' ? 'needed' : esc(x));
-    let h = '<div class="pane-head"><h3>Section ' + esc(s.section) + ' ' + esc(s.name) + '</h3><p class="pane-btns">';
-    h += '<button id="btn-sec-edit">' + (v.locked ? 'Section fields' : 'Edit section') + '</button> ';
-    /* build 40 (example_renumber.md part 8): short names; a section moves by a drag on the sections chart */
-    if (!v.locked) { h += '<button id="btn-sec-add-after" title="Add a section after this one">Add section</button> <button id="btn-sec-retire">Delete section</button> <button id="btn-sec-renumber" title="Number the steps of this section in order: ' + esc(s.section) + '.1, ' + esc(s.section) + '.2, …">Renumber</button>'; }
+    let h = '<div class="pane-head"><h3>Section ' + esc(s.section) + ' ' + esc(s.name) + '</h3><p class="pane-btns row-btns">';
+    h += '<button id="btn-sec-edit">' + (v.locked ? 'Section fields' : 'Edit') + '</button> ';
+    /* build 40 (example_renumber.md part 8): short names; a section moves by a drag on the sections chart. Build 76 (spec/example_folded_76.md
+       part 4, rule 7): Edit · Add ▾ · ◀ ▶ · Renumber · a gap · Delete section */
+    if (!v.locked) {
+      const n = esc(s.section);
+      h += RENDER_SECTION.addWrap('btn-sec-add-menu', '<button id="btn-sec-add-after">Section after ' + n + '</button><button id="btn-sec-add-first">Step at the start of ' + n + '</button>') +
+        ' <button id="btn-sec-left" class="btn-move" title="Move section ' + n + ' earlier">◀</button><button id="btn-sec-right" class="btn-move" title="Move section ' + n + ' later">▶</button>' +
+        ' <button id="btn-sec-renumber" title="Number the steps of this section in order: ' + n + '.1, ' + n + '.2, …">Renumber</button>' +
+        '<span class="btn-gap"></span><button id="btn-sec-retire" class="danger">Delete section</button>';
+    }
     h += '</p><div class="muted">Needs: ' + esc(needs) + ' · Est min: ' + num(s.est_min) + ' · Skilled: ' + num(s.skilled) + ' · Helper: ' + num(s.helper) + ' · Notes: ' + esc(sv.count.open_here) + ' open</div></div>';
     /* a section with no steps yet: the way to its first step (example_new_sop.md part 6) */
     const first = !sv.steps.length && !v.locked ? '<p class="pane-empty" id="steps-empty">No steps yet. <button id="btn-step-first">Add the first step</button></p>' : '';
@@ -201,28 +234,26 @@ const RENDER_FLOW = (function () {
   }
   /* the middle column's width: chart C's width, at least the head's */
   const middleWidth = sv => (sv ? Math.max(300, size(sv).w + 2 + PAD) : 280);
-  /* sectionDetails(sec): the right column while a section is clicked and no step (part 15) */
-  function sectionDetails(sec) {
-    const list = v => (Array.isArray(v) ? (v.length ? v.join(', ') : '(none)') : null);
-    const setup = sec.needs_setup === true ? 'Y' : (sec.needs_setup === false ? 'N' : null);
-    const wait = sec.wait_after === null || sec.wait_after === undefined ? null : 'after section ' + sec.wait_after + (sec.wait_min === null || sec.wait_min === undefined ? '' : ', ' + sec.wait_min + ' min');
-    return '<div class="card sec-details" id="sec-details"><h3>Section ' + esc(sec.section) + ' details</h3>' + R.kvTable([['Needs note', sec.needs_note], ['Ends with', sec.ends_with], ['Restart step', sec.restart_step],
-      ['Max wait', sec.max_wait], ['Manpower', sec.manpower], ['Skilled', sec.skilled], ['Helper', sec.helper], ['Est min', sec.est_min], ['Needs sections', list(sec.needs_sections)], ['Needs SOPs', list(sec.needs_sops)],
-      ['Set-up this shift', setup], ['Wait', wait], ['Any time steps', list(sec.any_time_steps)], ['Chart ref', sec.source_ref]]) +
+  /* sectionDetails(sec, more): the right column while a section is clicked and no step (part 15); build 76 (spec/example_folded_76.md
+     part 3, check doc row 15): the five rows and "+ n more" of the Steps view, no "(empty)" row */
+  function sectionDetails(sec, more) {
+    return '<div class="card sec-details" id="sec-details"><h3>Section ' + esc(sec.section) + ' details</h3>' + RENDER_SECTION.secDetails(sec, !!more) +
       '<p class="muted">Click a step to see its details here.</p></div>';
   }
-  /* stepButtons(sv, ui): ▲ ▼, Add step, Add sub-step and Delete for the selected step, above its card (build 40) */
+  /* stepButtons(sv, ui): the selected step's one button row above its card (build 40). Build 76 (spec/example_folded_76.md part 4, rule 7):
+     Edit · Add ▾ (step after, sub-step under, process SOP after) · ▲ ▼ · a gap · Delete step */
   function stepButtons(sv, ui) {
     if (!ui.step || sv.locked || !sv.steps.some(s => s.key === ui.step)) { return ''; }
-    const st = sv.steps.find(s => s.key === ui.step), sub = String(st.step_no).split('.').length > 2;
-    return '<p class="step-btns"><button class="btn-move" id="btn-step-up" data-dir="up" title="Move up (with its sub-steps)">▲</button> <button class="btn-move" id="btn-step-down" data-dir="down" title="Move down (with its sub-steps)">▼</button>' +
-      ' <button id="btn-step-add" title="A step after ' + esc(st.step_no) + (sub ? '' : ' and its sub-steps') + '">Add step</button> <button id="btn-step-sub" title="A sub-step under ' + esc(st.step_no) + '">Add sub-step</button>' +
-      ' <button id="btn-step-retire">' + (sub ? 'Delete sub-step' : 'Delete step') + '</button>' +
-      (sv.sop && sv.sop.sop_type === 'Process' ? '' : ' <button id="btn-step-insert">Insert a process SOP after this step</button>') + '</p>';
+    const st = sv.steps.find(s => s.key === ui.step), sub = String(st.step_no).split('.').length > 2, no = esc(st.step_no);
+    return '<p class="row-btns step-btns"><button id="btn-step-edit" class="btn-edit" data-key="' + esc(st.key) + '">Edit</button> ' +
+      RENDER_SECTION.addWrap('btn-step-add-menu', '<button id="btn-step-add" title="A step after ' + no + (sub ? '' : ' and its sub-steps') + '">Step after ' + no + '</button>' +
+        '<button id="btn-step-sub">Sub-step under ' + no + '</button>' + (sv.sop && sv.sop.sop_type === 'Process' ? '' : '<button id="btn-step-insert">Process SOP after ' + no + '</button>')) +
+      ' <button class="btn-move" id="btn-step-up" data-dir="up" title="Move up (with its sub-steps)">▲</button><button class="btn-move" id="btn-step-down" data-dir="down" title="Move down (with its sub-steps)">▼</button>' +
+      '<span class="btn-gap"></span><button id="btn-step-retire" class="danger">' + (sub ? 'Delete sub-step' : 'Delete step') + '</button></p>';
   }
   function looseNotes(v) {
     if (!v.loose_notes.length) { return ''; }
-    return '<div class="card loose" id="flow-loose"><b>Loose notes</b> <span class="muted">their box or arrow is gone</span>' + v.loose_notes.map(n => noteHtml(n, v.locked, v.read_only, v)).join('') + '</div>';
+    return '<div class="card loose" id="flow-loose"><b>Loose notes</b> <span class="muted">their box or arrow is gone</span>' + v.loose_notes.map(n => noteHtml(n, v.locked, v.read_only, v, true)).join('') + '</div>';
   }
   /* textsList(list): the texts to check (part 18.1); list = ENGINE_CHART.textsToCheck(...) */
   const FIELD = { needs_note: 'Needs note', ends_with: 'Ends with', max_wait: 'Max wait', restart_step: 'Restart step', manpower: 'Manpower', action: 'Action', why: 'Why',
@@ -246,5 +277,5 @@ const RENDER_FLOW = (function () {
       '<button id="btn-texts-open">Open Texts to check</button> <button id="btn-texts-close">Close</button></div>' + R.grid([['Where', 'where'], ['Names', 'names'], ['Text', 'text']], rows) + '</div>';
   }
 
-  return { flowTab, middle, middleWidth, sectionDetails, stepButtons, ctxMenu, chartB, chartC, textsList, whereOf, noteHtml, show, howTo, FIELD };
+  return { flowTab, middle, middleWidth, sectionDetails, stepButtons, ctxMenu, chartB, chartC, textsList, whereOf, noteHtml, notesList, show, howTo, FIELD };
 })();

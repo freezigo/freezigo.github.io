@@ -40,10 +40,14 @@ const APP_STEPS = (function () {
       if ($('btn-step-first')) { $('btn-step-first').onclick = () => guard('ui addStep', () => openAddStep('step', null)); }
       $('btn-sec-retire').onclick = () => guard('ui retireSectionForm', () => APP_FLOW.openRetireSection(u.section));
       $('btn-sec-renumber').onclick = () => guard('ui renumber', () => APP_RENUMBER.open(u.section));
+      /* build 76 (spec/example_folded_76.md part 4): a step at the start of the section, and ◀ ▶ as the drag moves the section */
+      $('btn-sec-add-first').onclick = () => guard('ui addStep', () => openAddStep('step', null));
+      $('btn-sec-left').onclick = () => guard('ui moveSection', () => APP_FLOW.moveSectionDir(u.section, 'up'));
+      $('btn-sec-right').onclick = () => guard('ui moveSection', () => APP_FLOW.moveSectionDir(u.section, 'down'));
     }
     APP_FLOW.wireSvg($('steps-svg'), 'steps', sv);
     paintPicks();
-    if (!u.step) { $('step-area').innerHTML = RENDER_FLOW.sectionDetails(sv.section); return; }
+    if (!u.step) { $('step-area').innerHTML = RENDER_FLOW.sectionDetails(sv.section, state.secMore[sopId()]); return; }
     await showCard(u.step);
   }
 
@@ -87,7 +91,7 @@ const APP_STEPS = (function () {
     const vnById = {};
     for (const v of state.view.vn.rows) { vnById[v.vn_id] = v; }
     const area = $('step-area');
-    area.innerHTML = RENDER_FLOW.stepButtons(sv, u) + RENDER_SECTION.stepCard(st, vnById, sv.locked).replace(/ <button class="btn-split"[^>]*>[^<]*<\/button>/, '');
+    area.innerHTML = RENDER_FLOW.stepButtons(sv, u) + RENDER_SECTION.stepCard(st, vnById, sv.locked, { flow: true, more: state.cardMore });   /* build 76: the row above, none in the card */
     if ($('btn-step-up')) {
       $('btn-step-up').onclick = () => guard('ui moveStep', () => moveStepDir('up'));
       $('btn-step-down').onclick = () => guard('ui moveStep', () => moveStepDir('down'));
@@ -201,5 +205,5 @@ const APP_STEPS = (function () {
     });
   }
 
-  return { draw, slotAt, hideDropLine, dropped, showCard, openStepForm, openAddStep, moveStepDir, openRetireStep, togglePick, clearPicks, pickedKeys, pickedNos, clubPicked };
+  return { draw, slotAt, hideDropLine, dropped, showCard, openStepForm, openAddStep, moveStepDir, openRetireStep, togglePick, clearPicks, paintPicks, pickedKeys, pickedNos, clubPicked };
 })();

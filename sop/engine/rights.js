@@ -16,9 +16,9 @@ const ENGINE_RIGHTS = (function () {
   const SIGN_FIELDS = ['status', 'checked_by', 'checked_date', 'approved_by', 'approved_date', 'release_note'];
   const NOTE_STATES = ['Open', 'Done'];
 
-  /* build 74 renamed the Header tab About; this line keeps "(Header tab)" until the next database step, because the database's
-     sop_check_save says the same words (tools/online_sql.js; tools/edit_check.js compares the two) */
-  const goodLine = id => id + ' is the good version: change it in your own copy, then Make this the good version (Header tab).';
+  /* build 75: "(About tab)" (build 74 renamed the Header tab About), with the database step of build 75: the database's sop_check_save
+     and sop_check_changes say the same words (tools/online_sql.js; tools/edit_check.js compares the two) */
+  const goodLine = id => id + ' is the good version: change it in your own copy, then Make this the good version (About tab).';
   const otherLine = owner => 'This copy is ' + owner + '\'s: only ' + owner + ' changes it. Save a copy to work on your own.';
 
   /* ownerOf(tables, sopId) → who owns a copy: its owner field (contract 1.6, build 51), else the name on its "added: copy" History row
@@ -47,6 +47,7 @@ const ENGINE_RIGHTS = (function () {
     if (GOOD_TABLES.indexOf(r.table) >= 0) { return true; }
     if (r.table === 'sop_revisions') { return SIGN_FIELDS.indexOf(r.field) >= 0 || /^accepted item \d+$/.test(String(r.field)); }
     if (r.table === 'chart_notes') { return r.field === 'status' && NOTE_STATES.indexOf(r.old_value) >= 0 && NOTE_STATES.indexOf(r.new_value) >= 0; }
+    if (r.table === 'sops') { return r.field === 'card_photo'; }   /* build 75 (contract 1.8): any editor sets the card photo of a main SOP */
     return false;
   }
   /* build 66 (spec/example_notes_list.md part 1): a note in another person's copy: anyone adds one, turns one Done or Open again;

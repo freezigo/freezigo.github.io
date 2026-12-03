@@ -1,4 +1,4 @@
-# SOP App data contract, version 1.7 (1.0 frozen at Stage 2; 1.1 and 1.2 on 2026-11-07, 1.3 and 1.4 on 2026-11-12, 1.5 on 2026-11-13, 1.6 on 2026-11-16, 1.7 on 2026-11-27, see the end)
+# SOP App data contract, version 1.8 (1.0 frozen at Stage 2; 1.1 and 1.2 on 2026-11-07, 1.3 and 1.4 on 2026-11-12, 1.5 on 2026-11-13, 1.6 on 2026-11-16, 1.7 on 2026-11-27, 1.8 on 2026-12-02, see the end)
 
 Written 2026-11-05, Builder step 2. Machine version: schema\types.js,
 schema\types_floor.js, schema\sets.js, schema\source_map.json. Both say the
@@ -87,6 +87,7 @@ fetch are blocked on file://, so all scripts are classic scripts.
 | copy_of | text | no (null = not a copy) | BMC-L1-TANK-01 (1.5) |
 | copy_name | text | no (null = not a copy) | Club trial 13 Nov (1.5) |
 | owner | text | no (null = not a copy) | Samrat: the person who saved the copy; only this person changes it (1.6) |
+| card_photo | text | no (null = the grey tile "Photo to take") | BMC-L1-TANK-01-card.jpg: a file in source/Photos, the photo on the SOP's card (1.8) |
 
 ### sop_revisions (one row per SOP and revision; key: sop_id, rev)
 | Field | Type | Required | Example |
@@ -268,7 +269,7 @@ for release), defects_found (text, optional), fixed_in_rev (text,
 optional).
 
 ### meta (one row)
-contract_version (1.7), data_build (int: 14), imported_at (datetime),
+contract_version (1.8), data_build (int: 14), imported_at (datetime),
 import_note (text), builder_build (int).
 
 ## 5. Floor tables (shape fixed now, not used until S3; see part 8)
@@ -485,3 +486,22 @@ logged in spec.md's decision log with its reason.
   sop_meta to 1.7 and makes sop_save refuse a page of another layout
   (the page sends its layout with each save). A page whose layout differs
   from the database's only reads.
+
+## Changes in 1.8 (2026-12-02, Vishal 27 Nov in the "app ui design" chat: contract 1.8, Card photo, "yes"; spec\example_cards_75.md part 2)
+- sops adds, at the end, card_photo (text, optional): the file in
+  source/Photos shown on the SOP's card on the SOPs page. Empty = the grey
+  tile "Photo to take". A main SOP only: a copy has none (refused with
+  "A copy has no card photo: set it on the main SOP's card.").
+- Change photo writes the field and one History row (table sops, row the
+  SOP ID, field card_photo, old, new), with a reason as for a header
+  change. A new photo is put in source/Photos as <SOP ID>-card.jpg, or
+  -card-2.jpg, -card-3.jpg when that name is taken: a file is never
+  written over. A Released revision does not lock it (it is the SOP's
+  picture, not a step).
+- 1.3 to 1.7 files read as 1.8 (config.js contract_reads): card_photo reads
+  as empty. Every write says 1.8. The PC's \data stays as it is.
+- Online: the database step 20261202150000_sop_card_75 adds the column,
+  sets sop_meta to 1.8, lets a save change a main SOP's row when Card
+  photo is the only field that changes, and says "(About tab)" in the
+  good-version lines. A page whose layout differs from the database's only
+  reads, as since 1.7.

@@ -1,7 +1,8 @@
 /* SOP Builder main engine for Undo my last change (build 70, spec/example_job1_70.md part 3): undoLast writes the change ENGINE_UNDO
    undoPlan finds, back to its old values, through Edit step (ENGINE.saveStep) or Edit section (ENGINE_CHART.saveSection), by ctx.who at
    ctx.now with the plan's reason ("Undo of the change of 27 Nov 14:05: Draft Rev 02"): History keeps the change's rows and gets the
-   undo's. A Checked or Approved revision goes back to Draft as after any edit. No logic of its own beyond choosing the composer.
+   undo's. A Checked or Approved revision goes back to Draft as after any edit. Build 76: a step move goes back through Move
+   (ENGINE.moveStep with the numbers before the move). No logic of its own beyond choosing the composer.
    Classic script (global ENGINE_UNDO_MAIN); module in Node. Checked by tests/undo_engine_check.js and tests/undo_check.js. */
 const ENGINE_UNDO_MAIN = (function () {
   const SEL = (typeof ENGINE_SELECT !== 'undefined') ? ENGINE_SELECT : require('./select.js');
@@ -25,11 +26,14 @@ const ENGINE_UNDO_MAIN = (function () {
     if (!p.can) { return { refusals: [{ field: 'undo', message: p.why }] }; }
     const ctx = Object.assign({}, input.ctx, { reason: p.undo_reason });
     const g = p.target;
-    const r = g.table === 'steps'
-      ? MAIN.saveStep({ tables: t, sop_id: input.sop_id, rev: g.rev, key: g.key, changes: g.changes, ctx: ctx })
-      : CHART.saveSection({ tables: t, sop_id: input.sop_id, section: g.section, changes: g.changes, ctx: ctx });
+    /* build 76 (spec/example_folded_76.md part 7): a move goes back through Move (the step after the step it followed, the numbers back) */
+    const r = g.kind === 'move'
+      ? MAIN.moveStep({ tables: t, sop_id: input.sop_id, rev: g.rev, key: g.key, after_key: g.after_key, numbers: g.numbers, ctx: ctx })
+      : (g.table === 'steps'
+        ? MAIN.saveStep({ tables: t, sop_id: input.sop_id, rev: g.rev, key: g.key, changes: g.changes, ctx: ctx })
+        : CHART.saveSection({ tables: t, sop_id: input.sop_id, section: g.section, changes: g.changes, ctx: ctx }));
     if (r.refusals) { return { refusals: r.refusals }; }
-    return { refusals: null, new_history: r.new_history, tables: r.tables, ctx: ctx, label: p.label };
+    return { refusals: null, new_history: r.new_history, tables: r.tables, ctx: ctx, label: p.label, renumbered: r.renumbered || [], mentions: r.mentions || [] };
   }
 
   return { undoLast };

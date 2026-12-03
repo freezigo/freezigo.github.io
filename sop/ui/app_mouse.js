@@ -48,7 +48,7 @@ const APP_MOUSE = (function () {
     const n = e.target.closest('.fnote, .ftag');
     if (n) {
       const id = Number(n.dataset.note), note = v.notes.concat(v.loose_notes || []).find(x => x.note_id === id);
-      return { kind: 'note', chart: chart, id: id, status: note ? note.status : 'Open', pinned: !!note && note.pin !== 'free', min: n.classList.contains('ftag') };
+      return { kind: 'note', chart: chart, id: id, status: note ? note.status : 'Open', pinned: !!note && note.pin !== 'free', min: n.classList.contains('ftag') && !n.closest('.fnote') };   /* build 75: the open note's own tag is no folded note */
     }
     const b = e.target.closest('.fbox');
     if (b) {

@@ -57,12 +57,16 @@ const ENGINE_CHART = (function () {
     const boxes = input.boxes === 'short' ? 'short' : 'full';
     const layout = FL.layoutGraph(sections, steps, t.values_needed, c.sop, { compact: !!input.compact, boxes: boxes });
     const rowsOf = name => (Array.isArray(t[name]) ? SEL.rowsOf(t, name, c.sop.sop_id, c.rev.rev) : []);
-    const notes = live(t.chart_notes.filter(n => n.sop_id === c.sop.sop_id && n.rev === c.rev.rev));
+    const all = live(t.chart_notes.filter(n => n.sop_id === c.sop.sop_id && n.rev === c.rev.rev));
+    /* build 75 (spec/example_cards_75.md part 6): a Done note leaves the chart; the notes list (notes_list, ENGINE_NOTES.notesList) holds
+       the open ones, then the done ones, on both charts */
+    const notes = all.filter(n => n.status !== 'Done');
     const shown = notes.filter(n => n.chart === 'sections' && !(n.pin === 'free' && (n.x === null || n.y === null)));
     const list = v => (Array.isArray(v) ? v : []);
     return { sop: c.sop, rev: c.rev, locked: c.locked, lock_text: c.lockText, sections: sections, layout: layout,
       notes: shown, note_layout: layout.error ? { notes: {}, width: 0, height: 0 } : FL.noteLayout(layout, shown, input.minimised || []),
       loose_notes: notes.filter(n => n.pin === 'free' && (n.x === null || n.y === null)),
+      notes_list: NO.notesList(all, c.sop.sop_id, c.rev.rev, steps),
       has_needs: sections.some(x => list(x.needs_sections).length > 0 || list(x.needs_sops).length > 0),
       setup_section: FL.setupSection(sections),
       count: NO.notesCount(t.chart_notes, c.sop.sop_id, c.rev.rev, 'sections', null), sop_ids: t.sops.map(s => s.sop_id).sort(),
@@ -76,7 +80,7 @@ const ENGINE_CHART = (function () {
     if (!sec) { throw new Error('engine.stepsChartView: no section ' + input.section); }
     const steps = withPictures(t, SEL.stepsInSection(SEL.stepsOf(t, c.sop.sop_id, c.rev.rev), input.section));
     const layout = FL.layoutSteps(steps);
-    const notes = live(t.chart_notes.filter(n => n.sop_id === c.sop.sop_id && n.rev === c.rev.rev && n.chart === 'steps' && n.section === input.section));
+    const notes = live(t.chart_notes.filter(n => n.sop_id === c.sop.sop_id && n.rev === c.rev.rev && n.chart === 'steps' && n.section === input.section && n.status !== 'Done'));
     const arrows = layout.chain.concat(layout.refs).map(a => Object.assign({ id: a.from + '>' + a.to }, a, a.lx === undefined ? { lx: a.mx !== undefined ? a.mx : a.x1, ly: a.my !== undefined ? a.my : a.y1 } : {}));
     return { sop: c.sop, rev: c.rev, locked: c.locked, lock_text: c.lockText, section: sec, steps: steps, layout: layout,
       notes: notes, note_layout: FL.noteLayout({ width: layout.width, height: layout.height, boxes: layout.boxes, arrows: arrows }, notes, input.minimised || []),

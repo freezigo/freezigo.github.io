@@ -1,9 +1,10 @@
 /* SOP Builder logic pieces for notes on the charts (example_flow.md part
    14, and part 18.3 of build 23): checkNote, addNote, editNote, closeNote,
-   reopenNote, deleteNote, moveNote, notesCount, carryNotes. Notes are talk
+   reopenNote, deleteNote, moveNote, notesCount, notesList, carryNotes. Notes are talk
    between editors, not SOP content. A Deleted note keeps its row (contract
    1.3) and changes no more. Pure. Classic script (global ENGINE_NOTES);
-   module in Node. Answer key: tests/golden4.js and tests/golden9.js. */
+   module in Node. Answer key: tests/golden4.js, tests/golden9.js and
+   tests/golden47.js (notesList). */
 const ENGINE_NOTES = (function () {
   const E = (typeof ENGINE_EDIT !== 'undefined') ? ENGINE_EDIT : require('./edit.js');
   const SETSX = (typeof SETS !== 'undefined') ? SETS : require('../schema/sets.js');
@@ -125,11 +126,37 @@ const ENGINE_NOTES = (function () {
       open_here: here.filter(n => n.status === 'Open').length };
   }
 
+  /* notesList(notes, sopId, rev, steps) → { open, done }: the notes list of the Flow tab (build 75, spec/example_cards_75.md part 6), the
+     open notes then the done ones, each by number, with where it sits in words ("Section 4", "Arrow 3 → 4", "Section 9 · step 9.5",
+     "Chart"), the day it was written and the day it was done ("28 Nov 2026"); steps = the revision's steps, for the step numbers.
+     Deleted notes are left out */
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const day = at => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(at || '')); return m ? Number(m[3]) + ' ' + MONTHS[Number(m[2]) - 1] + ' ' + m[1] : null; };
+  function whereWords(n, steps) {
+    const no = key => { const s = (steps || []).find(x => x.key === key); return s ? s.step_no : key; };
+    const ends = ref => String(ref).split('>');
+    if (n.chart === 'steps') {
+      const sec = 'Section ' + n.section;
+      if (n.pin === 'box') { return sec + ' · step ' + no(n.pin_ref); }
+      if (n.pin === 'arrow') { const e = ends(n.pin_ref); return sec + ' · arrow ' + no(e[0]) + ' → ' + no(e[1]); }
+      return sec;
+    }
+    if (n.pin === 'box') { return /^\d+$/.test(String(n.pin_ref)) ? 'Section ' + n.pin_ref : (n.pin_ref === 'output' ? 'Output box' : (n.pin_ref === 'input' ? 'Input box' : 'Box ' + n.pin_ref)); }
+    if (n.pin === 'arrow') { const e = ends(n.pin_ref); return 'Arrow ' + e[0] + ' → ' + e[1]; }
+    return 'Chart';
+  }
+  function notesList(notes, sopId, rev, steps) {
+    const row = n => ({ note_id: n.note_id, text: n.text, status: n.status, chart: n.chart, section: n.section, pin: n.pin, where: whereWords(n, steps),
+      written_by: n.written_by, day: day(n.written_at), closed_by: n.closed_by || null, done_day: n.status === 'Done' ? day(n.closed_at) : null });
+    const mine = notes.filter(n => n.sop_id === sopId && n.rev === rev).sort((a, b) => a.note_id - b.note_id);
+    return { open: mine.filter(n => n.status === 'Open').map(row), done: mine.filter(n => n.status === 'Done').map(row) };
+  }
+
   /* carryNotes(notes, sopId, fromRev, toRev) → the Open notes of fromRev with the new label and the same ids */
   function carryNotes(notes, sopId, fromRev, toRev) {
     return notes.filter(n => n.sop_id === sopId && n.rev === fromRev && n.status === 'Open').map(n => Object.assign({}, n, { rev: toRev }));
   }
 
-  return { checkNote, addNote, editNote, closeNote, reopenNote, deleteNote, moveNote, notesCount, carryNotes };
+  return { checkNote, addNote, editNote, closeNote, reopenNote, deleteNote, moveNote, notesCount, notesList, carryNotes };
 })();
 if (typeof module !== 'undefined') module.exports = ENGINE_NOTES;

@@ -1,8 +1,9 @@
 /* SOP Builder Flow tab wiring, the notes (example_flow.md parts 14 and
    18.3): the note form pinned to a box, an arrow or a free spot, Done and
    Open again, Edit, a drag that keeps the note with its box, step or arrow,
-   Unpin, Delete (a yes or no pop-up) and Minimise (kept in this browser,
-   nothing written). Split from ui/app_flow.js on 2026-11-12 (the notes
+   Unpin, Delete (a yes or no pop-up), folding (build 75: one note open at a
+   time, all folded on every visit; nothing kept, nothing written) and the
+   notes list under the tiles. Split from ui/app_flow.js on 2026-11-12 (the notes
    are one job; the mouse menus call them too).
    Each action hands the engine its input, shows refusals, writes the
    tables the engine returns and redraws through APP. Classic script
@@ -27,6 +28,7 @@ const APP_NOTES = (function () {
       const r = ENGINE_CHART.noteAdd({ tables: state.tables, sop_id: sopId(), fields: fields, ctx: ctx });
       if (r.refusals) { RENDER_EDIT.showRefusals($('note-form'), r.refusals.map(x => (x.field === 'pin_ref' || x.field === 'xy' ? Object.assign({}, x, { field: 'form' }) : x))); return; }
       await writeTables(r.tables, ctx);
+      setOpen(ctx.next_note_id);   /* build 75: the note just written opens, the others fold */
       await APP.showSop(sopId(), 'flow');
     });
   }
@@ -37,6 +39,12 @@ const APP_NOTES = (function () {
     const r = ENGINE_CHART[fn]({ tables: state.tables, sop_id: sopId(), note_id: noteId, ctx: ctx });
     if (r.refusals) { return refuse(r); }
     await writeTables(r.tables, ctx);
+    /* build 75: a Done or deleted note leaves the chart; a note opened again comes back open */
+    if (fn === 'noteReopen') {
+      setOpen(noteId);
+      const n = state.tables.chart_notes.find(x => x.note_id === noteId && x.sop_id === sopId() && x.rev === state.view.sop.current_rev), u = ui();
+      if (n && n.chart === 'steps' && u.selected !== String(n.section)) { u.selected = String(n.section); u.step = null; u.selectedArrow = null; }   /* its chart C shows */
+    } else if (openId() === noteId) { setOpen(null); }
     await APP.showSop(sopId(), 'flow');
   }
   /* a note let go after a drag (part 18.3): place = { pin, pin_ref, x, y } from APP_FLOW (pinned there, or the same pin at its new distance) */
@@ -58,23 +66,60 @@ const APP_NOTES = (function () {
   function askDelete(noteId) {
     APP_REASON.confirm('Delete note ' + noteId + '?', 'It leaves the chart; History keeps its text.', 'Delete', () => noteChange('noteDelete', noteId));
   }
-  /* Minimise (build 74, spec/example_say_once_74.md part 4): the notes there at the first look of a visit start as tags; a click shows one
-     in full, – folds it again; a note written in this visit shows in full. Per SOP and revision, while the page stays open; nothing is
-     kept in the browser, nothing is written */
-  const first = {}, choice = {};
+  /* Folded notes (build 75, spec/example_cards_75.md part 6; check doc part 2 rows 11 to 13): every visit of the Flow tab starts with all
+     notes folded to tags. One note open at a time: a click on a tag opens that note and folds the one open before; a second click on its
+     tag, a click anywhere else on a chart, or opening another note folds it. A note written in this visit opens; so does a note opened
+     again from the notes list. The notes list (the notes tile) and its "+ n done" start closed on every visit. Per SOP and revision,
+     while the page stays open; nothing is kept in the browser, nothing is written */
+  let open = null, list = { open: false, done: false }, pending = false, wired = false;
   const where = () => sopId() + ' ' + state.view.sop.current_rev;
   const notesHere = () => (state.tables.chart_notes || []).filter(n => n.sop_id === sopId() && n.rev === state.view.sop.current_rev).map(n => n.note_id);
-  function minimised() {
-    const w = where(), ids = notesHere();
-    if (!first[w]) { first[w] = ids.slice(); }
-    const c = choice[w] || {};
-    return ids.filter(id => (Object.prototype.hasOwnProperty.call(c, id) ? c[id] : first[w].indexOf(id) >= 0));
-  }
+  /* visit(): a new visit of the Flow tab (APP.showTab from another tab, APP.showSop of another SOP): all folded, the list closed */
+  function visit() { open = null; list = { open: false, done: false }; pending = false; }
+  function openId() { return open && open.w === where() ? open.id : null; }
+  function minimised() { const id = openId(); return notesHere().filter(x => x !== id); }
+  function listState() { return list; }
+  function setOpen(noteId) { open = noteId === null ? null : { w: where(), id: noteId }; }
+  /* setMin(noteId, on): fold the note (on) or open it and fold the one open before (the menus: Minimise, Show in full) */
   function setMin(noteId, on) {
-    const w = where();
-    (choice[w] = choice[w] || {})[noteId] = !!on;
-    log('ui', 'note ' + noteId + (on ? ' minimised' : ' shown in full'));
+    if (on) { if (openId() === noteId) { setOpen(null); } } else { setOpen(noteId); }
+    log('ui', 'note ' + noteId + (on ? ' folded' : ' open (one at a time)'));
     return APP_FLOW.showFlow();
+  }
+  /* tagClicked(noteId): a tag opens its note; the open note's own tag folds it */
+  function tagClicked(noteId) { return setMin(noteId, openId() === noteId); }
+  /* a press with the main button anywhere else on a chart folds the open note (not on the note, not on a tag). The drawing waits until the
+     click is done, so a click on a box still selects it and a click in Add a note still opens the form; when that click drew the chart
+     again already, nothing more is drawn; else only the charts are drawn again (APP_FLOW.redrawCharts), so a form or a mode stays */
+  function wireFold() {
+    if (wired) { return; }
+    wired = true;
+    document.addEventListener('pointerdown', e => {
+      if (e.button !== 0 || state.tab !== 'flow' || !state.view || !e.target.closest || openId() === null) { return; }
+      if (!e.target.closest('#flow-svg, #steps-svg') || e.target.closest('.fnote, .ftag')) { return; }
+      setOpen(null); pending = true;
+      log('ui', 'note folded (a click elsewhere on the chart)');
+    }, true);
+    const after = () => {
+      if (!pending) { return; }
+      pending = false;
+      setTimeout(() => { if (document.querySelector('#flow-svg .fnote, #steps-svg .fnote')) { guard('ui noteFold', APP_FLOW.redrawCharts); } }, 0);
+    };
+    document.addEventListener('pointerup', after);
+    document.addEventListener('pointercancel', after);
+  }
+  /* the notes list: the tile opens or closes it, "+ n done" the done notes; a line opens its note on the chart (chart C: its section
+     selected), folds the one open before and shows it */
+  function toggleList() { list = { open: !list.open, done: list.open ? false : list.done }; log('ui', 'notes list ' + (list.open ? 'open' : 'closed')); return APP_FLOW.showFlow(); }
+  function toggleDone() { list = { open: true, done: !list.done }; log('ui', 'done notes ' + (list.done ? 'shown' : 'hidden')); return APP_FLOW.showFlow(); }
+  async function openFromList(noteId, chart, section) {
+    const u = ui();
+    if (chart === 'steps' && section !== null && section !== undefined && u.selected !== String(section)) { u.selected = String(section); u.step = null; u.selectedArrow = null; }
+    setOpen(noteId);
+    log('ui', 'note ' + noteId + ' opened from the list');
+    await APP_FLOW.showFlow();
+    const el = document.querySelector('.fnote[data-note="' + noteId + '"]');
+    if (el && el.scrollIntoView) { el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
   }
   function openNoteEdit(noteId) {
     const note = state.tables.chart_notes.find(n => n.note_id === noteId && n.sop_id === sopId() && n.rev === state.view.sop.current_rev);
@@ -90,5 +135,5 @@ const APP_NOTES = (function () {
     });
   }
 
-  return { openNoteForm, noteAt, noteChange, noteMoved, openNoteEdit, unpin, askDelete, minimised, setMin };
+  return { openNoteForm, noteAt, noteChange, noteMoved, openNoteEdit, unpin, askDelete, minimised, setMin, tagClicked, visit, openId, listState, toggleList, toggleDone, openFromList, wireFold };
 })();

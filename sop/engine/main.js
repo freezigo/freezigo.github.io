@@ -22,6 +22,7 @@ const ENGINE = (function () {
   const CP = (typeof ENGINE_COPIES !== 'undefined') ? ENGINE_COPIES : require('./copies.js');
   const SY = (typeof ENGINE_SYNC !== 'undefined') ? ENGINE_SYNC : require('./sync.js');
   const RT = (typeof ENGINE_RIGHTS !== 'undefined') ? ENGINE_RIGHTS : require('./rights.js');
+  const CA = (typeof ENGINE_CARDS !== 'undefined') ? ENGINE_CARDS : require('./cards.js');
   /* build 45: how many main changes wait for a copy (example_copy_sync.md part 5.2); 0 for a good version. Build 72: through
      engine/main_sync.js pendingCount (not the ones the copy has already); looked up when called, as main_sync.js needs this file */
   const waiting = function (t, sop) {
@@ -111,6 +112,28 @@ const ENGINE = (function () {
     });
     const goods = t.sops.filter(s => !CP.isCopy(s));
     return { meta: t.meta[0], rows: rows, by_status: SEL.countBy(goods, 'status'), copies: t.sops.length - goods.length };
+  }
+
+  /* build 75 (spec/example_cards_75.md parts 1 to 3): sopCards({ tables, files, me }) → the SOPs page (ENGINE_CARDS.sopCards), each
+     copy with its main changes to decide (build 45); todayCounts({ tables, me: { name, roles } }) → the Today strip; setCardPhoto({
+     tables, sop_id, file, ctx }) → { refusals } or { refusals: null, new_history, tables: { sops, history } } (contract 1.8) */
+  function sopCards(input) {
+    need(input, ['tables', 'files'], 'sopCards');
+    const v = CA.sopCards(input.tables, input.files, input.me || null);
+    for (const p of v.products) {
+      for (const c of p.cards) { for (const r of c.copy_rows) { r.main_changes = waiting(input.tables, SEL.sopOf(input.tables, r.sop_id)); } }
+    }
+    return Object.assign(v, { meta: input.tables.meta && input.tables.meta[0] ? input.tables.meta[0] : null });
+  }
+  function todayCounts(input) {
+    need(input, ['tables', 'me'], 'todayCounts');
+    return CA.todayCounts(input.tables, input.me);
+  }
+  function setCardPhoto(input) {
+    need(input, ['tables', 'sop_id', 'file', 'ctx'], 'setCardPhoto');
+    const r = CA.cardPhotoRow(input.tables, input.sop_id, input.file, input.ctx);
+    if (r.refusals) { return { refusals: r.refusals }; }
+    return { refusals: null, new_history: r.history, tables: { sops: SEL.mergeRows(input.tables.sops, [r.sop], ['sop_id']), history: input.tables.history.concat(r.history) } };
   }
 
   /* sopView({ tables, files, sop_id }) → everything the SOP page and its tabs show */
@@ -329,9 +352,10 @@ const ENGINE = (function () {
     return Object.assign(afterChange(t, sop, revision, r.steps, r.history, input.ctx), { new_keys: r.new_keys, renumbered: r.renumbered, mentions: mentionsAfter(t, sop.sop_id, input.rev, r.steps, r.renumbered) });
   }
 
-  /* moveStep({ tables, sop_id, rev, key, direction | after_key, ctx }) → { refusals } or the afterChange result with
+  /* moveStep({ tables, sop_id, rev, key, direction | after_key, numbers, ctx }) → { refusals } or the afterChange result with
      renumbered and mentions. direction = ▲ ▼ (moveTarget); after_key = a drop (null = first of the section).
-     The section's new order and numbers come from reorder (example_flow.md part 8). */
+     The section's new order and numbers come from reorder (example_flow.md part 8). numbers (build 76, Undo of a move only,
+     engine/main_undo.js): { key: step number } given back in place of the numbers reorder gives */
   function moveStep(input) {
     need(input, ['tables', 'sop_id', 'rev', 'key', 'ctx'], 'moveStep');
     if (input.direction === undefined && input.after_key === undefined) { throw new Error('engine.moveStep: input needs direction or after_key'); }
@@ -359,15 +383,17 @@ const ENGINE = (function () {
     for (const s of secRows) { byKey[s.key] = s; }
     const first = sopSteps.indexOf(secRows[0]);
     const inOrder = sopSteps.slice(0, first).concat(ro.order.map(k => byKey[k])).concat(sopSteps.slice(first + secRows.length));
-    const steps = K.renumber(inOrder).steps.map(s => (ro.numbers[s.key] !== undefined && ro.numbers[s.key] !== s.step_no) ? Object.assign({}, s, { step_no: ro.numbers[s.key] }) : s);
+    const nums = input.numbers ? Object.assign({}, ro.numbers, input.numbers) : ro.numbers;
+    const changed = input.numbers ? ro.order.map(k => byKey[k]).filter(s => nums[s.key] !== s.step_no).map(s => ({ key: s.key, old: s.step_no, new: nums[s.key] })) : ro.renumbered;
+    const steps = K.renumber(inOrder).steps.map(s => (nums[s.key] !== undefined && nums[s.key] !== s.step_no) ? Object.assign({}, s, { step_no: nums[s.key] }) : s);
     const at = ro.order.indexOf(row.key);
     const before = secRows[secRows.indexOf(row) - 1];
     const prev = at > 0 ? byKey[ro.order[at - 1]] : null;
     let hist = E.historyRows({ table: 'steps', row_id: row.key, sop_id: sop.sop_id, rev: input.rev,
       old: { row: row.step_no + (before ? ' after ' + before.step_no : ' first') }, new: { row: row.step_no + (prev ? ' after ' + prev.step_no : ' first of section ' + row.section) },
       fields: ['row'], ctx: input.ctx, after: [] });
-    for (const m of ro.renumbered) { hist = E.historyRows({ table: 'steps', row_id: m.key, sop_id: sop.sop_id, rev: input.rev, old: { step_no: m.old }, new: { step_no: m.new }, fields: ['step_no'], ctx: input.ctx, after: hist }); }
-    return Object.assign(afterChange(t, sop, revision, steps, hist, input.ctx), { renumbered: ro.renumbered, mentions: mentionsAfter(t, sop.sop_id, input.rev, steps, ro.renumbered) });
+    for (const m of changed) { hist = E.historyRows({ table: 'steps', row_id: m.key, sop_id: sop.sop_id, rev: input.rev, old: { step_no: m.old }, new: { step_no: m.new }, fields: ['step_no'], ctx: input.ctx, after: hist }); }
+    return Object.assign(afterChange(t, sop, revision, steps, hist, input.ctx), { renumbered: changed, mentions: mentionsAfter(t, sop.sop_id, input.rev, steps, changed) });
   }
 
   /* insertProcess({ tables, sop_id, rev, after_key, process_sop_id, mode, ctx }) → { refusals } or the tables to write, with
@@ -578,7 +604,7 @@ const ENGINE = (function () {
     };
   }
 
-  return { sopList: sopList, sopView: sopView, sectionView: sectionView, saveStep: saveStep, addStep: addStep, saveNewStep: saveNewStep,
+  return { sopList: sopList, sopCards: sopCards, todayCounts: todayCounts, setCardPhoto: setCardPhoto, sopView: sopView, sectionView: sectionView, saveStep: saveStep, addStep: addStep, saveNewStep: saveNewStep,
     clubSteps: clubSteps, splitStep: splitStep, moveStep: moveStep, checkGujarati: checkGujarati, photoRef: photoRef, insertProcess: insertProcess, reviseLinked: reviseLinked, giveValue: giveValue, newRevision: newRevision, compare: compare,
     signRevision: signRevision, logWalk: logWalk, releaseRevision: releaseRevision, floorView: floorView, textsOf: textsOf,
     saveCopy: saveCopy, compareCopy: compareCopy, promoteCopy: promoteCopy, deleteCopy: deleteCopy, COPY_LOCK: COPY_LOCK };

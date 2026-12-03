@@ -74,6 +74,7 @@ const APP_FLOW = (function () {
   async function showFlow() {
     const u = ui();
     wireWindow();
+    APP_NOTES.wireFold();   /* build 75: a click elsewhere on a chart folds the open note */
     log('ui → engine', 'flowView ' + sopId() + ' (' + u.boxes + ' boxes)');
     /* build 50: the good version and someone else's copy are locked with the line of the rights (example_rights.md part 6.7) */
     const v = APP.lockOn(ENGINE_CHART.flowView({ tables: state.tables, sop_id: sopId(), boxes: u.boxes, minimised: APP_NOTES.minimised() }), sopId());
@@ -84,7 +85,7 @@ const APP_FLOW = (function () {
     const closed = !!sv.rev && (sv.rev.status === 'Released' || sv.rev.status === 'Superseded');
     const counts = { vn_open: sv.vn.open, notes_open: sv.notes_open || 0, release_fail: sv.release && !closed ? sv.release.check.fail_count : null,
       release_label: sv.release && closed ? sv.release.label : null, texts: APP_TEXTS.list().length };
-    $('tab-body').innerHTML = RENDER_FLOW.flowTab(v, Object.assign({}, u, { big: !!state.flowBig }), counts);
+    $('tab-body').innerHTML = RENDER_FLOW.flowTab(v, Object.assign({}, u, { big: !!state.flowBig, notesList: APP_NOTES.listState() }), counts);
     if (state.kickReport) { $('tab-body').insertAdjacentHTML('afterbegin', '<div class="given-note kick-report">' + RENDER.esc(state.kickReport) + '</div>'); state.kickReport = null; }
     document.body.classList.toggle('flow-big', !!state.flowBig);
     /* build 74: no Texts to check panel; the tile opens the tab */
@@ -97,6 +98,26 @@ const APP_FLOW = (function () {
     await APP_STEPS.draw(v);
     keepScroll();
   }
+  /* redrawCharts(): build 75 (spec/example_cards_75.md part 6): the chart that shows an open note, drawn again with the notes as they are
+     folded now (a click elsewhere on a chart folded it); the columns, a form, the mode and the picks stay as they are */
+  function redrawCharts() {
+    const u = ui();
+    if (!state.view || state.tab !== 'flow') { return; }
+    if (document.querySelector('#flow-svg .fnote')) {
+      const v = APP.lockOn(ENGINE_CHART.flowView({ tables: state.tables, sop_id: sopId(), boxes: u.boxes, minimised: APP_NOTES.minimised() }), sopId());
+      u.view = v;
+      $('flow-svg').outerHTML = RENDER_FLOW.chartB(v, u);
+      wireSvg($('flow-svg'), 'sections', v);
+    }
+    if (document.querySelector('#steps-svg .fnote') && u.section !== null) {
+      const sv = APP.lockOn(ENGINE_CHART.stepsChartView({ tables: state.tables, sop_id: sopId(), section: u.section, minimised: APP_NOTES.minimised() }), sopId());
+      u.stepsView = sv;
+      $('steps-svg').outerHTML = RENDER_FLOW.chartC(sv, u);
+      wireSvg($('steps-svg'), 'steps', sv);
+      APP_STEPS.paintPicks();
+    }
+    log('ui', 'charts drawn again: the open note folded');
+  }
   /* the toolbar, Big view, the tiles, and the buttons and tags of the notes on either chart */
   function wireBar(v) {
     const u = ui();
@@ -107,6 +128,12 @@ const APP_FLOW = (function () {
     for (const b of $('tab-body').querySelectorAll('.tile.link[data-tab], .bcard')) { b.onclick = () => guard('ui openTab', () => APP.showTab(b.dataset.tab)); }
     /* build 40: the tile opens the Texts to check tab */
     if ($('tile-texts')) { $('tile-texts').onclick = () => guard('ui textsTab', () => APP.showTab('texts')); }
+    /* build 75 (spec/example_cards_75.md part 6): the notes tile opens the notes list; a line shows its note on the chart */
+    if ($('tile-notes') && $('tile-notes').tagName === 'BUTTON') { $('tile-notes').onclick = () => guard('ui notesList', APP_NOTES.toggleList); }
+    if ($('notes-done-more')) { $('notes-done-more').onclick = () => guard('ui notesDone', APP_NOTES.toggleDone); }
+    for (const a of $('tab-body').querySelectorAll('a.nl-open')) {
+      a.onclick = e => { e.preventDefault(); guard('ui noteFromList', () => APP_NOTES.openFromList(Number(a.dataset.note), a.dataset.chart, a.dataset.section === undefined ? null : Number(a.dataset.section))); };
+    }
     /* ＋ Add holds the three old buttons (part 17.4) */
     if ($('btn-add-menu')) {
       const shut = () => { $('add-menu').hidden = true; };
@@ -124,8 +151,7 @@ const APP_FLOW = (function () {
       if (b.classList.contains('btn-note-done')) { guard('ui noteClose', () => APP_NOTES.noteChange('noteClose', Number(b.dataset.note))); }
       if (b.classList.contains('btn-note-reopen')) { guard('ui noteReopen', () => APP_NOTES.noteChange('noteReopen', Number(b.dataset.note))); }
       if (b.classList.contains('btn-note-edit')) { guard('ui noteEdit', () => APP_NOTES.openNoteEdit(Number(b.dataset.note))); }
-      if (b.classList.contains('btn-note-min')) { guard('ui noteMin', () => APP_NOTES.setMin(Number(b.dataset.note), true)); }
-      if (b.classList.contains('ftag')) { guard('ui noteShow', () => APP_NOTES.setMin(Number(b.dataset.note), false)); }
+      if (b.classList.contains('ftag')) { guard('ui noteTag', () => APP_NOTES.tagClicked(Number(b.dataset.note))); }   /* build 75: opens, or folds the open one */
       if (b.classList.contains('btn-note-del')) { guard('ui noteDelete', () => APP_NOTES.askDelete(Number(b.dataset.note))); }
     };
   }
@@ -391,6 +417,6 @@ const APP_FLOW = (function () {
     });
   }
 
-  return { showFlow, selectSection, selectStep, connectFrom, arrow, svgPoint, boxLabel, keepScroll, setMode, setBig, sizeWork, ui, ctxOf, refuse, log, change, afterRenumber, wireSvg, showForm,
+  return { showFlow, redrawCharts, selectSection, selectStep, connectFrom, arrow, svgPoint, boxLabel, keepScroll, setMode, setBig, sizeWork, ui, ctxOf, refuse, log, change, afterRenumber, wireSvg, showForm,
     openSectionForm, openAddSection, openRetireSection, moveSectionDir };
 })();

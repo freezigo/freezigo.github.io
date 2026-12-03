@@ -64,10 +64,12 @@ const ENGINE_MENUS = (function () {
   const CARD_ROWS = { 'Action': ['action'], 'Gujarati line': ['action_gu'], 'Warning': ['warning'], 'Check': ['check'],
     'Target': ['min', 'max', 'unit', 'limit_status'], 'If fail': ['if_fail'], 'Type': ['step_type'], 'Hold': ['step_type'], 'Tool': ['tool', 'gauge_id'],
     'Material': ['material'], 'Skip if': ['skip_if'], 'Repeat and time': ['repeat_count', 'est_min'], 'Photo required': ['photo_required'],
-    'Photos and pictures': ['photo_ref'], 'Remark': ['remark'], 'Why': ['why'], 'Values Needed on this step': [], 'Defects found at this step': [], 'Process SOP': [] };
+    'Photos and pictures': ['photo_ref'], 'Remark': ['remark'], 'Why': ['why'], 'Values Needed on this step': [], 'Defects found at this step': [], 'Process SOP': [],
+    'Key · Seq': [] };   /* build 76: Key and Seq, the card's last row behind "+ n more" */
   const NOT_TYPED = { 'Values Needed on this step': 'Give these values on the Values Needed tab.',
     'Defects found at this step': 'The Defects list comes with the master build (Defects CSV); the Builder does not change it.',
-    'Process SOP': 'Insert a process SOP sets this link; it cannot be typed.' };
+    'Process SOP': 'Insert a process SOP sets this link; it cannot be typed.',
+    'Key · Seq': 'The Builder keeps the Key and the Seq of a step: they cannot be typed.' };
   const isRow = row => Object.prototype.hasOwnProperty.call(CARD_ROWS, row);
   /* cardFields(row) → the fields the row's editor shows; [] for a row not typed on the step */
   function cardFields(row) {

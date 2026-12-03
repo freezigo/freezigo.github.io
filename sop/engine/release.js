@@ -183,6 +183,18 @@ const ENGINE_RELEASE = (function () {
               while ((m = TAG.exec(String(s[field] || ''))) !== null) { for (const n of m[1].split(/\s*(?:\/|,|\bor\b|\band\b)\s*/)) { add(ln.who, nameOf(n)); } }
             }
           }
+          /* build 75 (spec/example_cards_75.md part 5): one rule with the step dots: the open values that block release are counted and
+             name their steps and owners; an item-3 entry on a step with no such value counts too */
+          const blockers = vnRows.filter(v => v.blocks_release === true && empty(v.value));
+          const blocked = {};
+          for (const s of steps) { if ((byKey[s.key] || []).some(id => blockers.some(b => b.vn_id === id))) { blocked[s.key] = true; } }
+          const n = blockers.length + it.details.filter(d => { const s = byNo[firstNo(d)]; return !s || !blocked[s.key]; }).length;
+          ln.words = n === 1 ? '1 value blocks release' : n + ' values block release';
+          const keys = {};
+          for (const x of ln.steps) { keys[x.key] = true; }
+          for (const k in blocked) { keys[k] = true; }
+          ln.steps = steps.filter(s => keys[s.key]).map(s => ({ step_no: s.step_no, key: s.key }));
+          for (const b of blockers) { add(ln.who, nameOf(b.owner)); }
           if (!ln.who.length) { add(ln.who, preparer); }
         } else if (no === 4) {
           ln.words = 'If fail missing'; ln.steps = stepsOf(it.details); add(ln.who, preparer);
@@ -195,7 +207,8 @@ const ENGINE_RELEASE = (function () {
         } else if (no === 7) {
           ln.words = 'Record sheet'; ln.parts = it.details.slice(); ln.steps = stepsOf(it.details.map(firstNo)); add(ln.who, preparer);
         } else if (no === 5) {
-          ln.words = it.details.length ? 'Safety items not Available' : it.detail; ln.parts = it.details.slice();
+          /* build 76 (spec/example_folded_76.md part 5): the count in the words, "5 safety items not Available"; the items wait behind ▸ */
+          ln.words = it.details.length ? it.details.length + (it.details.length === 1 ? ' safety item' : ' safety items') + ' not Available' : it.detail; ln.parts = it.details.slice();
           for (const n of signers.approved) { add(ln.who, n); }
         } else if (no === 2 || no === 1) {
           ln.words = no === 2 ? 'Checked by' : 'Approved by';
@@ -213,6 +226,12 @@ const ENGINE_RELEASE = (function () {
     if (noGu.length) {
       lines.push({ item: 'gu', state: 'amber', words: 'Gujarati lines missing', steps: [], parts: [], who: preparer ? [preparer] : [], accepted: false,
         count: noGu.length, section: noGu[0].section });
+    }
+    /* build 75 (part 5): the draft lines Divyal checks; amber, never blocks, not counted in "n to release" */
+    const drafts = steps.filter(s => T.guDraft(s.action_gu));
+    if (drafts.length) {
+      lines.push({ item: 'gu-draft', state: 'amber', words: 'Gujarati lines to check', steps: [{ step_no: drafts[0].step_no, key: drafts[0].key }], parts: [],
+        who: preparer ? [preparer] : [], accepted: false, count: drafts.length, section: drafts[0].section });
     }
     return lines;
   }
