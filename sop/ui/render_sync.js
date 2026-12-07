@@ -53,11 +53,11 @@ const RENDER_SYNC = (function () {
   /* confirmStrip(plan, whom): build 47 (part 5.5): Apply of a change with a new or moved step asks once more, with where each one goes */
   function confirmStrip(plan, whom) {
     const its = plan.items.filter(i => i.place && i.state === 'change' && i.goes);
-    let h = '<div class="sync-confirm"><div class="sync-confirm-title">Apply main change ' + plan.change_id + ' to ' + esc(whom) + '?</div>';
+    let h = '<div class="sync-confirm"><div class="sync-confirm-title">Use main change ' + plan.change_id + ' in ' + esc(whom) + '?</div>';
     for (const it of its) { h += '<div class="sync-text"><b>' + esc(it.where) + ' · ' + esc(it.what) + ':</b> ' + esc(it.goes) + '</div>'; }
     const thens = its.map(i => i.then).filter((x, k, a) => x && a.indexOf(x) === k);
     for (const x of thens) { h += '<div class="sync-text">' + esc(x) + '</div>'; }
-    return h + '<div class="sync-btns"><button class="btn-sync-yes">Yes, apply</button> <button class="btn-sync-no">No</button> <span class="refusal sync-confirm-refusal"></span></div></div>';
+    return h + '<div class="sync-btns"><button class="btn-sync-yes">Use</button> <button class="btn-sync-no">Decline</button> <span class="refusal sync-confirm-refusal"></span></div></div>';
   }
   /* body(plan, w, picks): the items and the two buttons, in one block drawn again when another place is picked; w = popWords or
      cardWords; "Cannot apply" switches Apply off */
@@ -68,21 +68,21 @@ const RENDER_SYNC = (function () {
       '<button class="btn-sync-skip" data-change="' + plan.change_id + '">' + esc(w.skip) + '</button> <span class="refusal sync-refusal"></span><span class="sync-done"></span></div></div>';
   }
   /* the words of the two buttons and of the second ask: in the pop-up (one block per copy) and in the list on the copy */
-  const popWords = x => ({ block: 'pk-' + x.copy_id, apply: 'Apply to ' + x.copy_name, skip: 'Skip for ' + x.copy_name, whom: x.copy_name });
-  const cardWords = p => ({ block: 'pk-' + p.change_id, apply: 'Apply to this copy', skip: 'Skip', whom: 'this copy' });
+  const popWords = x => ({ block: 'pk-' + x.copy_id, apply: 'Use in ' + x.copy_name, skip: 'Decline for ' + x.copy_name, whom: x.copy_name });
+  const cardWords = p => ({ block: 'pk-' + p.change_id, apply: 'Use in this copy', skip: 'Decline', whom: 'this copy' });
   const head = (plan, mainId) => 'Main change ' + plan.change_id + ' · ' + esc(mainId ? mainId + ' ' : '') + esc(plan.rev || '') + ' · ' + when(plan.at) + ' · ' + esc(plan.who);
 
   /* syncPop(mainId, list): list = ENGINE_SYNC_MAIN.changeAfterSave(...), one block per copy */
   function syncPop(mainId, list) {
     const p = list[0].plan;
     let h = '<div class="pop-back" id="sync-back"><div class="pop pop-wide sync-pop" id="sync-pop" role="dialog" aria-modal="true" aria-labelledby="sync-title">' +
-      '<div class="pop-title" id="sync-title">Apply this change to the ' + (list.length > 1 ? 'copies' : 'copy') + '?</div>' +
+      '<div class="pop-title" id="sync-title">Use this change in the ' + (list.length > 1 ? 'copies' : 'copy') + '?</div>' +
       '<div class="pop-what" id="sync-what">' + head(p, mainId) + '</div><div class="sync-reason">Reason: ' + esc(p.reason) + '</div>';
     for (const x of list) {
       h += '<div class="sync-copy" data-copy="' + esc(x.copy_id) + '"><div class="sync-copy-name">Copy "' + esc(x.copy_name) + '" (' + esc(x.copy_id) + ')</div>' +
         body(x.plan, popWords(x), null) + '</div>';
     }
-    return h + '<div class="pop-btns"><button id="btn-sync-later">Later: keep it in the copy\'s list</button></div></div></div>';
+    return h + '<div class="pop-btns"><button id="btn-sync-later" title="The change stays in the copy\'s list">Close</button></div></div></div>';
   }
   /* changesCard(v): v = ENGINE_SYNC_MAIN.copyChanges(...) */
   function changesCard(v) {
@@ -94,7 +94,7 @@ const RENDER_SYNC = (function () {
       h += '<div class="sync-change" data-change="' + p.change_id + '"><div class="sync-head">' + head(p, null) + '</div><div class="sync-reason">Reason: ' + esc(p.reason) + '</div>' +
         body(p, cardWords(p), null) + '</div>';
     }
-    return h + '<div class="note">Apply makes the same change in this copy; Skip leaves the copy as it is. Each is written to the History of the copy. The main SOP does not change.</div></div>';
+    return h + '<div class="note">Use makes the same change in this copy; Decline leaves the copy as it is. Each is written to the History of the copy. The main SOP does not change.</div></div>';
   }
   /* tag(n): the words on the copy's SOP line and SOP list row */
   /* build 71 (plan 4.6): the words of ENGINE_LINE.sopLine's changes, as a door */

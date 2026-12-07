@@ -65,7 +65,7 @@ const APP_FLOW = (function () {
   function setBig(on) {
     state.flowBig = on;
     document.body.classList.toggle('flow-big', on);
-    if ($('btn-big')) { $('btn-big').textContent = on ? 'Exit big view' : '⛶ Big view'; $('btn-big').classList.toggle('active', on); }
+    if ($('btn-big')) { $('btn-big').textContent = on ? 'Close big view' : '⛶ Big view'; $('btn-big').classList.toggle('active', on); }
     window.scrollTo(0, 0);
     sizeWork();
   }

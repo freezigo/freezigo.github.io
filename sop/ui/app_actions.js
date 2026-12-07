@@ -191,6 +191,14 @@ const APP_ACTIONS = (function () {
       await showSop(state.view.sop.sop_id, 'vn');
     }, refs => RENDER_EDIT.showRefusals($('give-' + vnId), refs));
   }
+  /* mergeValue(keepId, dropId): build 76c (spec/example_words_76c.md part 2, H3): the newer row goes into the older, after the Reason */
+  function mergeValue(keepId, dropId) {
+    return change('Merge ' + dropId + ' into ' + keepId, ctx => ENGINE.mergeValues({ tables: state.tables, keep: keepId, drop: dropId, ctx: ctx }), async function (r, ctx) {
+      console.log('[engine → ui] mergeValues ' + dropId + ' into ' + keepId + ': ' + r.new_history.length + ' History rows');
+      await writeTables(r.tables, ctx);
+      await showSop(state.view.sop.sop_id, 'vn');
+    }, refs => RENDER_EDIT.showRefusals(main().querySelector('tr.vn-row[data-vn="' + dropId + '"] .same-as'), refs));
+  }
   function wireGotoSteps(root) {
     for (const a of root.querySelectorAll('.goto-step')) {
       a.onclick = function (e) {
@@ -221,7 +229,7 @@ const APP_ACTIONS = (function () {
       await showSop(sop.sop_id, 'sections');
       await showSection(section);
     })) { return; }
-    card.insertAdjacentHTML('beforebegin', RENDER_EDIT.editForm(step, TYPES.tables.steps.fields, SETS, state.view.gauges));
+    card.insertAdjacentHTML('beforebegin', RENDER_EDIT.editForm(step, TYPES.tables.steps.fields, SETS, state.view.gauges, null, APP.picksFor(key)));
     card.hidden = true;
     $('btn-save').onclick = function () { guard('ui saveEdit', function () { return saveEdit(key); }); };
     $('btn-cancel').onclick = function () { guard('ui cancelEdit', function () { $('edit-' + key).remove(); card.hidden = false; }); };
@@ -256,7 +264,7 @@ const APP_ACTIONS = (function () {
       return;
     }
     console.log('[engine → ui] addStep: ' + a.draft.step_no + ' ' + a.draft.key + ' (' + a.key_rule + '), renumbered ' + a.renumbered.length);
-    const html = RENDER_EDIT.editForm(a.draft, TYPES.tables.steps.fields, SETS, state.view.gauges, { key_rule: a.key_rule, kind: a.kind, renumbered: a.renumbered });
+    const html = RENDER_EDIT.editForm(a.draft, TYPES.tables.steps.fields, SETS, state.view.gauges, { key_rule: a.key_rule, kind: a.kind, renumbered: a.renumbered }, APP.picksFor(a.draft.key));
     const anchor = afterKey ? $('step-' + afterKey) : $('section-view').querySelector('table.grid.steps');
     anchor.insertAdjacentHTML(afterKey ? 'afterend' : 'beforebegin', html);
     $('btn-save').onclick = function () { guard('ui saveAdd', function () { return saveAdd(a, afterKey); }); };
@@ -324,6 +332,6 @@ const APP_ACTIONS = (function () {
       }, refs => { $('split-refusal').textContent = refs.map(x => x.message).join(' · '); });
   }
 
-  return { refusalLine, sign, addWalk, release, floorHtml, openFloorCopy, compareNow, newRevision, showGive, saveGive, wireGotoSteps,
+  return { refusalLine, sign, addWalk, release, floorHtml, openFloorCopy, compareNow, newRevision, showGive, saveGive, mergeValue, wireGotoSteps,
     showEdit, saveEdit, showAdd, saveAdd, clubTicked, moveStep, showSplit, splitNow };
 })();

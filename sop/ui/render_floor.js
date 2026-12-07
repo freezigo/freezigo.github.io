@@ -86,13 +86,15 @@ const RENDER_FLOOR = (function () {
     /* build 39: a copy prints for review only */
     h += v.copy_band ? '<div class="warn copy-band">' + esc(v.copy_band) + '</div>' : '';
     h += '<h1>' + esc(sop.sop_id) + ' ' + esc(rev.rev) + ' <span class="muted">' + esc(rev.status) + '</span></h1><div><b>' + esc(sop.title) + '</b></div>';
+    /* build 76c (spec/example_words_76c.md part 3): the five fields and Who does it as the Builder fills them */
+    const ab = v.about || {};
     h += '<table class="kv"><tr><td>Product</td><td>' + show(sop.product) + ' (' + esc(sop.level) + ')</td></tr><tr><td>Revision date</td><td>' + show(rev.rev_date) + '</td></tr>' +
       '<tr><td>Prepared by</td><td>' + show(rev.prepared_by) + '</td></tr><tr><td>Checked by</td><td>' + show(rev.checked_by) + ' ' + show(rev.checked_date) + '</td></tr>' +
       '<tr><td>Approved by</td><td>' + show(rev.approved_by) + ' ' + show(rev.approved_date) + '</td></tr><tr><td>Purpose</td><td>' + show(rev.purpose) + '</td></tr>' +
-      '<tr><td>Scope</td><td>' + show(rev.scope) + '</td></tr><tr><td>Reference drawings</td><td>' + show(rev.reference_drawings) + '</td></tr>' +
-      '<tr><td>Who does it</td><td>' + show(sop.who_does_it) + '</td></tr><tr><td>Input from</td><td>' + show(sop.input_from) + '</td></tr><tr><td>Output to</td><td>' + show(sop.output_to) + '</td></tr>' +
-      '<tr><td>Hold points</td><td>' + show(rev.hold_points) + '</td></tr><tr><td>Set-up rule</td><td>' + show(rev.setup_rule) + '</td></tr><tr><td>How to use</td><td>' + show(rev.how_to_use) + '</td></tr>' +
-      '<tr><td>Process flow</td><td>' + show(rev.process_flow) + '</td></tr></table>';
+      '<tr><td>Scope</td><td>' + show(ab.scope) + '</td></tr><tr><td>Reference drawings</td><td>' + show(rev.reference_drawings) + '</td></tr>' +
+      '<tr><td>Who does it</td><td>' + show(ab.who_does_it) + '</td></tr><tr><td>Input from</td><td>' + show(sop.input_from) + '</td></tr><tr><td>Output to</td><td>' + show(sop.output_to) + '</td></tr>' +
+      '<tr><td>Hold points</td><td>' + show(ab.hold_points) + '</td></tr><tr><td>Set-up rule</td><td>' + show(ab.setup_rule) + '</td></tr><tr><td>How to use</td><td>' + show(rev.how_to_use) + '</td></tr>' +
+      '<tr><td>Process flow</td><td>' + show(ab.process_flow) + '</td></tr><tr><td>Est min total</td><td>' + show(ab.est_min_text) + '</td></tr></table>';
     h += flowPicture(flow);
     h += '<h2>Revision history</h2><table><tr><th>Rev</th><th>Date</th><th>What changed</th><th>Changed by</th><th>Approved by</th></tr>';
     for (const r of v.revision_history) { h += '<tr><td>' + esc(r.rev) + '</td><td>' + esc(r.date) + '</td><td>' + esc(r.what_changed) + '</td><td>' + esc(r.changed_by) + '</td><td>' + esc(r.approved_by) + '</td></tr>'; }

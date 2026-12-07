@@ -22,7 +22,8 @@ const APP = (function () {
   function main() { return $('main'); }
 
   async function guard(place, fn) {
-    try { return await fn(); }
+    const t0 = Date.now();
+    try { const r = await fn(); ERRORS.clearOlder(t0); return r; }   /* build 76b (spec/example_forms_76b.md part 6): an action that works clears an older error */
     catch (e) { ERRORS.show(place, e); return undefined; }
   }
 
@@ -132,6 +133,7 @@ const APP = (function () {
       await reloadOnline();
       drawTabs(false);   /* build 70: Undo on the SOP line follows every save */
       APP_SYNC.afterWrite(tables, beforeMax);
+      saidSaved(tables, beforeMax);
       return;
     }
     for (const name in tables) {
@@ -141,7 +143,27 @@ const APP = (function () {
     }
     drawTabs(false);   /* build 70: Undo on the SOP line follows every save */
     APP_SYNC.afterWrite(tables, beforeMax);
+    saidSaved(tables, beforeMax);
   }
+  /* ---- build 76b (spec/example_forms_76b.md part 5): "Saved 9.5 · Action" under the top bar for 3 seconds, the step's row lit for one ---- */
+  function saidSaved(tables, beforeMax) {
+    const rows = (tables.history || []).filter(h => Number(h.hist_id) > beforeMax);
+    const s = ENGINE_FORMS.savedLine(rows, state.tables);
+    if (!s.text) { return; }
+    console.log('[ui] ' + s.text);
+    let el = $('saved-line');
+    if (!el) { document.body.insertAdjacentHTML('beforeend', '<div id="saved-line" class="saved-line" role="status" hidden></div>'); el = $('saved-line'); }
+    el.textContent = s.text; el.hidden = false;
+    clearTimeout(state.savedTimer);
+    state.savedTimer = setTimeout(function () { el.hidden = true; }, 3000);
+    /* the page draws the section again after a save: the row is lit on the rows drawn in the next moments, then no more */
+    const until = Date.now() + 1000;
+    const light = () => { if (Date.now() > until) { return; } for (const k of s.keys) { for (const r of document.querySelectorAll('tr.step-row[data-key="' + k + '"]')) { r.classList.add('lit'); } } };
+    for (const ms of [0, 40, 100, 180, 300, 500, 750]) { setTimeout(light, ms); }
+    setTimeout(function () { for (const r of document.querySelectorAll('tr.step-row.lit')) { r.classList.remove('lit'); } }, 1050);
+  }
+  /* picksFor(key) → the pick lists of the step form (build 76b 2.5) for a step of the SOP on the page */
+  function picksFor(key) { return ENGINE_FORMS.pickLists(state.tables, state.view.sop.sop_id, state.view.sop.current_rev, key); }
   function needData(place) {
     if (!state.tables) { throw new Error('ui ' + place + ': no data loaded. Pick or open the SOP App folder first.'); }
   }
@@ -326,6 +348,10 @@ const APP = (function () {
           r.onclick = function (e) { if (!e.target.closest('a, button, input, select, textarea, .give-form')) { go(); } };
           r.onkeydown = function (e) { if (e.key === 'Enter' && e.target === r) { e.preventDefault(); go(); } };
         }
+        /* build 76c (H3): Merge on a row that asks an older row's ask */
+        for (const b of body.querySelectorAll('.btn-vn-merge')) {
+          b.onclick = function (e) { e.stopPropagation(); guard('ui mergeValue', function () { return APP_ACTIONS.mergeValue(b.dataset.keep, b.dataset.drop); }); };
+        }
         for (const b of body.querySelectorAll('.steps-more')) {
           b.onclick = function (e) { e.stopPropagation(); const l = b.nextElementSibling; l.hidden = !l.hidden; b.textContent = (l.hidden ? '' : '− ') + b.dataset.n + ' steps' + (l.hidden ? ' ▸' : ''); };
         }
@@ -482,6 +508,7 @@ const APP = (function () {
     }
     if ($('btn-club')) { $('btn-club').onclick = function () { guard('ui clubTicked', APP_ACTIONS.clubTicked); }; }
     APP_LISTS.wireGu($('section-view'), async function (r, ctx) { await writeTables(r.tables, ctx); await refreshSection(null); });
+    APP_LISTS.wireGuSection($('section-view'), async function (r, ctx) { await writeTables(r.tables, ctx); await refreshSection(null); });   /* build 76b */
     APP_PHOTOS.wireAdd($('section-view'), async function (r, ctx) { await writeTables(r.tables, ctx); await refreshSection(null); });
     APP_PICTURES.wireAdd($('section-view'), async function (r, ctx) { await writeTables(r.tables, ctx); await refreshSection(null); });
     for (const b of $('section-view').querySelectorAll('.btn-move')) {
@@ -681,6 +708,30 @@ const APP = (function () {
   });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { shutMenus(null); } });
 
+  /* build 76b (spec/example_forms_76b.md 2.6): the lines under a box of a step form while typing; never a refusal */
+  document.addEventListener('input', function (e) {
+    const t = e.target, form = t && t.closest ? t.closest('form[data-typing]') : null;
+    if (!form || !t.name || !state.view || !state.view.sop) { return; }
+    const box = form.querySelector('.typing[data-for="' + t.name + '"]');
+    if (!box) { return; }
+    const sop = state.view.sop;
+    const nos = state.tables.steps.filter(s => s.sop_id === sop.sop_id && s.rev === sop.current_rev).map(s => s.step_no);
+    const secs = state.tables.sections.filter(s => s.sop_id === sop.sop_id && s.rev === sop.current_rev).map(s => s.section);
+    const lines = ENGINE_FORMS.typingChecks(t.name, t.value, nos, secs);
+    box.innerHTML = lines.map(l => '<span' + (l.red ? ' class="red"' : '') + '>' + RENDER.esc(l.text) + '</span>').join(' · ');
+    box.classList.toggle('red', lines.some(l => l.red));
+  });
+  /* build 76b (M): "/" puts the cursor in the search box, unless the cursor is in a box already */
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) { return; }
+    const t = e.target, tag = t && t.tagName ? t.tagName.toUpperCase() : '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (t && t.isContentEditable)) { return; }
+    const box = $('sop-find');
+    if (!box) { return; }
+    e.preventDefault();
+    box.focus(); box.select();
+  });
+
   /* build 74 (spec/example_say_once_74.md part 2.4): "+ n empty fields" on a step card (Steps and Flow) shows the card's empty rows, so a
      right-click or a double-click fills them in place; a second click hides them */
   document.addEventListener('click', function (e) {
@@ -698,7 +749,7 @@ const APP = (function () {
      APP keeps their names so callers and checks see one object */
   const ACT = ['showEdit', 'saveEdit', 'showAdd', 'saveAdd', 'clubTicked', 'showSplit', 'splitNow', 'moveStep', 'showGive', 'saveGive',
     'newRevision', 'sign', 'addWalk', 'release', 'floorHtml', 'openFloorCopy', 'compareNow', 'wireGotoSteps'];
-  const api = { start, startOnline, state, loadTables, showSopList, showSop, showTab, showSection, refreshSection, openStepCard, toggleCard, wireStepLinks, openFile, guard, nowIso, writeTables, rightsOf, lockOn, el: $, main };
+  const api = { start, startOnline, state, loadTables, showSopList, showSop, showTab, showSection, refreshSection, openStepCard, toggleCard, wireStepLinks, openFile, guard, nowIso, writeTables, rightsOf, lockOn, picksFor, el: $, main };
   for (const name of ACT) { api[name] = function () { return APP_ACTIONS[name].apply(null, arguments); }; }
   return api;
 })();

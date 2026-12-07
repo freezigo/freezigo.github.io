@@ -664,3 +664,34 @@ button.grey, #btn-release.grey { opacity: 0.5; }
 .btn-rel-parts { padding: 0 6px; margin-left: 2px; }
 .rel-parts-list { margin: 3px 0 3px 22px; padding: 0; font-size: 13px; color: var(--text); }
 .rel-parts-list li { list-style: disc; margin: 1px 0; }
+
+/* ---- build 76b (spec/example_forms_76b.md): neat forms ---- */
+/* 2.4 the note shows under the box in use only; the example sits in the empty box (its words in the note when the box has text or none
+   to show it); the page checks of earlier builds read every note: body.all-notes (tests/page_tabs.js) */
+/* a note folds 0.3 s after its box loses the focus, so a click that moves the focus (Save, a choice) lands before the form moves */
+body:not(.all-notes) .edit-card .f .v > .note, body:not(.all-notes) .field-editor .ff > .note { max-height: 0; overflow: hidden; opacity: 0; margin-top: 0;
+  transition: max-height 0s linear 0.3s, opacity 0s linear 0.3s, margin-top 0s linear 0.3s; }
+body:not(.all-notes) .edit-card .f:focus-within .v > .note, body:not(.all-notes) .field-editor .ff:focus-within > .note { max-height: 20em; opacity: 1; margin-top: 2px;
+  transition: none; }
+body:not(.all-notes) .edit-card .f:has(> .v > input:placeholder-shown, > .v > textarea:placeholder-shown) .note .ex,
+body:not(.all-notes) .field-editor .ff:has(> input:placeholder-shown, > textarea:placeholder-shown) .note .ex { display: none; }
+.edit-card ::placeholder, .field-editor ::placeholder { color: #9a9a9a; font-style: italic; }
+/* 2.5 a box with its pick list */
+.edit-card input.pick-wide, .field-editor input.pick-wide { width: 95%; font-size: 14px; }
+.edit-card input.pick-short, .field-editor input.pick-short { width: 12em; font-size: 14px; }
+/* 2.6 the lines under a box while typing */
+.typing { font-size: 12px; color: var(--muted); margin-top: 2px; min-height: 0; }
+.typing:empty { display: none; }
+.typing .red, .typing.red span.red { color: #b3261e; font-weight: bold; }
+/* 5 "Saved 9.5 · Action" at the bottom right, never in the way of a click (pointer-events none); the row lit for a second */
+.saved-line { position: fixed; bottom: 18px; right: 18px; z-index: 50; pointer-events: none; background: #1e7a34; color: #fff; padding: 6px 12px; border-radius: 6px; font-size: 14px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25); }
+.saved-line[hidden] { display: none; }
+tr.step-row.lit > td { background: #fff3b0 !important; transition: background 0.3s; }
+/* 6 the error banner: plain words, + details */
+#error-banner .err-more { margin-left: 8px; font-size: 12px; background: transparent; color: #fff; border: 1px solid #fff; border-radius: 4px; cursor: pointer; }
+#error-banner .err-details { margin-top: 4px; font-family: monospace; font-size: 12px; white-space: pre-wrap; opacity: 0.9; }
+/* 7 Gujarati checked for a section */
+.btn-gu-section { }
+/* 8 Edit has the type size of the other buttons of its row (FOUND NOT FIXED 3 Dec, 3) */
+.row-btns .btn-edit { font-size: revert; margin-left: 0; }

@@ -67,8 +67,12 @@ const RENDER_SECTION = (function () {
     if (s.vn_open) { h += '<p><a href="#" class="vn-door" data-section="' + esc(s.section) + '">' + esc(s.vn_open) + (s.vn_open === 1 ? ' value needed' : ' values needed') + ' ▸</a></p>'; }
     if (!locked) {
       h += '<div class="row-btns sec-btns club-bar">' + addWrap(null, '<button class="btn-add" data-section="' + esc(s.section) + '" data-after="" data-kind="step">Step at the start of section ' + esc(s.section) + '</button>') +
-        ' <button id="btn-club" title="Tick 2 or 3 steps that follow each other (up to 6 checks), then click: they become one row. ▲ ▼ move a step inside the section. Each change asks its reason.">Club the ticked steps</button> ' +
-        '<label title="Up to 6 screen settings in one row"><input type="checkbox" id="club-screen"> screen settings (up to 6 parts)</label><div class="refusal" id="club-refusal"></div></div>';
+        ' <button id="btn-club" title="Tick 2 or 3 steps that follow each other (up to 6 checks), then click: they become one row. ▲ ▼ move a step inside the section. Each change asks its reason.">Club</button> ' +
+        '<label title="Up to 6 screen settings in one row"><input type="checkbox" id="club-screen"> screen settings (up to 6 parts)</label>' +
+        /* build 76b (spec/example_forms_76b.md part 7): the section's draft Gujarati lines checked in one click, after Divyal reads them */
+        (o && o.gu ? ' <button class="btn-gu-section" data-section="' + esc(s.section) + '" title="Read every Gujarati line of the section first, fix any, then click: (draft) comes off each">' +
+          'Gujarati checked: section ' + esc(s.section) + ' (' + o.gu + (o.gu === 1 ? ' line' : ' lines') + ')</button>' : '') +
+        '<div class="refusal" id="club-refusal"></div></div>';
     }
     return h + '</div>';
   }
@@ -88,7 +92,8 @@ const RENDER_SECTION = (function () {
     const s = v.section, f = o || {};
     /* the lock line: a Released or Superseded revision (engine), or build 50 the good version or someone else's copy (APP.showSection) */
     const locked = !!v.sop.lock_text;
-    let h = sectionCard(s, locked, { open: f.secOpen, more: f.secMore });
+    const guDrafts = v.steps.filter(st => ENGINE_TEXT.guDraft(st.action_gu)).length + (ENGINE_TEXT.guDraft(s.name_gu) ? 1 : 0);
+    let h = sectionCard(s, locked, { open: f.secOpen, more: f.secMore, gu: guDrafts });
     h += '<table class="grid steps"><tr><th></th><th></th><th>Step</th><th>Action</th><th></th><th>Target</th><th></th></tr>';
     for (const st of v.steps) {
       const open = openKey === st.key, k = esc(st.key);
@@ -113,7 +118,7 @@ const RENDER_SECTION = (function () {
     return v === true ? 'Y: the operator takes a photo at this step on the Floor App (📷 photo needed).'
       : v === false ? 'N: the operator takes no photo at this step.' : v;
   }
-  /* photoTools(st): the photo names of Photo ref with ✕ (the file stays), Add an OK photo, Add a BAD photo (build 34, example_new_sop.md part 12) */
+  /* photoTools(st): the photo names of Photo ref with ✕ (the file stays), Add OK photo, Add BAD photo (build 34, example_new_sop.md part 12) */
   function photoTools(st) {
     const refs = Array.isArray(st.photo_ref) ? st.photo_ref : [];
     /* build 43 (example_pictures.md part 5): the Pictures the step names, with ✕, and Add a picture */
@@ -122,8 +127,8 @@ const RENDER_SECTION = (function () {
       '" title="Take this photo off the step; the file stays in source\\Photos">✕</button></span>').join('') +
       pics.map(n => '<span class="pref">' + esc(n) + ' <button class="btn-pic-del" data-key="' + esc(st.key) + '" data-pic="' + esc(n) +
       '" title="Take this picture off the step; it stays in the SOP (Pictures tab)">✕</button></span>').join('') +
-      '<button class="btn-photo-add" data-key="' + esc(st.key) + '" data-kind="OK">Add an OK photo</button> <button class="btn-photo-add" data-key="' + esc(st.key) + '" data-kind="BAD">Add a BAD photo</button>' +
-      ' <button class="btn-pic-add" data-key="' + esc(st.key) + '">Add a picture</button>' +
+      '<button class="btn-photo-add" data-key="' + esc(st.key) + '" data-kind="OK">Add OK photo</button> <button class="btn-photo-add" data-key="' + esc(st.key) + '" data-kind="BAD">Add BAD photo</button>' +
+      ' <button class="btn-pic-add" data-key="' + esc(st.key) + '">Add picture</button>' +
       '<div class="photo-slot"></div></div>';
   }
   /* stepBtns(st): the step's one button row on the Steps view (build 76, rule 7): Edit · Add ▾ · Split (a clubbed row) · a gap · Delete
@@ -198,7 +203,7 @@ const RENDER_SECTION = (function () {
     const sub = String(st.step_no).split('.').length > 2;
     h += '<label>New rows are <select id="split-kind"><option value="sub">sub-steps (' + esc(sub ? st.step_no.split('.').slice(0, 2).join('.') : st.step_no) + '.1, ...)</option>' +
       (sub ? '' : '<option value="step">steps (the next steps move up)</option>') + '</select></label> ';
-    h += '<button id="btn-split-now">Split now</button> <button id="btn-split-cancel">Cancel</button>' +
+    h += '<button id="btn-split-now">Split</button> <button id="btn-split-cancel">Cancel</button>' +
       '<div class="refusal" id="split-refusal"></div><div class="note">A sub-step is part of the step above and is not counted. Example: Set laser machine is a step; power 500 W is a sub-step.</div></div>';
     return h;
   }

@@ -1,6 +1,6 @@
 /* SOP Builder: the SOPs page of build 75 as HTML (spec/example_cards_75.md parts 1 to 4): page (the title with Settings, the Today
    strip, the New SOP card's place, one product heading each with its cards and plus lines), cardOpen (the main SOP and its copies inside
-   an opened card), photoForm (Change photo), todayList (the lines of a count) and settings (the Settings page). The words come from the
+   an opened card), photoForm (Edit photo), todayList (the lines of a count) and settings (the Settings page). The words come from the
    engine (ENGINE.sopCards, ENGINE.todayCounts). Classic script (global RENDER_CARDS); loaded after ui/render.js. */
 const RENDER_CARDS = (function () {
   const esc = RENDER.esc;
@@ -36,7 +36,7 @@ const RENDER_CARDS = (function () {
       '<div class="card-rev">' + esc(c.rev) + ' · ' + esc(c.rev_status || '') + (c.copies ? ' · ' + plural(c.copies, 'copy', 'copies') : '') + '</div>' + notes + '</div></div>' +
       (open ? cardOpen(c, ui) : '') + '</div>';
   }
-  /* the inside of an opened card: the main SOP, the copies (yours first; other people's behind a plus), Change photo and New copy */
+  /* the inside of an opened card: the main SOP, the copies (yours first; other people's behind a plus), Edit photo and New copy */
   function cardOpen(c, ui) {
     const main = '<a href="#" class="sop-link card-line main-line" data-sop="' + esc(c.sop_id) + '">🔒 Main SOP · ' + esc(c.rev) + ' · ' + esc(c.rev_status || '') + ' · ' +
       plural(c.steps, 'step', 'steps') + (c.vn_open ? ' · ' + plural(c.vn_open, 'value needed', 'values needed') : '') + (c.open_notes ? ' · ' + plural(c.open_notes, 'note open', 'notes open') : '') +
@@ -48,8 +48,8 @@ const RENDER_CARDS = (function () {
     const mine = c.copy_rows.filter(r => r.yours), others = c.copy_rows.filter(r => !r.yours);
     const showOthers = !!ui.othersOpen[c.sop_id] || !mine.length;
     const more = others.length && !showOthers ? '<button class="plus copies-more" data-sop="' + esc(c.sop_id) + '">+ ' + plural(others.length, 'other copy', 'other copies') + '</button>' : '';
-    const tools = ui.canEdit ? '<div class="card-tools"><button class="btn-card-photo" data-sop="' + esc(c.sop_id) + '">Change photo</button> ' +
-      '<button class="btn-card-copy" data-sop="' + esc(c.sop_id) + '">+ New copy</button></div>' : '';
+    const tools = ui.canEdit ? '<div class="card-tools"><button class="btn-card-photo" data-sop="' + esc(c.sop_id) + '">Edit photo</button> ' +
+      '<button class="btn-card-copy" data-sop="' + esc(c.sop_id) + '">Copy</button></div>' : '';
     return '<div class="card-open">' + main + mine.map(row).join('') + (showOthers ? others.map(row).join('') : more) + tools +
       (ui.photoFor === c.sop_id ? '<div class="card-photo-slot" id="card-photo-slot"></div>' : '') + '</div>';
   }
@@ -98,10 +98,10 @@ const RENDER_CARDS = (function () {
       products.map(p => product(p, u)).join('') + '</div>';
   }
 
-  /* photoForm(sopId, choices) → Change photo: take one, or pick a step photo; the note and its example under */
+  /* photoForm(sopId, choices) → Edit photo: take one, or pick a step photo; the note and its example under */
   function photoForm(sopId, choices) {
     return '<div class="card photo-form" id="card-photo-form" data-sop="' + esc(sopId) + '"><b>Card photo of ' + esc(sopId) + '</b>' +
-      '<div class="photo-take"><button id="card-photo-take-btn">Take a photo</button><input type="file" id="card-photo-take" accept=".jpg,.jpeg,image/jpeg" capture="environment" style="display:none"></div>' +
+      '<div class="photo-take"><button id="card-photo-take-btn">Add photo</button><input type="file" id="card-photo-take" accept=".jpg,.jpeg,image/jpeg" capture="environment" style="display:none"></div>' +
       (choices.length ? '<div class="photo-picks"><span class="muted">or pick a step photo:</span>' + choices.map(f => '<button class="card-photo-pick" data-file="' + esc(f) + '">' +
         '<span class="pick-img" data-photo="' + esc(f) + '"></span><span class="pick-name">' + esc(f) + '</span></button>').join('') + '</div>' : '<p class="muted">No step photo yet.</p>') +
       '<p class="field-note">' + esc(PHOTO_NOTE) + '</p><div class="refusal" id="card-photo-refusal"></div><button id="card-photo-cancel">Cancel</button></div>';

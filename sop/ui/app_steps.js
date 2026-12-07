@@ -119,7 +119,7 @@ const APP_STEPS = (function () {
     const card = $('step-' + key);
     /* a step that follows a process SOP as Standard: the note and Make it a Revised copy instead of the form (build 30) */
     if (APP_PROC.openLocked(step, card, (r, ctx) => afterRenumber(r, ctx, 'reviseLinked'))) { return; }
-    card.insertAdjacentHTML('beforebegin', RENDER_EDIT.editForm(step, TYPES.tables.steps.fields, SETS, state.view.gauges));
+    card.insertAdjacentHTML('beforebegin', RENDER_EDIT.editForm(step, TYPES.tables.steps.fields, SETS, state.view.gauges, null, APP.picksFor(key)));
     card.hidden = true;
     $('btn-cancel').onclick = () => { $('edit-' + key).remove(); card.hidden = false; };
     $('btn-save').onclick = () => guard('ui saveStepChart', function () {
@@ -140,7 +140,7 @@ const APP_STEPS = (function () {
     const a = ENGINE.addStep({ tables: state.tables, sop_id: sopId(), rev: rev(), section: u.section, after_key: afterKey, kind: kind });
     if (a.refusals) { return refuse(a); }
     log('engine → ui', 'addStep: ' + a.draft.step_no + ' ' + a.draft.key + ' (' + a.key_rule + ')');
-    $('step-area').insertAdjacentHTML('beforeend', RENDER_EDIT.editForm(a.draft, TYPES.tables.steps.fields, SETS, state.view.gauges, { key_rule: a.key_rule, kind: a.kind, renumbered: a.renumbered }));
+    $('step-area').insertAdjacentHTML('beforeend', RENDER_EDIT.editForm(a.draft, TYPES.tables.steps.fields, SETS, state.view.gauges, { key_rule: a.key_rule, kind: a.kind, renumbered: a.renumbered }, APP.picksFor(a.draft.key)));
     $('btn-cancel').onclick = () => { $('edit-' + a.draft.key).remove(); };
     $('btn-save').onclick = () => guard('ui saveNewStepChart', function () {
       const form = $('edit-form');

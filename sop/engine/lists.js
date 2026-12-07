@@ -20,7 +20,9 @@ const ENGINE_LISTS = (function () {
 
   /* ---- the header ---- */
   const SOP_TYPED = ['title', 'product', 'level', 'who_does_it', 'input_from', 'output_to', 'output_serial_tracked'];
-  const REV_TYPED = ['purpose', 'scope', 'process_flow', 'reference_drawings', 'how_to_use', 'setup_rule', 'hold_points', 'est_min_total', 'revision_note'];
+  /* build 76c (spec/example_words_76c.md part 3): Scope, Process flow, Set-up rule, Hold points and Est min total are filled by the Builder
+     (engine/about.js), no longer typed; their stored text stays in the data */
+  const REV_TYPED = ['purpose', 'reference_drawings', 'how_to_use', 'revision_note'];
   const MAIN_LEVELS = SETSX.level.filter(l => l !== 'Process');
   const LABEL = { title: 'Title', product: 'Product', level: 'Level', who_does_it: 'Who does it', input_from: 'Input from', output_to: 'Output to',
     output_serial_tracked: 'Output serial tracked', purpose: 'Purpose', scope: 'Scope', process_flow: 'Process flow', reference_drawings: 'Reference drawings',

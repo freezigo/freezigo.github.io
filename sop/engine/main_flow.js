@@ -493,6 +493,14 @@ const ENGINE_CHART = (function () {
     return MAIN.checkGujarati({ tables: t, sop_id: c.sop.sop_id, rev: c.rev.rev, key: input.key, ctx: input.ctx });
   }
 
+  /* checkGujaratiSection({ tables, sop_id, section, ctx }): "Gujarati checked" for a whole section of the current revision (build 76b) */
+  function checkGujaratiSection(input) {
+    need(input, ['tables', 'sop_id', 'section', 'ctx'], 'checkGujaratiSection');
+    const t = input.tables, c = current(t, input.sop_id, 'checkGujaratiSection');
+    if (c.locked) { return lockedRefusal(c); }
+    return MAIN.checkGujaratiSection({ tables: t, sop_id: c.sop.sop_id, rev: c.rev.rev, section: input.section, ctx: input.ctx });
+  }
+
   /* photoName({ files, key, kind, defect, upload_name }) and photoRef({ tables, sop_id, key, add | remove, ctx }) (example_new_sop.md part 12) */
   const photoName = input => PH.photoName(input);
   function photoRef(input) {
@@ -625,7 +633,7 @@ const ENGINE_CHART = (function () {
 
   return { flowView, stepsChartView, saveSection, arrow, moveSection, addSection, retirePreview, retireSection, retireStep, moveStepTo, notesOpen,
     noteAdd, noteEdit, noteClose, noteReopen, noteDelete, noteMove, textsToCheck, kickstart, startBlank, chartPlan, chartGroups: KS.chartGroups,
-    findSops, insertProcess, reviseLinked, useOf, saveHeader, saveRow, removeRow, checkGujarati, photoName, photoRef, renumberPreview, renumber, saveText, keepText,
+    findSops, insertProcess, reviseLinked, useOf, saveHeader, saveRow, removeRow, checkGujarati, checkGujaratiSection, photoName, photoRef, renumberPreview, renumber, saveText, keepText,
     applyFixes, applyFix, addPicture, removePicture };
 })();
 if (typeof module !== 'undefined') module.exports = ENGINE_CHART;

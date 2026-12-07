@@ -70,7 +70,10 @@ const RENDER_TABS = (function () {
       const can = !view.copy;
       h += '<tr class="vn-row ' + cls + (can ? ' can-give' : '') + '" data-vn="' + esc(v.vn_id) + '"' + (can ? ' tabindex="0" title="' + (v.state === 'open' ? 'Click to give the value' : 'Click to change the value') + '"' : '') + '>' +
         '<td>' + esc(v.no) + '</td><td>' + stepCell(v, nos) + '</td><td>' + folded(v.value_needed) +
-        (v.state === 'open' && v.blocks_release && st !== 'blocks' ? ' <span class="tag blocks">blocks release</span>' : '')   /* build 76: not when the filter says it */ + (view.copy && own.indexOf(v.vn_id) >= 0 ? ' <span class="tag">this copy\'s</span>' : '') + '</td>' +
+        (v.state === 'open' && v.blocks_release && st !== 'blocks' ? ' <span class="tag blocks">blocks release</span>' : '')   /* build 76: not when the filter says it */ +
+        /* build 76c (spec/example_words_76c.md part 2, H3): an open row that asks an older row's ask; Merge is a person's decision, on the main SOP */
+        (v.state === 'open' && view.vn_same && view.vn_same[v.vn_id] ? '<br><span class="same-as muted" data-same="' + esc(view.vn_same[v.vn_id]) + '">Same as ' + esc(view.vn_same[v.vn_id]) +
+          (can ? ' · <button class="btn-vn-merge" data-keep="' + esc(view.vn_same[v.vn_id]) + '" data-drop="' + esc(v.vn_id) + '" title="Take ' + esc(v.vn_id) + ' out: ' + esc(view.vn_same[v.vn_id]) + ' asks the same">Merge</button><span class="refusal" data-for="form"></span>' : '') + '</span>' : '') + (view.copy && own.indexOf(v.vn_id) >= 0 ? ' <span class="tag">this copy\'s</span>' : '') + '</td>' +
         '<td>' + txt(v.unit) + '</td><td>' + txt(v.owner) + '</td>' +
         (withGiven ? '<td>' + (v.state === 'given' ? txt(v.value) : '') + '</td><td>' + (v.state === 'given' ? txt(v.sign) + (v.date_given ? ' · ' + shortDate(v.date_given) : '') : '') + '</td>' : '') + '</tr>';
     }
@@ -217,12 +220,12 @@ const RENDER_TABS = (function () {
     return '<div class="rel-sign sign-box">' + names(nameId, list, date ? by : '') + ' <input id="' + dateId + '" size="12" value="' + esc(date || today) + '"> <button id="' + btn + '">' + word + '</button>' +
       '<div class="note">' + note + '</div><div class="refusal" data-for="' + role + '"></div></div>';
   }
-  /* walkBox(view, open): the walks so far under the Floor trial line, Add a walk, and its form (H5) */
+  /* walkBox(view, open): the walks so far under the Floor trial line, Add walk, and its form (H5) */
   function walkBox(view, open) {
     const walks = (view.validation_log || []).map(w => '<div class="walk-line">' + esc(shortDate(w.date) || w.date) + ' · ' + esc(w.walked_by) + (w.watched_by ? ', watched by ' + esc(w.watched_by) : '') + ' · ' +
       esc(w.questions_asked) + (Number(w.questions_asked) === 1 ? ' question' : ' questions') + (w.defects_found ? ' · ' + esc(w.defects_found) : '') + '</div>').join('');
-    return '<div class="walk-box">' + walks + (open ? '' : '<button class="plus" id="btn-walk-open">Add a walk</button>') +
-      '<div class="walk-form"' + (open ? '' : ' hidden') + '><div class="f"><label>Add a walk</label><div class="v">Date <input id="wk-date" size="12" value="' + esc(view.today || '') + '"> Newcomer <input id="wk-walked" size="14"> Watched by <input id="wk-watched" size="14" value="' + esc(view.editor || '') + '"> ' +
+    return '<div class="walk-box">' + walks + (open ? '' : '<button class="plus" id="btn-walk-open">Add walk</button>') +
+      '<div class="walk-form"' + (open ? '' : ' hidden') + '><div class="f"><label>Add walk</label><div class="v">Date <input id="wk-date" size="12" value="' + esc(view.today || '') + '"> Newcomer <input id="wk-walked" size="14"> Watched by <input id="wk-watched" size="14" value="' + esc(view.editor || '') + '"> ' +
       'Questions asked <input id="wk-q" size="3" value="0"> Defects found <input id="wk-defects" size="24"> <button id="btn-walk">Add</button>' +
       '<div class="note">One row per walk: the newcomer runs the SOP, the watcher counts the questions. Two walks in a row with 0 questions pass. Example: 2026-11-20, Ramesh, Divyal, 0 questions.</div><div class="refusal" data-for="walk"></div></div></div></div></div>';
   }
@@ -256,7 +259,7 @@ const RENDER_TABS = (function () {
     return h + relWords(view, o.words);
   }
   /* textsTab(list, lockText): the Texts to check tab (example_renumber.md part 7, build 40): each text in a box of its own, with what
-     it names, Save and Keep as it is; list = ENGINE_CHART.textsToCheck(...); lockText = the lock line of a Released revision, else null */
+     it names, Save and Done; list = ENGINE_CHART.textsToCheck(...); lockText = the lock line of a Released revision, else null */
   function namesLine(m, x) {
     const of = x.of || m.link_sop || null;
     if (of) { return esc(x.old) + ' of ' + esc(of) + (x.new === null ? ': not in this copy' : ': here ' + esc(x.new)); }
@@ -276,8 +279,8 @@ const RENDER_TABS = (function () {
     {
       /* build 41 (example_renumber.md part 10): the options, and Apply all suggestions */
       const n = list.filter(m => m.suggested).length;
-      h += (n ? '<p><button id="btn-tc-all">Apply all suggestions (' + esc(n) + ')</button> <span class="muted">every option of every text, in one save; you see the list first</span></p>' : '') +
-        '<p class="note">Click an option to put the new number in the box, then Save. Example: Use 3.3 for 3.6. Or change the text yourself. Keep as it is: the text is right (for example it names a value, not a step).</p>';
+      h += (n ? '<p><button id="btn-tc-all">Use all (' + esc(n) + ')</button> <span class="muted">every option of every text, in one save; you see the list first</span></p>' : '') +
+        '<p class="note">Click an option to put the new number in the box, then Save. Example: Use 3.3 for 3.6. Or change the text yourself. Done: the text is right (for example it names a value, not a step).</p>';
     }
     list.forEach(function (m, i) {
       h += '<div class="card tc-card" id="tc-' + i + '" data-i="' + i + '"><div class="tc-where"><b>' + esc(RENDER_FLOW.whereOf(m)) + '</b></div>';
@@ -287,7 +290,7 @@ const RENDER_TABS = (function () {
       }
       h += '<textarea class="tc-text" id="tc-text-' + i + '" rows="' + Math.min(8, Math.max(2, Math.ceil(String(m.full || '').length / 90))) + '">' + esc(m.full === undefined ? m.text : m.full) + '</textarea>' +
         '<div class="refusal" data-for="text"></div><div class="refusal" data-for="form"></div>' +
-        '<p class="tc-btns"><button class="tc-save" data-i="' + i + '">Save</button> <button class="tc-keep" data-i="' + i + '">Keep as it is</button></p></div>';
+        '<p class="tc-btns"><button class="tc-save" data-i="' + i + '">Save</button> <button class="tc-keep" data-i="' + i + '">Done</button></p></div>';
     });
     return h;
   }
@@ -369,7 +372,7 @@ const RENDER_TABS = (function () {
   /* finalCard(f): build 50 (example_rights.md part 9.4): the Final PDF line of the revision on the floor; f = { name, rev, saved } */
   function finalCard(f) {
     return '<div class="card final-pdf" id="final-pdf"><b>Final PDF</b> ' + esc(f.name) + '.pdf in Final SOPs · <span class="' + (f.saved ? 'ok' : 'notok') + '" id="final-state">' +
-      (f.saved ? 'saved' : 'not saved yet') + '</span> <button id="btn-final-save">Save the final PDF</button>' +
+      (f.saved ? 'saved' : 'not saved yet') + '</span> <button id="btn-final-save">Save final PDF</button>' +
       '<div class="note">Opens the floor copy of ' + esc(f.rev) + ' and Chrome\'s print window: pick Save as PDF and the folder D:\\Claude\\Projects\\SOP App\\Final SOPs, then Save. ' +
       'Older PDFs of ' + esc(f.sop_id) + ' there move to Final SOPs\\Old.</div><div class="refusal" data-for="final"></div></div>';
   }

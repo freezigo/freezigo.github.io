@@ -7,25 +7,30 @@
 const RENDER_EDIT = (function () {
   const R = RENDER;
   const esc = R.esc;
-  /* fields the editor types, in form order; the rest are shown, not typed */
+  const FORMS = () => ENGINE_FORMS;
+  /* fields the editor types, in form order; the rest are shown on the card, never in the form (build 76b, spec/example_forms_76b.md 2.2) */
   const TYPED = ['step_no', 'step_type', 'action', 'action_gu', 'why', 'warning', 'tool', 'gauge_id', 'material', 'min', 'max', 'unit', 'limit_status',
     'check', 'if_fail', 'skip_if', 'repeat_count', 'photo_ref', 'photo_required', 'est_min', 'remark'];
-  const SHOWN = { seq: 'set by the Builder, cannot type', section: 'the step stays in its section; to move it, retire it and add it again',
-    hold: 'N, or the hold number given by the Builder in order (H1, H2)', class: 'from Step type', signed_by: 'from Step type' };
-  const WIDE = ['action', 'action_gu', 'why', 'warning', 'check', 'if_fail', 'skip_if', 'remark', 'tool', 'material'];
-  /* notes in plain words where the contract's note is about the import (build 33, example_new_sop.md part 11) */
-  const NOTE = { action_gu: ['The step in Gujarati, with the Gujarati words of the Glossary. A draft ends with (draft) until Divyal checks it. Empty: the floor copy shows English only.', 'પાઇપના છેડા સાફ કરો'] };
+  const WIDE = ['action', 'action_gu', 'why', 'check', 'if_fail', 'remark'];
+  /* build 76b (2.5): a box with a pick list under it; the box takes any text too */
+  const PICK = ['unit', 'tool', 'material', 'warning', 'skip_if'];
+  /* build 76b (2.6): the boxes with a line under them while typing */
+  const TYPING = ['action', 'why', 'warning', 'check', 'if_fail', 'skip_if', 'remark'];
 
   function def(fieldDefs, name) { return fieldDefs.find(f => f.name === name); }
-  /* noteOf(name, d): the note and the example under an input */
-  function noteOf(name, d) {
-    const note = NOTE[name] ? NOTE[name][0] : d.note, ex = NOTE[name] ? NOTE[name][1] : d.example;
-    return '<div class="note">' + esc(note) + ' Example: ' + esc(ex) + (/[.!?)]$/.test(ex) ? '' : '.') + '</div>';
+  const dot = ex => (/[.!?)]$/.test(String(ex)) ? '' : '.');
+  /* noteOf(name): the note under an input (build 76b 2.3 and 2.4): plain words; its example in a span the page hides while the empty box
+     shows the example itself */
+  function noteOf(name) {
+    const n = FORMS().formNote('steps', name);
+    return '<div class="note">' + esc(n.note) + ' <span class="ex">Example: ' + esc(n.example) + dot(n.example) + '</span></div>';
   }
+  const holder = name => ' placeholder="' + esc('Example: ' + FORMS().formNote('steps', name).example) + '"';
   function val(v) { return v === null || v === undefined ? '' : (Array.isArray(v) ? v.join(' | ') : String(v)); }
   function labelOf(name) { return ENGINE_EDIT.LABEL[name] || name; }
+  const typingLine = name => (TYPING.indexOf(name) >= 0 ? '<div class="typing" data-for="' + name + '"></div>' : '');
 
-  function input(step, name, d, sets, gauges) {
+  function input(step, name, d, sets, gauges, picks) {
     const v = step[name];
     const id = 'f-' + name;
     if (d.type === 'set') {
@@ -41,50 +46,54 @@ const RENDER_EDIT = (function () {
       for (const g of gauges) { opts += '<option value="' + esc(g.gauge_id) + '"' + (g.gauge_id === v ? ' selected' : '') + '>' + esc(g.gauge_id) + ' = ' + esc(g.name) + '</option>'; }
       return '<select id="' + id + '" name="' + name + '">' + opts + '</select>';
     }
-    if (WIDE.indexOf(name) >= 0) {
-      const rows = (name === 'action' || name === 'check' || name === 'if_fail' || name === 'why') ? 3 : 2;
-      return '<textarea id="' + id + '" name="' + name + '" rows="' + rows + '"' + (name === 'action_gu' ? ' lang="gu" class="gu-in"' : '') + '>' + esc(val(v)) + '</textarea>';
+    /* a pick list (2.5): one line with the list under it; a value of several lines keeps its box of lines, so nothing is lost */
+    if (PICK.indexOf(name) >= 0 && val(v).indexOf('\n') < 0) {
+      const list = (picks && picks[name]) || [];
+      return '<input id="' + id + '" name="' + name + '" value="' + esc(val(v)) + '" list="dl-' + name + '" autocomplete="off" class="' + (name === 'unit' ? 'pick-short' : 'pick-wide') + '"' + holder(name) + '>' +
+        '<datalist id="dl-' + name + '">' + list.map(o => '<option value="' + esc(o) + '"></option>').join('') + '</datalist>';
     }
-    return '<input id="' + id + '" name="' + name + '" value="' + esc(val(v)) + '"' + (d.type === 'number' || d.type === 'int' ? ' size="8"' : ' size="40"') + '>';
+    if (WIDE.indexOf(name) >= 0 || PICK.indexOf(name) >= 0) {
+      const rows = (name === 'action' || name === 'check' || name === 'if_fail' || name === 'why') ? 3 : 2;
+      return '<textarea id="' + id + '" name="' + name + '" rows="' + rows + '"' + (name === 'action_gu' ? ' lang="gu" class="gu-in"' : '') + holder(name) + '>' + esc(val(v)) + '</textarea>';
+    }
+    return '<input id="' + id + '" name="' + name + '" value="' + esc(val(v)) + '"' + (d.type === 'number' || d.type === 'int' ? ' size="8"' : ' size="40"') + holder(name) + '>';
   }
 
-  /* editForm(step, fieldDefs, sets, gauges, added): fieldDefs = TYPES.tables.steps.fields; added = { key_rule, kind, renumbered } for a new row */
-  function editForm(step, fieldDefs, sets, gauges, added) {
-    let h = '<div class="card edit-card" id="edit-' + esc(step.key) + '"><h3>' + (added ? (added.kind === 'sub' ? 'New sub-step ' : 'New step ') : 'Edit step ') + esc(step.step_no) + ' <span class="muted">' + esc(step.sop_id) + ' ' + esc(step.rev) +
-      ' · Key ' + esc(step.key) + (added ? ' (new key: ' + esc(added.key_rule) + ')' : ' (cannot change)') + '</span></h3>' +
+  /* editForm(step, fieldDefs, sets, gauges, added, picks): fieldDefs = TYPES.tables.steps.fields; added = { key_rule, kind, renumbered } for a new
+     row; picks = ENGINE_FORMS.pickLists of the step (build 76b). The title says what it is ("Step 9.5", "Step 3.8 · HOLD H1", "New step 9.8");
+     the fields that cannot be typed (Key, Seq, Section, Hold, Class, Signed by) are on the card, not here (2.1, 2.2) */
+  function editForm(step, fieldDefs, sets, gauges, added, picks) {
+    let h = '<div class="card edit-card step-form" id="edit-' + esc(step.key) + '" data-key="' + esc(step.key) + '"><h3>' + esc(FORMS().formTitle(step, added || null)) + '</h3>' +
       (added && added.renumbered && added.renumbered.length ? '<p class="note">On save these steps get a new number: ' + added.renumbered.map(m => esc(m.old) + ' becomes ' + esc(m.new)).join(', ') + '. Keys do not change.</p>' : '') +
-      '<form id="edit-form" onsubmit="return false">';
-    for (const name of ['seq', 'section', 'hold', 'class', 'signed_by']) {
-      h += '<div class="f"><label>' + esc(labelOf(name)) + '</label><div class="v fixed">' + esc(val(step[name])) + ' <span class="muted">(' + esc(SHOWN[name]) + ')</span></div></div>';
-    }
+      '<form id="edit-form" onsubmit="return false" data-typing="steps">';
     for (const name of TYPED) {
       const d = def(fieldDefs, name);
       if (!d) { throw new Error('ui editForm: the contract has no field "' + name + '"'); }
-      h += '<div class="f"><label for="f-' + name + '">' + esc(labelOf(name)) + '</label><div class="v">' + input(step, name, d, sets, gauges) +
-        noteOf(name, d) + '<div class="refusal" data-for="' + name + '"></div></div></div>';
+      h += '<div class="f"><label for="f-' + name + '">' + esc(labelOf(name)) + '</label><div class="v">' + input(step, name, d, sets, gauges, picks) + typingLine(name) +
+        noteOf(name) + '<div class="refusal" data-for="' + name + '"></div></div></div>';
     }
     h += '<div class="f"><label></label><div class="v"><button id="btn-save" type="button">Save</button> <button id="btn-cancel" type="button">Cancel</button>' +
       '<div class="note">Save checks the form, then asks the reason for the change.</div><div class="refusal" data-for="form"></div></div></div>';
     return h + '</form></div>';
   }
 
-  /* fieldForm(step, fields, fieldDefs, sets, gauges, row): the editor of one row of the step card (part 20): the inputs of that row's
-     fields (ENGINE_MENUS.cardFields), each with its note and example, then Save, Cancel and Edit the whole step. A field gets its own
+  /* fieldForm(step, fields, fieldDefs, sets, gauges, row, picks): the editor of one row of the step card (part 20): the inputs of that row's
+     fields (ENGINE_MENUS.cardFields), each with its note and example, then Save, Cancel and Edit step. A field gets its own
      label when the row has more than one, or when its name is not the row's (Hold edits Step type). */
   /* build 76: the card has no Hold row (its sentence is the H1 mark's title), so the Type row says the hold number's line too */
   const ROW_NOTE = { Hold: 'Step type Hold makes the step a hold; the Builder gives its number (H1, H2) in order.',
     Type: 'Class and Signed by follow the Step type. Step type Hold makes the step a hold; the Builder gives its number (H1, H2) in order.' };
-  function fieldForm(step, fields, fieldDefs, sets, gauges, row) {
-    let h = '<div class="field-editor" id="field-editor" data-key="' + esc(step.key) + '" data-row="' + esc(row) + '"><form id="field-form" onsubmit="return false">';
+  function fieldForm(step, fields, fieldDefs, sets, gauges, row, picks) {
+    let h = '<div class="field-editor" id="field-editor" data-key="' + esc(step.key) + '" data-row="' + esc(row) + '"><form id="field-form" onsubmit="return false" data-typing="steps">';
     for (const name of fields) {
       const d = def(fieldDefs, name);
       if (!d || TYPED.indexOf(name) < 0) { throw new Error('ui fieldForm: "' + name + '" is not a typed field of the step'); }
       const label = fields.length > 1 || labelOf(name) !== row ? '<label for="f-' + name + '">' + esc(labelOf(name)) + '</label>' : '';
-      h += '<div class="ff">' + label + input(step, name, d, sets, gauges) + noteOf(name, d) + '<div class="refusal" data-for="' + name + '"></div></div>';
+      h += '<div class="ff">' + label + input(step, name, d, sets, gauges, picks) + typingLine(name) + noteOf(name) + '<div class="refusal" data-for="' + name + '"></div></div>';
     }
     if (ROW_NOTE[row]) { h += '<div class="note">' + esc(ROW_NOTE[row]) + '</div>'; }
     h += '<div class="ff-buttons"><button id="btn-fd-save" type="button">Save</button> <button id="btn-fd-cancel" type="button">Cancel</button> ' +
-      '<button id="btn-fd-full" type="button">Edit the whole step</button><div class="note">Enter saves, Esc cancels. In a box of several lines Enter starts a new line.</div>' +
+      '<button id="btn-fd-full" type="button">Edit step</button><div class="note">Enter saves, Esc cancels. In a box of several lines Enter starts a new line.</div>' +
       '<div class="refusal" data-for="form"></div></div>';
     return h + '</form></div>';
   }
@@ -101,7 +110,7 @@ const RENDER_EDIT = (function () {
   }
   /* readForm(form): every typed value of the edit form */
   function readForm(form) { return readFields(form, TYPED); }
-  /* fillForm(form, typed): values typed in a row editor put into the edit form (Edit the whole step, part 20.2) */
+  /* fillForm(form, typed): values typed in a row editor put into the edit form (Edit step, part 20.2) */
   function fillForm(form, typed) {
     for (const name in typed) {
       if (name === 'step_type') {

@@ -20,7 +20,7 @@ const RENDER_PROC = (function () {
       '<label class="radio"><input type="radio" name="ip-mode" value="Revised"> Revised: your own copy; it does not change with it</label>' +
       '<div class="note">Standard steps cannot be edited here: edit the process SOP. Revised steps edit as usual. Example: Standard.</div><div class="refusal" data-for="mode"></div></div></div>' +
       '<div class="f"><label>Where</label><div class="v fixed">' + where + ' Only the released revision of a process SOP goes in.</div></div>' +
-      '<div class="f"><label></label><div class="v"><button id="btn-ip-insert" type="button">Insert</button> <button id="btn-ip-cancel" type="button">Cancel</button>' +
+      '<div class="f"><label></label><div class="v"><button id="btn-ip-insert" type="button">Add</button> <button id="btn-ip-cancel" type="button">Cancel</button>' +
       '<div class="note">Insert checks the form, then asks the reason for the change.</div><div class="refusal" data-for="form"></div></div></div></form></div>';
   }
 

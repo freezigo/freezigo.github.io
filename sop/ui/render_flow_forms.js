@@ -14,34 +14,32 @@ const RENDER_FLOW_FORMS = (function () {
   const TYPED = ['name', 'name_gu', 'needs_sops', 'needs_setup', 'wait_after', 'wait_min', 'any_time_steps', 'ends_with', 'max_wait', 'restart_step', 'manpower', 'skilled', 'helper', 'est_min', 'needs_note'];
   const WIDE = ['ends_with', 'max_wait', 'manpower', 'needs_note'];
 
-  /* sectionForm(sec, fieldDefs, locked): example_flow.md part 5; opens in the right pane (part 15) */
+  /* sectionForm(sec, fieldDefs, locked): example_flow.md part 5; opens in the right pane (part 15). Build 76b (spec/example_forms_76b.md
+     part 3): the title says what it is ("Section 9"); the Section number, Needs sections (the arrows set it) and Chart ref are not typed,
+     so they are not in the form (the section details show them); plain notes, shown under the box in use, the example in the empty box */
+  const FORMS = () => ENGINE_FORMS;
+  const holder = name => ' placeholder="' + esc('Example: ' + FORMS().formNote('sections', name).example) + '"';
   function input(sec, name, d) {
     const v = sec[name], id = 'sf-' + name;
     if (d.type === 'bool') {
       return ['', 'Y', 'N'].map(o => '<label class="radio"><input type="radio" name="' + id + '" value="' + o + '"' + ((o === '' && (v === null || v === undefined)) || (o === 'Y' && v === true) || (o === 'N' && v === false) ? ' checked' : '') + '> ' + (o === '' ? 'no value' : o) + '</label>').join(' ');
     }
-    if (WIDE.indexOf(name) >= 0) { return '<textarea id="' + id + '" name="' + name + '" rows="2">' + esc(val(v)) + '</textarea>'; }
-    return '<input id="' + id + '" name="' + name + '" value="' + esc(val(v)) + '"' + (d.type === 'int' || d.type === 'number' ? ' size="8"' : ' size="40"') + '>';
+    if (WIDE.indexOf(name) >= 0) { return '<textarea id="' + id + '" name="' + name + '" rows="2"' + holder(name) + '>' + esc(val(v)) + '</textarea>'; }
+    return '<input id="' + id + '" name="' + name + '" value="' + esc(val(v)) + '"' + (d.type === 'int' || d.type === 'number' ? ' size="8"' : ' size="40"') + holder(name) + '>';
   }
   function sectionForm(sec, fieldDefs, locked) {
     const def = n => fieldDefs.find(f => f.name === n);
-    let h = '<div class="card edit-card section-form" id="section-form"><h3>Section ' + esc(sec.section) + ' <span class="muted">' + esc(sec.sop_id) + ' ' + esc(sec.rev) + (locked ? ' · read-only' : '') + '</span></h3><form id="sec-form" onsubmit="return false">';
-    h += '<div class="f"><label>Section</label><div class="v fixed">' + esc(sec.section) + ' <span class="muted">(set by the Builder; Earlier, Later or a drag changes it)</span></div></div>';
-    h += '<div class="f"><label>' + LABEL.needs_sections + '</label><div class="v fixed">' + (Array.isArray(sec.needs_sections) && sec.needs_sections.length ? esc(sec.needs_sections.join(', ')) : (sec.needs_sections === null || sec.needs_sections === undefined ? '<span class="empty">(not given)</span>' : '<span class="empty">(none)</span>')) +
-      ' <span class="muted">(from the arrows on the chart; draw or remove an arrow to change)</span><div class="note">' + esc(def('needs_sections').note) + ' Example: ' + esc(def('needs_sections').example) + '.</div></div></div>';
+    let h = '<div class="card edit-card section-form" id="section-form"><h3>Section ' + esc(sec.section) + (locked ? ' · read only' : '') + '</h3><form id="sec-form" onsubmit="return false">';
     for (const name of TYPED) {
-      const d = def(name);
+      if (!def(name)) { throw new Error('ui sectionForm: the contract has no field "' + name + '"'); }
       /* Needs SOPs: a search list under it (build 30, example_process_sop.md part 5): type part of an ID or title, click to add */
       const find = name === 'needs_sops' && !locked ? '<div class="find-box"><input id="sf-find" size="30" autocomplete="off" spellcheck="false" placeholder="find an SOP: type part of its ID or title">' +
         '<div class="find-list" id="sf-find-list"></div></div>' : '';
-      /* the Gujarati name (build 33): a note in plain words; the contract's note is about the import */
-      const gu = name === 'name_gu';
-      const note = gu ? 'The section name in Gujarati. A draft ends with (draft) until Divyal checks it. Empty: the floor copy shows English only.' : d.note;
-      const ex = gu ? 'લીક ટેસ્ટ અને રિપેર' : d.example;
-      h += '<div class="f"><label for="sf-' + name + '">' + esc(LABEL[name]) + '</label><div class="v">' + input(sec, name, d) + find +
-        '<div class="note">' + esc(note) + (find ? ' Type part of an SOP ID or title in the box under it, then click the SOP to add it.' : '') + ' Example: ' + esc(ex) + (/[.!?)]$/.test(ex) ? '' : '.') + '</div><div class="refusal" data-for="' + name + '"></div></div></div>';
+      const n = FORMS().formNote('sections', name);
+      h += '<div class="f"><label for="sf-' + name + '">' + esc(LABEL[name]) + '</label><div class="v">' + input(sec, name, def(name)) + find +
+        '<div class="note">' + esc(n.note) + (find ? ' Type part of an SOP ID or title in the box under it, then click the SOP to add it.' : '') +
+        ' <span class="ex">Example: ' + esc(n.example) + (/[.!?)]$/.test(n.example) ? '' : '.') + '</span></div><div class="refusal" data-for="' + name + '"></div></div></div>';
     }
-    h += '<div class="f"><label>' + LABEL.source_ref + '</label><div class="v fixed">' + show(sec.source_ref) + '<div class="note">' + esc(def('source_ref').note) + ' Example: ' + esc(def('source_ref').example) + '.</div></div></div>';
     if (!locked) {
       h += '<div class="f"><label></label><div class="v"><button id="btn-sec-save" type="button">Save</button> <button id="btn-sec-cancel" type="button">Cancel</button><div class="refusal" data-for="form"></div></div></div>';
     } else { h += '<div class="f"><label></label><div class="v"><button id="btn-sec-cancel" type="button">Close</button></div></div>'; }
@@ -82,7 +80,7 @@ const RENDER_FLOW_FORMS = (function () {
     return '<div class="card edit-card note-form" id="note-form"><h3>' + (text === undefined ? 'New note' : 'Edit note') + '</h3><form onsubmit="return false">' +
       '<div class="f"><label for="nf-text">Note</label><div class="v"><textarea id="nf-text" rows="3">' + esc(text || '') + '</textarea><div class="note">One short note for the editors, 300 characters at most. The floor never sees it. Example: Ask Divyal: max repairs?</div><div class="refusal" data-for="text"></div></div></div>' +
       '<div class="f"><label>Pinned to</label><div class="v fixed">' + esc(pin.label) + '</div></div>' +
-      '<div class="f"><label></label><div class="v"><button id="btn-nf-save" type="button">Save note</button> <button id="btn-nf-cancel" type="button">Cancel</button><div class="refusal" data-for="form"></div></div></div></form></div>';
+      '<div class="f"><label></label><div class="v"><button id="btn-nf-save" type="button">Save</button> <button id="btn-nf-cancel" type="button">Cancel</button><div class="refusal" data-for="form"></div></div></div></form></div>';
   }
 
   return { sectionForm, readSectionForm, addSectionForm, retireSectionForm, retireStepForm, noteForm, TYPED, LABEL };

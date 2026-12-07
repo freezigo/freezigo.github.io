@@ -108,23 +108,23 @@ const RENDER_FLOW = (function () {
   /* bar(v, ui): the toolbar, one line; the mode, pending and refusal lines under it. ui.boxes = 'short' | 'full';
      its How to read shows only in Big view (CSS), at its right end, as the top line is hidden then (part 19.1) */
   function bar(v, ui) {
-    const big = '<button id="btn-big"' + (ui.big ? ' class="active"' : '') + '>' + (ui.big ? 'Exit big view' : '⛶ Big view') + '</button>';
+    const big = '<button id="btn-big"' + (ui.big ? ' class="active"' : '') + '>' + (ui.big ? 'Close big view' : '⛶ Big view') + '</button>';
     const seg = '<span class="seg" id="boxes-switch">Boxes: <button id="btn-boxes-short"' + (v.boxes === 'short' ? ' class="on"' : '') + '>Short</button><button id="btn-boxes-full"' + (v.boxes === 'full' ? ' class="on"' : '') + '>Full</button></span>';
     const help = howTo('howto-big');
     /* build 72 (spec/example_fix_72.md part 4, page review rule 7.8): Boxes and Big view at the right end, the same place on every SOP */
     const view = '<span class="bar-view" id="bar-view">' + seg + ' ' + big + '</span>';
-    /* build 66: another person's copy keeps its line and offers ✎ Add a note (spec/example_notes_list.md part 2) */
+    /* build 66: another person's copy keeps its line and offers ✎ Add note (spec/example_notes_list.md part 2) */
     if (v.locked) {
       /* build 71: the lock is said on the SOP line, once */
       return '<div class="flow-bar" id="flow-bar">' + help +
-        (v.notes_ok ? '<button id="btn-add-note"' + (ui.mode === 'note' ? ' class="active"' : '') + '>✎ Add a note</button> ' : '') + view +
+        (v.notes_ok ? '<button id="btn-add-note"' + (ui.mode === 'note' ? ' class="active"' : '') + '>✎ Add note</button> ' : '') + view +
         (v.notes_ok ? '<div class="flow-mode muted" id="flow-mode">' + esc(ui.modeText || '') + '</div><div class="refusal" id="flow-refusal"></div>' : '') + '</div>';
     }
     /* the ＋ Add menu holds the three old buttons (part 17.4) */
-    const add = '<span class="addmenu"><button id="btn-add-menu" aria-haspopup="true">＋ Add ▾</button><div class="ctx-menu add-menu" id="add-menu" hidden>' +
-      '<button class="ctx-item" id="btn-add-section">Add a section at the end</button><button class="ctx-item" id="btn-draw-arrow">Draw a Needs arrow</button>' +
-      '<button class="ctx-item" id="btn-add-note">Add a note</button></div></span>';
-    return '<div class="flow-bar" id="flow-bar">' + help + add + ' ' + (ui.selectedArrow ? '<button id="btn-remove-arrow">Remove this arrow</button> ' : '') + view +
+    const add = '<span class="addmenu"><button id="btn-add-menu" aria-haspopup="true">Add ▾</button><div class="ctx-menu add-menu" id="add-menu" hidden>' +
+      '<button class="ctx-item" id="btn-add-section">Add section</button><button class="ctx-item" id="btn-draw-arrow">Add arrow</button>' +
+      '<button class="ctx-item" id="btn-add-note">Add note</button></div></span>';
+    return '<div class="flow-bar" id="flow-bar">' + help + add + ' ' + (ui.selectedArrow ? '<button id="btn-remove-arrow">Delete arrow</button> ' : '') + view +
       '<div class="flow-mode muted" id="flow-mode">' + esc(ui.modeText || '') + '</div><div class="refusal" id="flow-refusal"></div></div>';
   }
   /* tiles(v, counts): the line of number tiles (part 16.3); counts = { vn_open, notes_open, release_fail, release_label } from the SOP view;
@@ -196,7 +196,7 @@ const RENDER_FLOW = (function () {
   function flowTab(v, ui, counts) {
     /* a revision with no sections yet (a blank start, example_new_sop.md part 6): the frame as usual and the way to the first section */
     const none = !v.sections.length;
-    const hint = none ? (v.locked ? '' : '<p class="muted hint" id="flow-empty">No sections yet. Click ＋ Add, then Add a section at the end. The first section is 3: sections 1 and 2 are Safety and PPE, and Materials, tools and machines.</p>')
+    const hint = none ? (v.locked ? '' : '<p class="muted hint" id="flow-empty">No sections yet. Click ＋ Add, then Add section. The first section is 3: sections 1 and 2 are Safety and PPE, and Materials, tools and machines.</p>')
       : (!v.layout.error && !v.has_needs && !v.locked && v.sections.length > 1 ? (v.sections.some(x => x.needs_note)
         ? '<p class="muted hint">No Needs arrows yet. Draw them from the Needs note on each box. The build 15 import fills only the Needs fields that are still empty.</p>'
         : '<p class="muted hint">No Needs arrows yet. Drag the dot under a box onto the box that needs it.</p>') : '');
@@ -214,8 +214,6 @@ const RENDER_FLOW = (function () {
   function middle(v, sv, ui) {
     if (!sv) { return '<p class="muted pane-empty">Click a section box to see its steps here.</p>'; }
     const s = sv.section;
-    const needs = Array.isArray(s.needs_sections) && s.needs_sections.length ? s.needs_sections.join(', ') : (Array.isArray(s.needs_sops) && s.needs_sops.length ? s.needs_sops.join(', ') : 'none');
-    const num = x => (x === null || x === undefined || x === '' ? 'needed' : esc(x));
     let h = '<div class="pane-head"><h3>Section ' + esc(s.section) + ' ' + esc(s.name) + '</h3><p class="pane-btns row-btns">';
     h += '<button id="btn-sec-edit">' + (v.locked ? 'Section fields' : 'Edit') + '</button> ';
     /* build 40 (example_renumber.md part 8): short names; a section moves by a drag on the sections chart. Build 76 (spec/example_folded_76.md
@@ -227,9 +225,12 @@ const RENDER_FLOW = (function () {
         ' <button id="btn-sec-renumber" title="Number the steps of this section in order: ' + n + '.1, ' + n + '.2, …">Renumber</button>' +
         '<span class="btn-gap"></span><button id="btn-sec-retire" class="danger">Delete section</button>';
     }
-    h += '</p><div class="muted">Needs: ' + esc(needs) + ' · Est min: ' + num(s.est_min) + ' · Skilled: ' + num(s.skilled) + ' · Helper: ' + num(s.helper) + ' · Notes: ' + esc(sv.count.open_here) + ' open</div></div>';
+    /* build 76c (spec/example_words_76c.md part 4, FOUND NOT FIXED 3 Dec (1)): the section's details on the right say Needs, Est min, Skilled
+       and Helper once (rule 6); the head keeps one line only when the section has open notes */
+    const openNotes = Number(sv.count.open_here) || 0;
+    h += '</p>' + (openNotes ? '<div class="muted" id="mid-notes">' + openNotes + (openNotes === 1 ? ' open note' : ' open notes') + '</div>' : '') + '</div>';
     /* a section with no steps yet: the way to its first step (example_new_sop.md part 6) */
-    const first = !sv.steps.length && !v.locked ? '<p class="pane-empty" id="steps-empty">No steps yet. <button id="btn-step-first">Add the first step</button></p>' : '';
+    const first = !sv.steps.length && !v.locked ? '<p class="pane-empty" id="steps-empty">No steps yet. <button id="btn-step-first">Add step</button></p>' : '';
     return h + first + chartC(sv, ui);
   }
   /* the middle column's width: chart C's width, at least the head's */

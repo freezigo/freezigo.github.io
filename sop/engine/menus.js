@@ -40,20 +40,20 @@ const ENGINE_MENUS = (function () {
     switch (t.kind) {
       /* build 40 (example_renumber.md part 8): short names, Delete for Retire, Renumber; a section moves by a drag */
       case 'section': return [I('edit-section', 'Edit section'), I('add-after', 'Add section'), I('retire-section', 'Delete section'), I('renumber', 'Renumber the steps of section ' + t.id),
-        I('connect', 'Connect to…'), I('note', 'Add a note')];
-      case 'input': return [I('connect', 'Connect to…'), I('note', 'Add a note')];
-      case 'io': return [I('note', 'Add a note')];
+        I('connect', 'Add arrow to…'), I('note', 'Add note')];
+      case 'input': return [I('connect', 'Add arrow to…'), I('note', 'Add note')];
+      case 'io': return [I('note', 'Add note')];
       case 'step': return [I('edit-step', 'Edit step'), I('add-step', 'Add step'), I('add-sub', 'Add sub-step')]
-        .concat(t.sop_type === 'Process' ? [] : [I('insert-proc', 'Insert a process SOP after this step')])
-        .concat([I('up', 'Move up ▲'), I('down', 'Move down ▼'), I('note', 'Add a note'), I('retire-step', String(t.step_no).split('.').length > 2 ? 'Delete sub-step' : 'Delete step')]);
-      case 'arrow': return t.needs === true ? [I('remove-arrow', 'Remove this arrow'), I('note', 'Add a note')] : [I('note', 'Add a note')];
+        .concat(t.sop_type === 'Process' ? [] : [I('insert-proc', 'Add process SOP after this step')])
+        .concat([I('up', 'Move up ▲'), I('down', 'Move down ▼'), I('note', 'Add note'), I('retire-step', String(t.step_no).split('.').length > 2 ? 'Delete sub-step' : 'Delete step')]);
+      case 'arrow': return t.needs === true ? [I('remove-arrow', 'Delete arrow'), I('note', 'Add note')] : [I('note', 'Add note')];
       case 'note': {
         /* part 18.3: Minimise or Show in full; Unpin for a pinned open note; Delete note */
         const fold = t.min === true ? I('show', 'Show in full') : I('min', 'Minimise');
         if (t.status === 'Done') { return [I('reopen', 'Open again'), fold, I('delete-note', 'Delete note')]; }
         return [I('edit-note', 'Edit note'), I('done', 'Done'), fold].concat(t.pinned === true ? [I('unpin', 'Unpin')] : []).concat([I('delete-note', 'Delete note')]);
       }
-      case 'empty': return t.chart === 'steps' ? [I('note-here', 'Add a note here')] : [I('add-end', 'Add a section at the end'), I('renumber-all', 'Renumber all sections'), I('note-here', 'Add a note here')];
+      case 'empty': return t.chart === 'steps' ? [I('note-here', 'Add note')] : [I('add-end', 'Add section'), I('renumber-all', 'Renumber all sections'), I('note-here', 'Add note')];
       default: return fail('unknown kind "' + t.kind + '"');
     }
   }
@@ -68,7 +68,7 @@ const ENGINE_MENUS = (function () {
     'Key · Seq': [] };   /* build 76: Key and Seq, the card's last row behind "+ n more" */
   const NOT_TYPED = { 'Values Needed on this step': 'Give these values on the Values Needed tab.',
     'Defects found at this step': 'The Defects list comes with the master build (Defects CSV); the Builder does not change it.',
-    'Process SOP': 'Insert a process SOP sets this link; it cannot be typed.',
+    'Process SOP': 'Add process SOP sets this link; it cannot be typed.',
     'Key · Seq': 'The Builder keeps the Key and the Seq of a step: they cannot be typed.' };
   const isRow = row => Object.prototype.hasOwnProperty.call(CARD_ROWS, row);
   /* cardFields(row) → the fields the row's editor shows; [] for a row not typed on the step */
@@ -83,7 +83,7 @@ const ENGINE_MENUS = (function () {
     if (!isRow(t.row)) { fail('unknown card row "' + t.row + '"'); }
     const title = 'Step ' + t.step_no + ' · ' + t.row;
     if (lockText) { return { title: title, items: [], lock: lockText, line: null }; }
-    const whole = I('edit-step', 'Edit the whole step');
+    const whole = I('edit-step', 'Edit step');
     if (t.link_mode === 'Standard') { return { title: title, items: [whole], lock: null, line: PR().lockedText(t) }; }
     if (!CARD_ROWS[t.row].length) { return { title: title, items: [whole], lock: null, line: NOT_TYPED[t.row] }; }
     return { title: title, items: [I('edit-field', 'Edit ' + t.row), whole], lock: null, line: null };
@@ -111,7 +111,7 @@ const ENGINE_MENUS = (function () {
     if (!Array.isArray(t.nos) || t.nos.length < 2) { fail('a picked menu needs 2 or more steps'); }
     const title = 'Picked: ' + t.nos.join(', ');
     if (lockText) { return { title: title, items: [], lock: lockText, line: null }; }
-    return { title: title, items: [I('club', 'Club the ' + t.nos.length + ' picked steps into one'), I('unpick', 'Clear the picked steps')], lock: null, line: null };
+    return { title: title, items: [I('club', 'Club ' + t.nos.length + ' steps'), I('unpick', 'Cancel')], lock: null, line: null };
   }
 
   /* menuFor(target, lockText, readOnly) → { title, items: [{ act, label }], lock, line }; lockText = the Released line (build 50: or the

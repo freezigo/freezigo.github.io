@@ -54,7 +54,7 @@ const RENDER_KICK = (function () {
      in it (k.read: refusals, or the line, the target and the warnings), the copy name when it becomes a copy, Bring it in */
   function draftPart(k) {
     /* build 61: the prompt from the Builder, for any AI chat */
-    let h = '<div class="f"><label>The prompt</label><div class="v"><button id="btn-prompt-copy">Copy the prompt</button> <button id="btn-prompt-save">Save the prompt as a file</button>' +
+    let h = '<div class="f"><label>The prompt</label><div class="v"><button id="btn-prompt-copy">Copy the prompt</button> <button id="btn-prompt-save">Save prompt</button>' +
       '<div class="note">Paste the prompt in a new chat of any AI (Claude, ChatGPT, Gemini) and attach all you have on the SOP: PDFs, a flow chart, drawings, photos, notes. ' +
       'The chat gives two files: a PDF to read and a .json file for step 1. Example: "Make the draft of BMC-L2-COILBANK-01 from the attached files."</div><div id="prompt-done">' + (k.prompt_done ? '<div class="given-note">' + esc(k.prompt_done) + '</div>' : '') + '</div></div></div>';
     h += '<div class="f"><label>1 Draft file</label><div class="v"><input type="file" id="kick-draft" accept=".json,application/json"> ' +
@@ -78,7 +78,7 @@ const RENDER_KICK = (function () {
       h += '<div class="f"><label for="kd-name">3 Copy name</label><div class="v"><input id="kd-name" size="30" maxlength="40" value="' + esc(k.copy_name || '') + '">' +
         note('The name of your copy, 40 letters at most. Empty: Draft file and the day', 'SS tank from the Rev 02 PDF') + ref('name') + '</div></div>';
     }
-    h += '<div class="f"><label></label><div class="v"><button id="btn-draft-make">Bring it in</button><div class="note">Bring it in asks the reason for the change.</div>' + ref('form') + '</div></div>';
+    h += '<div class="f"><label></label><div class="v"><button id="btn-draft-make">Create</button><div class="note">Create asks the reason for the change.</div>' + ref('form') + '</div></div>';
     return h;
   }
   /* card(k, listed, levels): k = APP state.kick (k.type 'main' or 'process'; k.start 'blank', the start when the page opens, 'chart'
@@ -104,7 +104,7 @@ const RENDER_KICK = (function () {
         note('Capitals, digits and dashes, 3 to 20 characters; used in the step keys (small letters are turned into capitals)', 'BRAZE-CU') + ref('new_sop_id') + '</div></div>';
       h += '<div class="f"><label for="kp-name">Name</label><div class="v"><input id="kp-name" size="40" value="' + esc(pr.name || '') + '">' + note('What the process is, in plain words', 'Copper brazing') + ref('title') + '</div></div>';
       h += '<div class="f"><label for="kp-product">Product</label><div class="v"><input id="kp-product" size="40" value="' + esc(pr.product || '') + '">' + note('The product, or All products', 'All products') + ref('product') + '</div></div>';
-      h += '<div class="f"><label></label><div class="v"><button id="btn-blank-make">Start the blank SOP</button><div class="note">Start asks the reason for the change.</div>' + ref('sop_id') + ref('form') + '</div></div>';
+      h += '<div class="f"><label></label><div class="v"><button id="btn-blank-make">Create</button><div class="note">Create asks the reason for the change.</div>' + ref('sop_id') + ref('form') + '</div></div>';
       return h + '</div>';
     }
     h += '<div class="f"><label>Start from</label><div class="v">' + start('blank', 'Blank', blank) + start('chart', 'A Planner chart', !blank && !draft) + start('draft', 'A draft file', draft) +
@@ -112,7 +112,7 @@ const RENDER_KICK = (function () {
     if (draft) { return h + draftPart(k) + '</div>'; }
     if (blank) {
       h += sopIdPart(k, listed, levels, 'SOP ID');
-      h += '<div class="f"><label></label><div class="v"><button id="btn-blank-make">Start the blank SOP</button><div class="note">Start asks the reason for the change.</div>' + ref('form') + '</div></div>';
+      h += '<div class="f"><label></label><div class="v"><button id="btn-blank-make">Create</button><div class="note">Create asks the reason for the change.</div>' + ref('form') + '</div></div>';
       return h + '</div>';
     }
     h += '<div class="f"><label>1 Chart file</label><div class="v"><input type="file" id="kick-file" accept=".json,application/json"> ' +
@@ -137,7 +137,7 @@ const RENDER_KICK = (function () {
     }
     if (k.groups) {
       h += sopIdPart(k, listed, levels, '4 SOP ID');
-      h += '<div class="f"><label></label><div class="v"><button id="btn-kick-make">Make the SOP</button><div class="note">Make the SOP asks the reason for the change.</div>' + ref('form') + '</div></div>';
+      h += '<div class="f"><label></label><div class="v"><button id="btn-kick-make">Create</button><div class="note">Create asks the reason for the change.</div>' + ref('form') + '</div></div>';
     }
     return h + '</div>';
   }

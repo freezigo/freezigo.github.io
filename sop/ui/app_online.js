@@ -64,7 +64,7 @@ const APP_ONLINE = (function () {
   /* a question in the card (no browser dialog): yes runs fn */
   function confirmThen(question, yes, place, fn) {
     const c = $('switch-confirm');
-    c.innerHTML = '<b class="warn">' + esc(question) + '</b> <button id="btn-yes">' + esc(yes) + '</button> <button id="btn-no">No</button>';
+    c.innerHTML = '<b class="warn">' + esc(question) + '</b> <button id="btn-yes">' + esc(yes) + '</button> <button id="btn-no">Cancel</button>';
     $('btn-no').onclick = function () { c.innerHTML = ''; };
     $('btn-yes').onclick = function () { c.innerHTML = ''; APP.guard(place, fn); };
   }

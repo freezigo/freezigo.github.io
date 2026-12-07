@@ -75,7 +75,7 @@ const APP_FIELD = (function () {
     const step = state.tables.steps.find(s => s.key === key && s.sop_id === sop.sop_id && s.rev === sop.current_rev);
     if (!step) { throw new Error('ui fieldForm: no step ' + key + ' in ' + sop.sop_id + ' ' + sop.current_rev); }
     const row = rowEl.dataset.row, fields = ENGINE_MENUS.cardFields(row);
-    const html = RENDER_EDIT.fieldForm(step, fields, TYPES.tables.steps.fields, SETS, state.view.gauges, row);
+    const html = RENDER_EDIT.fieldForm(step, fields, TYPES.tables.steps.fields, SETS, state.view.gauges, row, APP.picksFor(key));
     if (rowEl.tagName === 'TR') {
       rowEl.insertAdjacentHTML('afterend', '<tr class="field-edit-row" id="field-row" data-for-row="' + RENDER.esc(row) + '"><th>' + RENDER.esc(row) + '</th><td>' + html + '</td></tr>');
       rowEl.hidden = true;

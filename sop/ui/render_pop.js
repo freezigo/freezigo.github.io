@@ -12,7 +12,7 @@ const RENDER_POP = (function () {
       '<input id="reason-text" size="56" autocomplete="off">' +
       '<div class="note">One line, written to History. Example: Datum given by Divyal.</div>' +
       (last.length ? '<div class="reason-last">Last reasons: ' + last.map((r, i) => '<button class="reason-pick" data-i="' + i + '">' + esc(r) + '</button>').join(' ') + '</div>' : '') +
-      '<div class="refusal" id="reason-refusal"></div><div class="pop-btns"><button id="btn-reason-ok">OK</button> <button id="btn-reason-cancel">Cancel</button></div></div></div>';
+      '<div class="refusal" id="reason-refusal"></div><div class="pop-btns"><button id="btn-reason-ok">Save</button> <button id="btn-reason-cancel">Cancel</button></div></div></div>';
   }
   /* renumberPop(p, what): the Renumber pop-up before anything is saved (example_renumber.md part 6); p = ENGINE_CHART.renumberPreview(...) */
   function renumberPop(p, what) {
@@ -44,11 +44,11 @@ const RENDER_POP = (function () {
     const W = RENDER_FLOW.whereOf, cut = s => { const t = String(s === null || s === undefined ? '' : s).replace(/\s+/g, ' '); return t.length > 160 ? t.slice(0, 160) + '…' : t; };
     const rows = list.filter(m => m.suggested);
     return '<div class="pop-back" id="pop-back"><div class="pop pop-wide" id="fixes-pop" role="dialog" aria-modal="true" aria-labelledby="fixes-what">' +
-      '<div class="pop-title">Texts to check</div><div class="pop-what" id="fixes-what">Apply all suggestions</div>' +
+      '<div class="pop-title">Texts to check</div><div class="pop-what" id="fixes-what">Use all suggestions</div>' +
       '<div class="renum-head">These texts change. Untick one to leave it as it is:</div><div class="renum-list" id="fixes-list">' +
       rows.map(m => '<label class="renum-row"><input type="checkbox" class="renum-tick" data-id="' + esc(m.id) + '" checked> <span class="renum-where">' + esc(W(m)) + '</span> ' +
         '<span class="renum-map">' + m.options.map(o => esc(o.old) + ' → ' + esc(o.use)).join(', ') + '</span><span class="renum-new">' + esc(cut(m.suggested)) + '</span></label>').join('') + '</div>' +
-      '<div class="refusal" id="fixes-refusal"></div><div class="pop-btns"><button id="btn-fixes-ok">Apply</button> <button id="btn-fixes-cancel">Cancel</button></div></div></div>';
+      '<div class="refusal" id="fixes-refusal"></div><div class="pop-btns"><button id="btn-fixes-ok">Use</button> <button id="btn-fixes-cancel">Cancel</button></div></div></div>';
   }
   /* askPop(what, text, okWord): a yes or no question */
   function askPop(what, text, okWord) {
@@ -84,15 +84,15 @@ const RENDER_POP = (function () {
         (id ? '<b>' + esc(id) + '</b>: ' : '') + esc(m.caption) + '</span>' + btn + '</div>';
     };
     const free = have.filter(h => onStep.indexOf(h.id) < 0);
-    return '<div class="pop-back" id="pic-back"><div class="pop pic-pop" id="pic-pop" role="dialog" aria-modal="true"><div class="pop-what" id="pic-what">Add a picture to step ' + esc(stepNo) + '</div>' +
+    return '<div class="pop-back" id="pic-back"><div class="pop pic-pop" id="pic-pop" role="dialog" aria-modal="true"><div class="pop-what" id="pic-what">Add picture to step ' + esc(stepNo) + '</div>' +
       '<div class="pic-sec"><b>Made for this step</b> <span class="muted">(from the 3D model and the drawings)</span>' +
       (made.length ? made.map(row).join('') : '<p class="muted" id="pic-none">None made for this step.</p>') + '</div>' +
       '<div class="pic-sec"><b>A picture this SOP has</b><div class="pic-line">' +
-      (free.length ? '<select id="pic-have">' + free.map(h => '<option value="' + esc(h.id) + '">' + esc(h.caption) + '</option>').join('') + '</select> <button id="btn-pic-use">Use on this step</button>'
+      (free.length ? '<select id="pic-have">' + free.map(h => '<option value="' + esc(h.id) + '">' + esc(h.caption) + '</option>').join('') + '</select> <button id="btn-pic-use">Use</button>'
         : '<span class="muted">Every picture of this SOP is on this step.</span>') + '</div></div>' +
-      '<div class="pic-sec"><b>A picture file (.png or .jpg)</b><div class="pic-line"><button id="btn-pic-file">Choose the file</button> <span id="pic-file-name" class="muted"></span></div>' +
+      '<div class="pic-sec"><b>A picture file (.png or .jpg)</b><div class="pic-line"><button id="btn-pic-file">Open file</button> <span id="pic-file-name" class="muted"></span></div>' +
       '<label>Caption <input id="pic-caption" maxlength="120"></label><div class="note">What the picture shows, in simple words. Example: Nipple, coupling and end plug on the RHS wall.</div>' +
-      '<div class="pic-line"><button id="btn-pic-file-add" disabled>Add this picture</button></div></div>' +
+      '<div class="pic-line"><button id="btn-pic-file-add" disabled>Use</button></div></div>' +
       '<div class="refusal" id="pic-refusal"></div><div class="pop-btns"><button id="btn-pic-close">Close</button></div></div></div>';
   }
 

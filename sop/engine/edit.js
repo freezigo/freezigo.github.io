@@ -148,6 +148,30 @@ const ENGINE_EDIT = (function () {
     return editStep(step, { action_gu: T.guChecked(step.action_gu) }, ctx, sopSteps);
   }
 
+  /* checkGujaratiSection(steps, sec, ctx) → { refusals } or { refusals: null, steps, section, history } (build 76b, spec/example_forms_76b.md
+     part 7): "(draft)" taken off every draft Gujarati line of the section, its name first, then its steps in order; one History row each.
+     steps = the steps of the revision (only those of sec.section are read); section = the section row when its name was a draft, else null */
+  function checkGujaratiSection(steps, sec, ctx) {
+    checkCtx(ctx, 'checkGujaratiSection');
+    if (!sec || !isInt(sec.section)) { fail('checkGujaratiSection', 'the section row is missing'); }
+    const drafts = (steps || []).filter(s => s.section === sec.section && T.guDraft(s.action_gu)).slice().sort((a, b) => a.seq - b.seq);
+    const nameDraft = T.guDraft(sec.name_gu);
+    if (!drafts.length && !nameDraft) { return { refusals: [{ field: 'form', message: 'Section ' + sec.section + ' has no draft Gujarati line.' }] }; }
+    if (empty(ctx.reason)) { return { refusals: [{ field: 'reason', message: 'Reason for change is empty' }] }; }
+    let history = [], section = null;
+    if (nameDraft) {
+      section = Object.assign({}, sec, { name_gu: T.guChecked(sec.name_gu) });
+      history = historyRows({ table: 'sections', row_id: sec.sop_id + ' ' + sec.rev + ' ' + sec.section, sop_id: sec.sop_id, rev: sec.rev, old: sec, new: section,
+        fields: ['name_gu'], ctx: ctx, after: history });
+    }
+    const out = drafts.map(function (s) {
+      const next = Object.assign({}, s, { action_gu: T.guChecked(s.action_gu) });
+      history = historyRows({ table: 'steps', row_id: s.key, sop_id: s.sop_id, rev: s.rev, old: s, new: next, fields: ['action_gu'], ctx: ctx, after: history });
+      return next;
+    });
+    return { refusals: null, steps: out, section: section, history: history };
+  }
+
   /* historyRows({ table, row_id, sop_id, rev, old, new, fields, ctx, after }) → after plus one row per changed field, ids continuing */
   function historyRows(spec) {
     checkCtx(spec.ctx, 'historyRows');
@@ -190,7 +214,9 @@ const ENGINE_EDIT = (function () {
     sections: ['needs_note', 'ends_with', 'max_wait', 'restart_step', 'manpower'],
     values_needed: ['step_text', 'value_needed'],
     sops: ['who_does_it', 'input_from', 'output_to'],
-    sop_revisions: ['purpose', 'scope', 'process_flow', 'how_to_use', 'setup_rule', 'hold_points']
+    /* build 76c (spec/example_words_76c.md part 3): Scope, Process flow, Set-up rule and Hold points are filled by the Builder from the
+       steps, so a renumber cannot leave them behind: no text to check */
+    sop_revisions: ['purpose', 'how_to_use']
   };
   const isText = (table, field) => !!TEXT_FIELDS[table] && TEXT_FIELDS[table].indexOf(field) >= 0;
 
@@ -219,6 +245,6 @@ const ENGINE_EDIT = (function () {
       field: spec.field, old_value: t, new_value: t, reason: 'Text checked: kept as it is' }];
   }
 
-  return { checkStep, editStep, historyRows, draftStep, giveValue, editVnText, keepText, checkGujarati, asText, coerce, derive, checkCtx, LABEL, TEXT_FIELDS, FIXED };
+  return { checkStep, editStep, historyRows, draftStep, giveValue, editVnText, keepText, checkGujarati, checkGujaratiSection, asText, coerce, derive, checkCtx, LABEL, TEXT_FIELDS, FIXED };
 })();
 if (typeof module !== 'undefined') module.exports = ENGINE_EDIT;

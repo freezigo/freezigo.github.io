@@ -101,6 +101,24 @@ const APP_LISTS = (function () {
     }
   }
 
+  /* build 76b (spec/example_forms_76b.md part 7): "Gujarati checked: section 9 (6 lines)" on the Steps view; done(r, ctx) writes and redraws */
+  function wireGuSection(area, done) {
+    for (const b of area.querySelectorAll('.btn-gu-section')) {
+      b.onclick = () => guard('ui checkGujaratiSection', function () {
+        const n = Number(b.dataset.section);
+        return APP_REASON.ask('Gujarati checked: section ' + n, async function (reason, dry) {
+          const ctx = { who: state.editor, now: APP.nowIso(), next_hist_id: await STORE.nextId('history', 'hist_id'), reason: reason };
+          const r = ENGINE_CHART.checkGujaratiSection({ tables: state.tables, sop_id: sopId(), section: n, ctx: ctx });
+          if (r.refusals) { return r.refusals; }
+          if (dry) { return null; }
+          log('engine → ui', 'checkGujaratiSection ' + n + ': ' + r.new_history.length + ' lines');
+          await done(r, ctx);
+          return null;
+        }, refs => { b.insertAdjacentHTML('afterend', '<span class="refusal"> ' + RENDER.esc(refs.map(x => x.message).join(' · ')) + '</span>'); });
+      });
+    }
+  }
+
   /* wire(body): the buttons of the tab just drawn */
   function wire(body) {
     if ($('btn-header-edit')) { $('btn-header-edit').onclick = () => guard('ui headerForm', openHeader); }
@@ -111,5 +129,5 @@ const APP_LISTS = (function () {
     for (const b of body.querySelectorAll('.btn-row-remove')) { b.onclick = () => guard('ui removeRow', () => removeRow(b.dataset.table, b.dataset.key)); }
   }
 
-  return { wire, wireGu, openHeader, openRow, removeRow };
+  return { wire, wireGu, wireGuSection, openHeader, openRow, removeRow };
 })();

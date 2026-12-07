@@ -101,7 +101,7 @@ const APP_PHOTOS = (function () {
         if (b.dataset.kind === 'OK') { return pick(box, 'OK', null); }
         const defects = state.tables.defects || [];
         slot.innerHTML = '<label>The defect it shows <select class="photo-defect"><option value="">choose</option>' + defects.map(d => '<option value="' + esc(d.code) + '">' + esc(d.code + ' ' + d.name) + '</option>').join('') +
-          '</select></label> <button class="btn-photo-pick">Choose the photo</button>';
+          '</select></label> <button class="btn-photo-pick">Use</button>';
         slot.querySelector('.btn-photo-pick').onclick = () => APP.guard('ui photoPick', () => pick(box, 'BAD', slot.querySelector('.photo-defect').value));
         return null;
       });

@@ -41,7 +41,7 @@ const APP_PICTURES = (function () {
     const onStep = have.filter(h => named(st, h.picture_id)).map(h => h.picture_id);
     close();
     document.body.insertAdjacentHTML('beforeend', RENDER_POP.picturePop(st.step_no, made, have.map(h => ({ id: h.picture_id, caption: h.caption })), onStep));
-    console.log('[ui] Add a picture to step ' + st.step_no + ': ' + made.length + ' made for it, ' + have.length + ' in the SOP');
+    console.log('[ui] Add picture to step ' + st.step_no + ': ' + made.length + ' made for it, ' + have.length + ' in the SOP');
     for (const t of $('pic-pop').querySelectorAll('.pic-thumb')) {
       const m = made[Number(t.dataset.i)];
       if (!m || !m.path) { t.innerHTML = ''; continue; }
@@ -68,7 +68,7 @@ const APP_PICTURES = (function () {
         const m = made[Number(b.dataset.i)];
         const id = m.use || m.added_as;
         if (id) { return run('Add ' + id + ' to step ' + st.step_no, { picture_id: id }); }
-        return run('Add a picture to step ' + st.step_no, { caption: m.caption, upload_name: m.file },
+        return run('Add picture to step ' + st.step_no, { caption: m.caption, upload_name: m.file },
           async () => (await fetch(await STORE.fileURL(m.path))).blob());
       });
     }
@@ -86,7 +86,7 @@ const APP_PICTURES = (function () {
     });
     $('btn-pic-file-add').onclick = () => guard('ui addPictureFile', function () {
       if (!picked) { return null; }
-      return run('Add a picture to step ' + st.step_no, { caption: $('pic-caption').value, upload_name: picked.name }, async () => picked);
+      return run('Add picture to step ' + st.step_no, { caption: $('pic-caption').value, upload_name: picked.name }, async () => picked);
     });
     $('btn-pic-close').onclick = close;
     $('pic-back').onkeydown = e => { if (e.key === 'Escape' && !$('pop-back')) { e.preventDefault(); close(); } };

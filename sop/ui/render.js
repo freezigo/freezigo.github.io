@@ -164,9 +164,9 @@ const RENDER = (function () {
     }
     const menu = (view.line && view.line.menu) || [];
     if (menu.indexOf('another-copy') >= 0) {
-      h += '<div class="tm-sep"></div><button class="tm-act" id="tm-copy" role="menuitem" title="Save a copy of this SOP under a name; this SOP stays as it is">Another copy</button>';
+      h += '<div class="tm-sep"></div><button class="tm-act" id="tm-copy" role="menuitem" title="Save a copy of this SOP under a name; this SOP stays as it is">Copy</button>';
     }
-    if (menu.indexOf('delete-copy') >= 0) { h += '<div class="tm-gap"></div><button class="tm-act danger" id="btn-copy-delete" role="menuitem">Delete this copy</button>'; }
+    if (menu.indexOf('delete-copy') >= 0) { h += '<div class="tm-gap"></div><button class="tm-act danger" id="btn-copy-delete" role="menuitem">Delete my copy</button>'; }
     return h + '</div></span>';
   }
   /* undoButton(plan): Undo my last change (build 70, spec/example_job1_70.md part 3) for the top bar's slot, so the SOP line keeps one
@@ -181,15 +181,19 @@ const RENDER = (function () {
      row opens the header form at its field (data-field) where the header can be changed (view.hdr_edit) */
   function headerTab(view) {
     const sop = view.sop, rev = view.rev || {};
-    const rows = [['Title', sop.title, 'title'], ['Product', sop.product, 'product'], ['Level', sop.level, 'level'], ['Who does it', sop.who_does_it, 'who_does_it'],
+    /* build 76c (spec/example_words_76c.md part 3): five rows the Builder fills (read only, no data-field) and Who does it filled when empty */
+    const ab = view.about || {};
+    const filled = t => (t ? lines(t) + ' <span class="muted filled-tag" title="The Builder writes this from the sections and steps">· from the steps</span>' : show(null));
+    const rows = [['Title', sop.title, 'title'], ['Product', sop.product, 'product'], ['Level', sop.level, 'level'],
+      ab.who_filled ? ['Who does it', lines(ab.who_does_it) + ' <span class="muted filled-tag" title="Empty: the Builder shows the Skilled and Helper of each section">· from the sections</span>', 'who_does_it', 'raw'] : ['Who does it', sop.who_does_it, 'who_does_it'],
       ['Input from', sop.input_from, 'input_from'], ['Output to', sop.output_to, 'output_to'], ['Type', ENGINE_LINE.typeWord(sop.sop_type), null],
-      ['Output serial tracked', yn(sop.output_serial_tracked), 'output_serial_tracked'], ['Hold points', rev.hold_points, 'hold_points'], ['Est min total', rev.est_min_total, 'est_min_total'],
+      ['Output serial tracked', yn(sop.output_serial_tracked), 'output_serial_tracked'], ['Hold points', filled(ab.hold_points), null, 'raw'], ['Est min total', filled(ab.est_min_text), null, 'raw'],
       ['Prepared by', rev.prepared_by, null],
       ['Checked by', show(rev.checked_by) + ' <span class="muted">Checked date:</span> ' + show(rev.checked_date), null, 'raw'],
       ['Approved by', show(rev.approved_by) + ' <span class="muted">Approved date:</span> ' + show(rev.approved_date), null, 'raw']];
     if (view.rev) {
-      rows.push(['Revision date', rev.rev_date, null], ['Purpose', rev.purpose, 'purpose'], ['Scope', rev.scope, 'scope'], ['Process flow', rev.process_flow, 'process_flow'],
-        ['Reference drawings', rev.reference_drawings, 'reference_drawings'], ['How to use', rev.how_to_use, 'how_to_use'], ['Set-up rule', rev.setup_rule, 'setup_rule'],
+      rows.push(['Revision date', rev.rev_date, null], ['Purpose', rev.purpose, 'purpose'], ['Scope', filled(ab.scope), null, 'raw'], ['Process flow', filled(ab.process_flow), null, 'raw'],
+        ['Reference drawings', rev.reference_drawings, 'reference_drawings'], ['How to use', rev.how_to_use, 'how_to_use'], ['Set-up rule', filled(ab.setup_rule), null, 'raw'],
         ['Revision note', rev.revision_note, 'revision_note'], ['Release note', rev.release_note, null]);
     }
     const FIRST = ENGINE_LINE.HEADER_FIRST;
@@ -208,7 +212,7 @@ const RENDER = (function () {
         (rev.status === 'Released' ? ' and stays on the floor until the new revision is released' : '') + '. In the new draft no change asks a reason: the revision note is the reason.</span>' +
         '<div class="f"><label for="nr-note">Revision note</label><div class="v"><input id="nr-note" size="60">' +
         '<div class="note">What changes in the new revision and why; written to the revision history. Example: Datum of 9.5 given by Divyal.</div><div class="refusal" data-for="note"></div></div></div>' +
-        '<div class="f"><label></label><div class="v"><button id="btn-new-rev">Make the new revision</button><div class="refusal" data-for="form"></div></div></div></div>';
+        '<div class="f"><label></label><div class="v"><button id="btn-new-rev">Create revision</button><div class="refusal" data-for="form"></div></div></div></div>';
       h += copiesDoor(view);
     }
     return h;
@@ -257,7 +261,7 @@ const RENDER = (function () {
      only when not zero, a red count of the rows that stop the release and an amber count of the rows with no Gujarati line; the
      section view opens under it */
   function sectionsTab(view) {
-    if (!view.sections.length) { return '<p class="empty">' + (view.rev ? '(no sections yet: add the first on the Flow tab, ＋ Add, then Add a section at the end)' : '(no sections: this SOP has no revision yet)') + '</p>'; }
+    if (!view.sections.length) { return '<p class="empty">' + (view.rev ? '(no sections yet: add the first on the Flow tab, Add ▾, then Add section)' : '(no sections: this SOP has no revision yet)') + '</p>'; }
     let h = '<p class="section-btns">';
     for (const s of view.sections) {
       h += '<button class="section-btn" data-section="' + esc(s.section) + '">' + esc(s.section) + ' ' + esc(s.name) +

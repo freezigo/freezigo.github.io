@@ -23,6 +23,8 @@ const ENGINE = (function () {
   const SY = (typeof ENGINE_SYNC !== 'undefined') ? ENGINE_SYNC : require('./sync.js');
   const RT = (typeof ENGINE_RIGHTS !== 'undefined') ? ENGINE_RIGHTS : require('./rights.js');
   const CA = (typeof ENGINE_CARDS !== 'undefined') ? ENGINE_CARDS : require('./cards.js');
+  const AB = (typeof ENGINE_ABOUT !== 'undefined') ? ENGINE_ABOUT : require('./about.js');
+  const VM = (typeof ENGINE_VN_MERGE !== 'undefined') ? ENGINE_VN_MERGE : require('./vn_merge.js');
   /* build 45: how many main changes wait for a copy (example_copy_sync.md part 5.2); 0 for a good version. Build 72: through
      engine/main_sync.js pendingCount (not the ones the copy has already); looked up when called, as main_sync.js needs this file */
   const waiting = function (t, sop) {
@@ -165,6 +167,8 @@ const ENGINE = (function () {
     const forRev = name => (rev ? SEL.rowsOf(t, name, sop.sop_id, sop.current_rev) : []);
     return {
       sop: sop, rev: rev, steps_count: SEL.stepCount(steps).steps, sections: sectionRows,
+      /* build 76c (spec/example_words_76c.md parts 2 and 3): the About fields the Builder fills; the Values Needed rows that ask an older row's ask */
+      about: rev ? AB.aboutFilled(sop, rev, sections, steps) : null, vn_same: VM.vnSameAs(vnAll),
       /* build 36 (example_release.md part 8.1): draft mode, and the revision still on the floor while a newer one is not released */
       draft_mode: rev ? !MN.reasonAsked(rev) : false, floor_rev: rev ? R.floorRev(SEL.revisionsOf(t, sop.sop_id), sop) : null,
       vn: { open: counts.open, given: counts.given, rows: vnRows, owner: CP.isCopy(sop) ? sop.copy_of : sop.sop_id,
@@ -289,6 +293,26 @@ const ENGINE = (function () {
     const r = E.checkGujarati(step, input.ctx, sopSteps);
     if (r.refusals) { return { refusals: r.refusals }; }
     return afterChange(t, sop, revision, sopSteps.map(s => (s.key === step.key ? r.step : s)), r.history, input.ctx);
+  }
+
+  /* checkGujaratiSection({ tables, sop_id, rev, section, ctx }) → { refusals } or the tables to write (build 76b, spec/example_forms_76b.md
+     part 7): "(draft)" taken off every draft Gujarati line of a section, its name and its steps */
+  function checkGujaratiSection(input) {
+    need(input, ['tables', 'sop_id', 'rev', 'section', 'ctx'], 'checkGujaratiSection');
+    const t = input.tables;
+    const sop = SEL.sopOf(t, input.sop_id);
+    const revision = SEL.revisionOf(t, input.sop_id, input.rev);
+    const sopSteps = SEL.stepsOf(t, input.sop_id, input.rev);
+    const sec = SEL.sectionsOf(t, input.sop_id, input.rev).find(s => s.section === Number(input.section));
+    if (!sec) { throw new Error('engine.checkGujaratiSection: ' + input.sop_id + ' ' + input.rev + ' has no section ' + input.section); }
+    const r = E.checkGujaratiSection(sopSteps, sec, input.ctx);
+    if (r.refusals) { return { refusals: r.refusals }; }
+    const byKey = {};
+    for (const s of r.steps) { byKey[s.key] = s; }
+    const out = afterChange(t, sop, revision, sopSteps.map(s => byKey[s.key] || s), r.history, input.ctx);
+    if (out.refusals) { return out; }
+    if (r.section) { out.tables.sections = SEL.mergeRows(t.sections, [r.section], ['sop_id', 'rev', 'section']); }
+    return out;
   }
 
   /* addStep({ tables, sop_id, rev, section, after_key }) → { draft, key_rule, before_key, after_key }; nothing is saved yet */
@@ -438,6 +462,17 @@ const ENGINE = (function () {
     const sections = sop && sop.current_rev ? SEL.sectionsOf(t, sop.sop_id, sop.current_rev) : [];
     return { refusals: null, new_history: r.history, links: L.vnLinks(r.vn, steps, sections),
       tables: { values_needed: SEL.mergeRows(t.values_needed, [r.vn], ['vn_id']), history: t.history.concat(r.history) } };
+  }
+
+  /* mergeValues({ tables, keep, drop, ctx }) → { refusals } or { refusals: null, new_history, tables }: build 76c (example_words_76c.md part 2),
+     the newer row of an ask asked twice goes into the older; Values Needed rows of one SOP, no revision (as giveValue) */
+  function mergeValues(input) {
+    need(input, ['tables', 'keep', 'drop', 'ctx'], 'mergeValues');
+    const t = input.tables;
+    const r = VM.vnMerge(t.values_needed, input.keep, input.drop, input.ctx);
+    if (r.refusals) { return { refusals: r.refusals }; }
+    return { refusals: null, new_history: r.history,
+      tables: { values_needed: SEL.mergeRows(t.values_needed.filter(v => v.vn_id !== r.drop), [r.keep], ['vn_id']), history: t.history.concat(r.history) } };
   }
 
   /* newRevision({ tables, sop_id, ctx, note }) → { refusals } or { refusals: null, rev, new_history, tables } */
@@ -595,6 +630,8 @@ const ENGINE = (function () {
     const copy = CP.copyInfo(t, sop.sop_id);
     return {
       sop: sop, rev: rev, made_on: input.made_on,
+      /* build 76c: the five About fields and Who does it as the Builder fills them (example_words_76c.md part 3) */
+      about: AB.aboutFilled(sop, rev, sections, steps),
       /* build 39: a copy prints for review only (the band on top), with the revision history of its good version */
       copy: copy, copy_band: copy ? 'COPY "' + copy.name + '" of ' + copy.of + ': for review only, never for the floor.' : null,
       revision_history: SEL.rowsOf(t, 'revision_history', copy ? copy.of : sop.sop_id),
@@ -605,7 +642,7 @@ const ENGINE = (function () {
   }
 
   return { sopList: sopList, sopCards: sopCards, todayCounts: todayCounts, setCardPhoto: setCardPhoto, sopView: sopView, sectionView: sectionView, saveStep: saveStep, addStep: addStep, saveNewStep: saveNewStep,
-    clubSteps: clubSteps, splitStep: splitStep, moveStep: moveStep, checkGujarati: checkGujarati, photoRef: photoRef, insertProcess: insertProcess, reviseLinked: reviseLinked, giveValue: giveValue, newRevision: newRevision, compare: compare,
+    clubSteps: clubSteps, splitStep: splitStep, moveStep: moveStep, checkGujarati: checkGujarati, checkGujaratiSection: checkGujaratiSection, photoRef: photoRef, insertProcess: insertProcess, reviseLinked: reviseLinked, giveValue: giveValue, mergeValues: mergeValues, newRevision: newRevision, compare: compare,
     signRevision: signRevision, logWalk: logWalk, releaseRevision: releaseRevision, floorView: floorView, textsOf: textsOf,
     saveCopy: saveCopy, compareCopy: compareCopy, promoteCopy: promoteCopy, deleteCopy: deleteCopy, COPY_LOCK: COPY_LOCK };
 })();
