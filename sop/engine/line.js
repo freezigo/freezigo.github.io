@@ -69,8 +69,9 @@ const ENGINE_LINE = (function () {
   }
 
   /* sopLine(input) → the words of the SOP line (plan 4.6, rule 6: a fact once):
-     { main_id, label, facts, door, ro, changes, details, actions, menu, requests, asks }; build 77: input.requests (waiting), input.asks (not
-     sent) and input.ask (a main SOP that takes requests).
+     { main_id, label, facts, door, ro, changes, details, actions, menu, requests, asks, live }; build 77: input.requests (waiting), input.asks (not
+     sent) and input.ask (a main SOP that takes requests); build 77b: input.live (the live edits waiting) and input.live_ok (a main SOP whose
+     revision is on the floor takes live edits).
      input = { sop, rev, copy (ENGINE_COPIES.copyInfo or null), rights (ENGINE_RIGHTS.rightsOf, ENGINE_ONLINE.viewRights, or null in the
      test seam), release (the SOP view's release or null), draft_mode, floor_rev, main_changes, online, editing, who }.
      label: a copy's "Samrat 13.11.26" (null for a main SOP); facts: the words after the ID or label; door: the fact that opens the
@@ -90,8 +91,10 @@ const ENGINE_LINE = (function () {
     /* build 77 (spec/example_requests_77.md part 8): the requests waiting (the orange door to the Requests tab) and the values asked and not
        sent (Final change) on a main SOP */
     const nReq = isCp ? 0 : Number(input.requests) || 0, nAsk = isCp ? 0 : Number(input.asks) || 0;
+    /* build 77b (spec/example_live_77b.md part 6): the live edits waiting (the orange door) on a main SOP whose revision is on the floor */
+    const nLive = isCp ? 0 : Number(input.live) || 0;
     const out = { main_id: mainId, label: null, facts: [], door: null, ro: null, changes: null, details: [], actions: [], menu: [],
-      requests: nReq ? nReq + (nReq === 1 ? ' request' : ' requests') : null, asks: nAsk };
+      requests: nReq ? nReq + (nReq === 1 ? ' request' : ' requests') : null, asks: nAsk, live: nLive ? nLive + (nLive === 1 ? ' live edit to accept' : ' live edits to accept') : null };
     if (isCp) {
       out.label = owner ? copyLabel(owner, copy.saved_at) : String(copy.name);
       out.facts.push(view ? (same(owner, input.who) ? 'your copy' : (owner ? owner + '\'s copy' : 'copy'))
@@ -111,7 +114,8 @@ const ENGINE_LINE = (function () {
         out.facts.push(out.door);
       }
       if (!isCp && input.floor_rev) { out.facts.push(input.floor_rev.rev + ' on the floor'); }
-      if (!isCp && (kind === 'good' || view)) { out.ro = 'Read only: main SOP'; }
+      /* build 77b (FOUND NOT FIXED of 9 Dec (1), guess 67): a main SOP that takes requests or live edits says how it changes; else it reads */
+      if (!isCp && (kind === 'good' || view)) { out.ro = !view && input.ask ? 'Main SOP · changes go as requests' : (!view && input.live_ok ? 'Main SOP · values change live' : 'Read only: main SOP'); }
       /* the test seam (no rights): a Released or Superseded revision is read only (ENGINE_RELEASE.lockText) */
       if (!isCp && !rt && closed) { out.ro = 'Read only: ' + rev.rev + ' ' + rev.status; }
     }
@@ -128,8 +132,9 @@ const ENGINE_LINE = (function () {
       d.push('A copy never goes to the floor; ' + mainId + ' does not change while you edit the copy.');
       if ((copy.since || []).length) { d.push('Since this copy was saved: ' + copy.since.map(x => x.line).join('; ') + '.'); }
     } else if (rev && kind === 'good') {
-      d.push('The main SOP changes through a copy: Edit in my copy makes or opens your copy; Make this the good version on the copy\'s About tab brings it back.');
+      /* build 77b (guess 68): the line "The main SOP changes through a copy: ..." went: its values change as requests (77) or live (77b) */
       if (input.ask) { d.push('Request a change: right-click a row; Final change, then Send.'); }
+      if (input.live_ok) { d.push('Live edits: right-click Target, a tag, a Gujarati line, Est min, Skilled or Helper; the change is live at once and Raj or Samrat accepts it on the Requests tab.'); }
     }
     if (rev && !isCp && !rt && CLOSED.indexOf(rev.status) >= 0) { d.push(rev.rev + ' is ' + rev.status + ': make a new revision on the About tab to change it.'); }
     if (kind === 'other copy') { d.push('Only ' + (rt.owner || owner) + ' changes this copy. To work on it: ☰ All tabs, Another copy.'); }

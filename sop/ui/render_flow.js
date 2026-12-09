@@ -187,9 +187,12 @@ const RENDER_FLOW = (function () {
   }
   /* ctxMenu(m): a right-click menu (part 17.1); m = ENGINE_MENUS.menuFor(...); m.line = why an item is missing (the step card, part 20) */
   function ctxMenu(m) {
-    return '<div class="ctx-menu" id="ctx-menu" role="menu"><div class="ctx-title">' + esc(m.title) + '</div>' +
+    const lock = m.lock ? '<div class="ctx-lock">' + esc(m.lock) + '</div>' : '';
+    /* build 77b (claude/ui_live_edit_77.md part 2): a lock line with items (the floor line above Edit Target) comes first */
+    const first = !!lock && m.items.length > 0;
+    return '<div class="ctx-menu" id="ctx-menu" role="menu"><div class="ctx-title">' + esc(m.title) + '</div>' + (first ? lock : '') +
       m.items.map(i => '<button class="ctx-item" role="menuitem" data-act="' + esc(i.act) + '">' + esc(i.label) + '</button>').join('') +
-      (m.line ? '<div class="ctx-line">' + esc(m.line) + '</div>' : '') + (m.lock ? '<div class="ctx-lock">' + esc(m.lock) + '</div>' : '') + '</div>';
+      (m.line ? '<div class="ctx-line">' + esc(m.line) + '</div>' : '') + (first ? '' : lock) + '</div>';
   }
   /* flowTab(v, ui, counts): the toolbar, the tiles and the three columns; the middle and the right column
      are filled by APP_STEPS; counts as tiles() */

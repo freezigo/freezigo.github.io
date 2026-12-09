@@ -12,6 +12,7 @@ const ENGINE_CARDS = (function () {
   const R = (typeof ENGINE_RELEASE !== 'undefined') ? ENGINE_RELEASE : require('./release.js');
   /* build 77: the requests (spec/example_requests_77.md part 8), looked up when called */
   const REQ = () => ((typeof ENGINE_REQUESTS !== 'undefined') ? ENGINE_REQUESTS : require('./requests.js'));
+  const LIVE = () => ((typeof ENGINE_LIVE !== 'undefined') ? ENGINE_LIVE : require('./live.js'));   /* build 77b */
   const CFG = () => ((typeof CONFIG !== 'undefined') ? CONFIG : require('../config.js'));
   function fail(place, msg) { throw new Error('engine.' + place + ': ' + msg); }
   const empty = T.empty;
@@ -61,7 +62,8 @@ const ENGINE_CARDS = (function () {
           card_photo: photo, photo_found: !!photo && have.has(dir + '/' + photo),
           steps: SEL.stepCount(SEL.stepsOf(t, s.sop_id, s.current_rev)).steps,
           vn_open: (t.values_needed || []).filter(v => v.sop_id === s.sop_id && empty(v.value)).length, copy_rows: copies,
-          requests: REQ().requestCounts(t, s.sop_id).waiting };   /* build 77: the requests waiting, orange on the card */
+          requests: REQ().requestCounts(t, s.sop_id).waiting,   /* build 77: the requests waiting, orange on the card */
+          live: LIVE().liveCounts(t, s.sop_id).live };   /* build 77b: the live edits waiting */
       });
       return { code: code, cards: cards, listed: mine.filter(s => s.status !== 'Retired' && empty(s.current_rev)).map(line),
         retired: mine.filter(s => s.status === 'Retired').map(line) };
@@ -140,6 +142,9 @@ const ENGINE_CARDS = (function () {
     /* build 77 (spec/example_requests_77.md part 8): To accept after To approve; Sent, waiting and Declined (now given) after Notes for me */
     const req = REQ().todayRequests(t, me, now);
     for (const x of req.filter(x => x.kind === 'accept')) { out.push(x); }
+    /* build 77b (spec/example_live_77b.md part 6): Live edits to accept after To accept; Live, waiting after Sent, waiting */
+    const lv = LIVE().todayLive(t, me);
+    for (const x of lv.filter(x => x.kind === 'live_accept')) { out.push(x); }
     const named = new RegExp('(^|[^A-Za-z])' + who.replace(/[^a-z0-9]/g, '') + '([^A-Za-z]|$)', 'i');
     const mineToo = t.sops.filter(s => !empty(s.current_rev) && (!CP.isCopy(s) ? s.status !== 'Retired' : first(RT.ownerOf(t, s.sop_id)) === who));
     add('notes', 'Notes for me', mineToo.map(function (s) {
@@ -147,6 +152,7 @@ const ENGINE_CARDS = (function () {
       return { sop_id: s.sop_id, title: CP.isCopy(s) ? s.copy_name : s.title, count: n, tab: 'flow', section: null, key: null };
     }).filter(l => l.count));
     for (const x of req.filter(x => x.kind !== 'accept')) { out.push(x); }
+    for (const x of lv.filter(x => x.kind !== 'live_accept')) { out.push(x); }
     return out;
   }
 

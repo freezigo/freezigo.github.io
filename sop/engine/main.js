@@ -26,6 +26,7 @@ const ENGINE = (function () {
   const AB = (typeof ENGINE_ABOUT !== 'undefined') ? ENGINE_ABOUT : require('./about.js');
   const VM = (typeof ENGINE_VN_MERGE !== 'undefined') ? ENGINE_VN_MERGE : require('./vn_merge.js');
   const RQ = (typeof ENGINE_REQUESTS !== 'undefined') ? ENGINE_REQUESTS : require('./requests.js');
+  const LV = (typeof ENGINE_LIVE !== 'undefined') ? ENGINE_LIVE : require('./live.js');
   /* build 45: how many main changes wait for a copy (example_copy_sync.md part 5.2); 0 for a good version. Build 72: through
      engine/main_sync.js pendingCount (not the ones the copy has already); looked up when called, as main_sync.js needs this file */
   const waiting = function (t, sop) {
@@ -172,6 +173,8 @@ const ENGINE = (function () {
       about: rev ? AB.aboutFilled(sop, rev, sections, steps) : null, vn_same: VM.vnSameAs(vnAll),
       /* build 77 (spec/example_requests_77.md parts 2 and 8): whether a request is asked here, and the requests waiting */
       ask_open: RQ.askOpen(t, sop.sop_id), requests: RQ.requestCounts(t, sop.sop_id),
+      /* build 77b (spec/example_live_77b.md): whether a live edit is made here (the revision on the floor), and the live edits waiting */
+      live_open: LV.liveOpen(t, sop.sop_id), live: LV.liveCounts(t, sop.sop_id),
       /* build 36 (example_release.md part 8.1): draft mode, and the revision still on the floor while a newer one is not released */
       draft_mode: rev ? !MN.reasonAsked(rev) : false, floor_rev: rev ? R.floorRev(SEL.revisionsOf(t, sop.sop_id), sop) : null,
       vn: { open: counts.open, given: counts.given, rows: vnRows, owner: CP.isCopy(sop) ? sop.copy_of : sop.sop_id,
@@ -631,6 +634,8 @@ const ENGINE = (function () {
     const forRev = name => SEL.rowsOf(t, name, sop.sop_id, input.rev);
     const pictures = forRev('pictures');
     const copy = CP.copyInfo(t, sop.sop_id);
+    /* build 77b: the fields with a live edit waiting, tagged "(live, to accept)" on the revision on the floor */
+    const lv = !copy && rev.status === 'Released' && sop.current_rev === input.rev ? LV.liveFieldsNow(t, sop.sop_id) : { steps: {}, sections: {} };
     return {
       sop: sop, rev: rev, made_on: input.made_on,
       /* build 76c: the five About fields and Who does it as the Builder fills them (example_words_76c.md part 3) */
@@ -639,7 +644,7 @@ const ENGINE = (function () {
       copy: copy, copy_band: copy ? 'COPY "' + copy.name + '" of ' + copy.of + ': for review only, never for the floor.' : null,
       revision_history: SEL.rowsOf(t, 'revision_history', copy ? copy.of : sop.sop_id),
       safety_items: forRev('safety_items'), materials: forRev('materials'), tools: forRev('tools'), pictures: pictures,
-      sections: sections.map(sec => Object.assign({}, sec, { steps: SEL.stepsInSection(steps, sec.section).map(s => FL.floorStep(s, pictures)) })),
+      sections: sections.map(sec => Object.assign({}, sec, { live_fields: lv.sections[String(sec.section)] || [], steps: SEL.stepsInSection(steps, sec.section).map(s => FL.floorStep(s, pictures, lv.steps[s.key] || [])) })),
       record_sheet: L.recordSheetRows(steps, sections)
     };
   }

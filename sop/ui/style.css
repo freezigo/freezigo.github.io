@@ -697,6 +697,10 @@ tr.step-row.lit > td { background: #fff3b0 !important; transition: background 0.
 .row-btns .btn-edit { font-size: revert; margin-left: 0; }
 /* build 77 (spec/example_requests_77.md parts 3 to 6): the requests. Orange = a change asked or waiting (as the notes' orange of build 66) */
 .ask-mark { display: inline-block; margin-left: 4px; padding: 0 4px; border-radius: 3px; background: #ea580c; color: #fff; font-size: 12px; font-weight: bold; cursor: help; }
+/* build 77b: a live edit's mark; grey for a day after a Decline; the old value struck through on the card row */
+.ask-mark.grey { background: #6b7280; }
+.live-old { color: #9ca3af; margin-right: 4px; }
+.live-note { color: #fdba74; }
 .req-door { color: #fb923c; font-weight: bold; }
 .final-change-btn { border-color: #ea580c; color: #fdba74; }
 .card-req { display: inline-block; margin: 4px 0 0 6px; padding: 0 6px; border-radius: 4px; background: #ea580c; color: #fff; font-size: 12px; }

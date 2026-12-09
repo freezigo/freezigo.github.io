@@ -29,7 +29,8 @@ const RENDER_CARDS = (function () {
   function card(c, ui) {
     const open = !!ui.openCards[c.sop_id];
     const notes = (c.open_notes ? '<div class="st-notes-n card-notes">' + plural(c.open_notes, 'note open', 'notes open') + '</div>' : '') +
-      (c.requests ? '<div class="card-req">' + plural(c.requests, 'request', 'requests') + '</div>' : '');   /* build 77: the requests waiting, orange */
+      (c.requests ? '<div class="card-req">' + plural(c.requests, 'request', 'requests') + '</div>' : '') +   /* build 77: the requests waiting, orange */
+      (c.live ? '<div class="card-req card-live">' + plural(c.live, 'live edit', 'live edits') + '</div>' : '');   /* build 77b: the live edits waiting */
     return '<div class="sop-card' + (open ? ' open' : '') + (c.open_notes ? ' has-notes' : '') + '" data-sop="' + esc(c.sop_id) + '">' +
       '<div class="card-face" data-sop="' + esc(c.sop_id) + '" title="Click to show the main SOP and its copies">' + photo(c) +
       '<div class="card-words"><div class="card-title">' + esc(c.title || c.sop_id) + (c.on_hold ? ' <span class="badge hold">On hold</span>' : '') + '</div>' +

@@ -159,6 +159,13 @@ const ENGINE_FORMS = (function () {
     if (!every.length) { return { text: null, keys: [] }; }
     /* build 77 (spec/example_requests_77.md part 5.2): requests alone say what was sent or decided; an Accept says what it wrote */
     const req = every.filter(h => h.table === 'requests'), all = every.filter(h => h.table !== 'requests');
+    /* build 77b (spec/example_live_77b.md part 9): a live edit says "Live 9.5 · Max"; its Accept or Decline "Accepted 1 live edit" */
+    const liveN = (test, word) => { const k = req.filter(test).length; return k ? word + ' ' + k + (k === 1 ? ' live edit' : ' live edits') : null; };
+    const decided = liveN(h => h.field === 'status' && h.old_value === 'Live' && h.new_value === 'Accepted', 'Accepted') || liveN(h => h.field === 'status' && h.old_value === 'Live' && h.new_value === 'Declined', 'Declined');
+    if (decided && !req.some(h => h.field === 'row' && /^added: live edit/.test(String(h.new_value || '')))) {
+      return { text: decided, keys: all.filter(h => h.table === 'steps').map(h => h.row_id).filter((x, i, a) => a.indexOf(x) === i) };
+    }
+    const isLive = req.some(h => h.field === 'row' && /^added: live edit/.test(String(h.new_value || '')));
     if (!all.length) {
       const n = (test, word) => { const k = req.filter(test).length; return k ? word + ' ' + k + (k === 1 ? ' request' : ' requests') : null; };
       return { text: n(h => h.field === 'row', 'Sent') || n(h => h.field === 'status' && h.new_value === 'Declined', 'Declined') ||
@@ -190,7 +197,7 @@ const ENGINE_FORMS = (function () {
       name = groups.length + ' ' + (tablesOf.length === 1 ? (PLURAL[tablesOf[0]] || 'rows') : 'changes');
     }
     const shown = labels.slice(0, 3);
-    const text = 'Saved ' + name + (shown.length ? ' · ' + shown.join(', ') + (labels.length > 3 ? ' + ' + (labels.length - 3) : '') : '');
+    const text = (isLive ? 'Live ' : 'Saved ') + name + (shown.length ? ' · ' + shown.join(', ') + (labels.length > 3 ? ' + ' + (labels.length - 3) : '') : '');
     return { text: text, keys: keys };
   }
 

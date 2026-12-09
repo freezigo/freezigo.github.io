@@ -47,7 +47,7 @@ const APP_STEPS = (function () {
     }
     APP_FLOW.wireSvg($('steps-svg'), 'steps', sv);
     paintPicks();
-    if (!u.step) { $('step-area').innerHTML = RENDER_FLOW.sectionDetails(sv.section, state.secMore[sopId()]); APP_REQUESTS.marks($('step-area')); return; }   /* build 77: the marks */
+    if (!u.step) { $('step-area').innerHTML = RENDER_FLOW.sectionDetails(sv.section, state.secMore[sopId()]); APP_REQUESTS.marks($('step-area')); APP_LIVE.marks($('step-area')); return; }   /* build 77: the marks; 77b: the live edits' */
     await showCard(u.step);
   }
 
@@ -91,7 +91,7 @@ const APP_STEPS = (function () {
     const vnById = {};
     for (const v of state.view.vn.rows) { vnById[v.vn_id] = v; }
     const area = $('step-area');
-    area.innerHTML = RENDER_FLOW.stepButtons(sv, u) + RENDER_SECTION.stepCard(st, vnById, sv.locked, { flow: true, more: state.cardMore, ask: !!state.view.ask });   /* build 76: the row above, none in the card */
+    area.innerHTML = RENDER_FLOW.stepButtons(sv, u) + RENDER_SECTION.stepCard(st, vnById, sv.locked, { flow: true, more: state.cardMore, ask: !!state.view.ask, live: !!state.view.live });   /* build 76: the row above, none in the card */
     if ($('btn-step-up')) {
       $('btn-step-up').onclick = () => guard('ui moveStep', () => moveStepDir('up'));
       $('btn-step-down').onclick = () => guard('ui moveStep', () => moveStepDir('down'));
@@ -112,6 +112,7 @@ const APP_STEPS = (function () {
     /* build 58: the marks of a copy's step (spec/example_edit_online.md part 10) */
     APP_MARKS.draw(area, state.tables, sopId());
     APP_REQUESTS.marks(area);   /* build 77: the orange marks of the requests */
+    APP_LIVE.marks(area);   /* build 77b: the live edits' marks */
   }
   /* the edit form of Builder step 7 replaces the card; Save redraws with the same section and step */
   function openStepForm(key) {

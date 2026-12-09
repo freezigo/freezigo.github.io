@@ -287,7 +287,10 @@ const ENGINE_ONLINE = (function () {
     req_decide: 'Not saved: a request is decided once: Open to Accepted or Declined, by the login, with the time; a Decline with its reason.',
     req_keep: 'Not saved: a request is never taken out.',
     req_main: 'Not saved: a request is asked on the current revision of a main SOP that is not Released.',
-    req_cover: 'Not saved: {v} changes only as an accepted request says (Requests tab).'
+    req_cover: 'Not saved: {v} changes only as an accepted request says (Requests tab).',
+    /* build 77b (spec/example_live_77b.md part 8): the live edits on a released revision */
+    live_main: 'Not saved: a live edit is made on the current revision of a main SOP that is on the floor (Released).',
+    live_field: 'Not saved: a live edit changes only the limits of a Reading or Hold step, a [VALUE NEEDED] tag, a Gujarati line, a section\'s Est min, Skilled or Helper, or a value needed.'
   };
   /* saveLine(kind, value) → the line of sop_save */
   function saveLine(kind, value) {

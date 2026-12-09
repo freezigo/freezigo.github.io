@@ -93,6 +93,8 @@ const RENDER_EDIT = (function () {
       h += '<div class="ff">' + label + input(step, name, d, sets, gauges, picks) + typingLine(name) + noteOf(name) + '<div class="refusal" data-for="' + name + '"></div></div>';
     }
     if (ROW_NOTE[row]) { h += '<div class="note">' + esc(ROW_NOTE[row]) + '</div>'; }
+    /* build 77b (spec/example_live_77b.md part 3): opts.live = the live editor on a revision on the floor: Save and Cancel, the live note */
+    if (opts && opts.live) { return h + RENDER_LIVE.liveButtons(fields) + '</form></div>'; }
     h += opts && opts.ask ? '<div class="ff-buttons"><button id="btn-rq-ask" type="button" class="primary">Request</button> <button id="btn-fd-cancel" type="button">Cancel</button>' +
       '<div class="note">Enter adds the change to Final change; nothing is sent yet. Esc cancels. In a box of several lines Enter starts a new line.</div>' +
       '<div class="refusal" data-for="form"></div></div>'

@@ -137,7 +137,9 @@ const RENDER = (function () {
       ' <span class="muted">· ' + ln.facts.map(fact).join(' · ') + '</span>' +
       (ln.changes ? ' · <a href="#" class="sync-tag" data-sop="' + esc(sop.sop_id) + '" title="Open the list on the About tab">' + esc(ln.changes) + ' ▸</a>' : '') +
       /* build 77 (spec/example_requests_77.md part 8): the requests waiting, an orange door to the Requests tab */
-      (ln.requests ? ' · <a href="#" class="req-door" id="req-door" title="Open the Requests tab">' + esc(ln.requests) + ' ▸</a>' : '');
+      (ln.requests ? ' · <a href="#" class="req-door" id="req-door" title="Open the Requests tab">' + esc(ln.requests) + ' ▸</a>' : '') +
+      /* build 77b (spec/example_live_77b.md part 6): the live edits waiting, the same door */
+      (ln.live ? ' · <a href="#" class="req-door live-door" id="live-door" title="Open the Requests tab">' + esc(ln.live) + ' ▸</a>' : '');
     const btn = { 'compare': '<button id="btn-line-compare">Compare</button>', 'edit-my-copy': '<button id="btn-my-copy" class="primary">Edit in my copy</button>',
       'back-to-main': '<button id="btn-back-main">Back to main SOP</button>' };
     /* build 77: Final change (n) in its slot (ui/app_requests.js drawSlot keeps its count) on a main SOP that takes requests */

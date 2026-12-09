@@ -212,6 +212,7 @@ const APP_REQUESTS = (function () {
   function wireLine() {
     drawSlot();
     if ($('req-door')) { $('req-door').onclick = e => { e.preventDefault(); guard('ui requestsDoor', () => APP.showTab('requests')); }; }
+    if ($('live-door')) { $('live-door').onclick = e => { e.preventDefault(); guard('ui liveDoor', () => APP.showTab('requests')); }; }   /* build 77b */
   }
 
   /* ---- Final change (spec part 5) ---- */
@@ -269,18 +270,20 @@ const APP_REQUESTS = (function () {
   async function tab(body) {
     const sop = state.view.sop;
     const v = RM().requestsTab({ tables: state.tables, sop_id: sop.sop_id, me: me(), online: !!state.online, now: APP.nowIso() });
-    body.innerHTML = RENDER_REQUESTS.tab(Object.assign({}, v, { sop_id: sop.sop_id, rev: sop.current_rev, ticked: ui.ticked, accOpen: ui.accOpen }));
-    log('Requests tab: ' + v.waiting_count + ' waiting, ' + v.declined.length + ' declined, ' + v.accepted.length + ' accepted' + (v.can_accept ? '; Accept for ' + me().name : ''));
+    body.innerHTML = RENDER_REQUESTS.tab(Object.assign({}, v, { sop_id: sop.sop_id, rev: sop.current_rev, ticked: ui.ticked, accOpen: ui.accOpen, live_ok: !!state.view.live }));
+    log('Requests tab: ' + v.waiting_count + ' waiting, ' + v.live_count + ' live, ' + v.declined.length + ' declined, ' + v.accepted.length + ' accepted' + (v.can_accept ? '; Accept for ' + me().name : ''));
     for (const t of body.querySelectorAll('.req-tick')) { t.onchange = () => { ui.ticked[t.dataset.req] = t.checked; }; }
-    const idsOf = batch => Array.from(body.querySelectorAll('.req-send[data-batch="' + batch + '"] .req-tick')).filter(t => t.checked).map(t => Number(t.dataset.req));
+    const idsOf = batch => Array.from(body.querySelectorAll('.req-send[data-batch="' + batch + '"]:not(.lv-send) .req-tick')).filter(t => t.checked).map(t => Number(t.dataset.req));
     for (const b of body.querySelectorAll('.btn-req-accept')) { b.onclick = () => guard('ui accept', () => accept(idsOf(b.dataset.batch))); }
+    const liveIds = APP_LIVE.wireTab(body, v);   /* build 77b: the live group's Accept and Decline */
     if ($('btn-req-accept-all')) {
-      $('btn-req-accept-all').onclick = () => guard('ui acceptAll', () => accept(v.waiting.reduce((a, s) => a.concat(s.rows.map(r => r.req_id)), [])));
+      /* build 77b (guess 63): Accept all takes the Open rows and the Live rows of the revision */
+      $('btn-req-accept-all').onclick = () => guard('ui acceptAll', () => acceptAll(v.waiting.reduce((a, s) => a.concat(s.rows.map(r => r.req_id)), []), liveIds));
     }
     for (const b of body.querySelectorAll('.btn-req-decline')) {
       b.onclick = () => guard('ui decline', () => decline(idsOf(b.dataset.batch), body.querySelector('.req-why[data-batch="' + b.dataset.batch + '"]').value, b.dataset.batch));
     }
-    for (const w of body.querySelectorAll('.req-why')) {
+    for (const w of body.querySelectorAll('.req-why:not(.lv-why)')) {
       w.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); body.querySelector('.btn-req-decline[data-batch="' + w.dataset.batch + '"]').click(); } };
     }
     if ($('btn-req-accepted')) { $('btn-req-accepted').onclick = () => { ui.accOpen = !ui.accOpen; guard('ui requestsTab', () => tab(body)); }; }
@@ -300,6 +303,24 @@ const APP_REQUESTS = (function () {
     console.log('[engine → ui] acceptRequests: ' + r.accepted + ' accepted, ' + r.new_history.length + ' History rows');
     await APP.writeTables(r.tables, ctx);
     for (const id of ids) { delete ui.ticked[id]; }
+    await APP.showSop(sop.sop_id, 'requests');
+  }
+  /* acceptAll(openIds, liveIds): the Open rows through acceptRequests, then the Live rows through acceptLive (build 77b) */
+  async function acceptAll(openIds, liveIds) {
+    const sop = state.view.sop;
+    if (openIds.length) {
+      const ctx = { who: state.editor, now: APP.nowIso(), next_hist_id: await STORE.nextId('history', 'hist_id'), reason: null };
+      const r = RM().acceptRequests({ tables: state.tables, req_ids: openIds, ctx: ctx, me: me(), online: !!state.online });
+      if (r.refusals) { refuse(r.refusals); return; }
+      await APP.writeTables(r.tables, ctx);
+    }
+    if (liveIds.length) {
+      const ctx = { who: state.editor, now: APP.nowIso(), next_hist_id: await STORE.nextId('history', 'hist_id'), reason: null };
+      const r = ENGINE_LIVE_MAIN.acceptLive({ tables: state.tables, req_ids: liveIds, ctx: ctx, me: me(), online: !!state.online });
+      if (r.refusals) { refuse(r.refusals); return; }
+      await APP.writeTables(r.tables, ctx);
+    }
+    for (const id of openIds.concat(liveIds)) { delete ui.ticked[id]; }
     await APP.showSop(sop.sop_id, 'requests');
   }
   async function decline(ids, reason, batch) {

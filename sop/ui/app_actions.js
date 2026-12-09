@@ -163,6 +163,8 @@ const APP_ACTIONS = (function () {
   async function showGive(vnId) {
     /* build 77 (spec/example_requests_77.md part 3.3): on a main SOP that takes requests, Give the value is a request (guess 23) */
     if (state.view && state.view.ask) { return APP_REQUESTS.showGive(vnId); }
+    /* build 77b (spec/example_live_77b.md part 4): on the revision on the floor the value is live at once, with its request row */
+    if (state.view && state.view.live) { return APP_LIVE.showGive(vnId); }
     const vn = state.view.vn.rows.find(v => v.vn_id === vnId);
     if (!vn) { throw new Error('ui showGive: no Values Needed row ' + vnId); }
     for (const slot of main().querySelectorAll('.give-slot')) { slot.innerHTML = ''; }

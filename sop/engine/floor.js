@@ -23,12 +23,17 @@ const ENGINE_FLOOR = (function () {
     }
   }
 
-  /* floorStep(step, pictures) → { step_no, hold, skip_line, action_lines, action_gu, reading, warning, repeat, lines, picture_ids, photo } */
-  function floorStep(step, pictures) {
+  /* floorStep(step, pictures, live) → { step_no, hold, skip_line, action_lines, action_gu, reading, warning, repeat, lines, picture_ids, photo };
+     live (build 77b, spec/example_live_77b.md part 6) = the step's fields with a live edit waiting: "(live, to accept)" after the target
+     (min, max, limit_status) and after the Gujarati line */
+  const LIVE_TAG = ' (live, to accept)';
+  function floorStep(step, pictures, live) {
+    const lv = Array.isArray(live) ? live : [];
     const actionParts = T.parts(step.action);
     const lines = [];
     const check = oneLine(step.check);
-    const target = floorTarget(step);
+    const target0 = floorTarget(step);
+    const target = target0 && lv.some(f => f === 'min' || f === 'max' || f === 'limit_status') ? target0 + LIVE_TAG : target0;
     if (check !== null) { lines.push((target ? 'Target: ' + target + '. ' : '') + 'Check: ' + check); }
     else if (target) { lines.push('Target: ' + target + '.'); }
     const ifFail = oneLine(step.if_fail);
@@ -39,7 +44,7 @@ const ENGINE_FLOOR = (function () {
       hold: (!empty(step.hold) && step.hold !== 'N') ? step.hold : null,
       skip_line: empty(step.skip_if) ? null : step.skip_if,
       action_lines: actionParts.length > 1 ? actionParts.map((x, i) => T.partLabel(i + 1) + '. ' + x) : actionParts,
-      action_gu: empty(step.action_gu) ? null : step.action_gu,
+      action_gu: empty(step.action_gu) ? null : step.action_gu + (lv.indexOf('action_gu') >= 0 ? LIVE_TAG : ''),
       reading: empty(step.unit) ? null : '______ ' + step.unit,
       warning: empty(step.warning) ? null : step.warning,
       repeat: step.repeat_count > 1 ? step.repeat_count : null,

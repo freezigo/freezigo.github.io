@@ -85,8 +85,10 @@ const RENDER_REQUESTS = (function () {
 
   /* tab(v): the Requests tab (spec part 6). v = ENGINE_REQUESTS.requestsView plus { sop_id, rev, ticked: { req_id: bool }, accOpen } */
   function tab(v) {
-    let h = '<div class="req-tab"><h2>Requests: ' + esc(v.sop_id) + ' ' + esc(v.rev || '') + (v.can_accept && v.waiting_count ? ' <button id="btn-req-accept-all" type="button" class="primary">Accept all</button>' : '') + '</h2>';
+    let h = '<div class="req-tab"><h2>Requests: ' + esc(v.sop_id) + ' ' + esc(v.rev || '') + (v.can_accept && (v.waiting_count || v.live_count) ? ' <button id="btn-req-accept-all" type="button" class="primary">Accept all</button>' : '') + '</h2>';
     h += '<div class="refusal" id="req-refusal" data-for="form"></div>';
+    /* build 77b (spec/example_live_77b.md part 7): the live edits to accept, above Waiting, on a revision on the floor */
+    if (v.live && (v.live.length || v.live_ok)) { h += RENDER_LIVE.liveGroup(v); }
     h += '<h3>Waiting (' + esc(v.waiting_count) + ')</h3>';
     if (!v.waiting.length) { h += '<p class="muted">No request waiting.</p>'; }
     for (const s of v.waiting) {

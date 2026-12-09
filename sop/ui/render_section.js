@@ -103,7 +103,7 @@ const RENDER_SECTION = (function () {
         '<td class="c-step">' + esc(st.step_no) + '</td><td class="c-action">' + lines(st.action) + gu(st.action_gu) + '</td>' +
         '<td class="c-marks">' + marks(st) + '</td><td class="c-target">' + target + '</td><td class="move">' + (locked ? '' :
         '<button class="btn-move" data-key="' + k + '" data-dir="up" title="Move up">▲</button><button class="btn-move" data-key="' + k + '" data-dir="down" title="Move down">▼</button>') + '</td></tr>';
-      if (open) { h += '<tr class="card-row" data-key="' + k + '"><td colspan="7">' + stepCard(st, vnById, locked, { more: f.cardMore, ask: f.ask }) + '</td></tr>'; }
+      if (open) { h += '<tr class="card-row" data-key="' + k + '"><td colspan="7">' + stepCard(st, vnById, locked, { more: f.cardMore, ask: f.ask, live: f.live }) + '</td></tr>'; }
     }
     return h + '</table>';
   }
@@ -177,7 +177,8 @@ const RENDER_SECTION = (function () {
        typed on the card: none when empty) */
     /* build 77 (guess 38): on a main SOP that takes requests (f.ask) the rows that take one wait behind "+ n empty fields" too */
     const canFill = r => (!locked && ['Values Needed on this step', 'Defects found at this step', 'Key · Seq'].indexOf(r[0]) < 0) ||
-      (locked && !!f.ask && ENGINE_REQUESTS.askFields('step', r[0]).length > 0);
+      (locked && !!f.ask && ENGINE_REQUESTS.askFields('step', r[0]).length > 0) ||
+      (locked && !!f.live && ENGINE_LIVE.liveFields('step', r[0], st).length > 0);   /* build 77b: the limits of a Hold step on the floor */
     const empty = rows.filter(r => r[1] === null && canFill(r));
     const isMore = r => LEVEL2.indexOf(r[0]) < 0;
     const moreN = rows.filter(r => isMore(r) && r[1] !== null).length;

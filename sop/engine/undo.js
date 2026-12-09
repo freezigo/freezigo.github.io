@@ -55,7 +55,11 @@ const ENGINE_UNDO = (function () {
     if (tb === 'chart_notes') { return { what: 'a note' }; }
     if (tb === 'values_needed') { return { what: 'a Values Needed row' }; }
     /* build 77 (spec/example_requests_77.md part 8, guess 50): a Send, an Accept or a Decline is not taken back by Undo */
-    if (tb === 'requests') { return { what: 'a request: a request is taken back by Decline, an accepted change by a new request' }; }
+    if (tb === 'requests') {
+      /* build 77b (spec/example_live_77b.md part 9): a live edit is taken back by Decline */
+      if (/^added: live edit/.test(String(h.new_value || '')) || h.old_value === 'Live') { return { what: 'a live edit: a live edit is taken back by Decline on the Requests tab' }; }
+      return { what: 'a request: a request is taken back by Decline, an accepted change by a new request' };
+    }
     return { what: 'a change of the ' + String(tb).replace(/_/g, ' ') + ' list' };
   }
 

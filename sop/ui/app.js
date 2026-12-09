@@ -207,6 +207,9 @@ const APP = (function () {
     view.me = state.editor;
     /* build 77 (spec/example_requests_77.md part 2): a main SOP whose revision is not Released takes requests from whoever may change SOPs */
     view.ask = !!(view.rights && view.rights.kind === 'good' && view.ask_open && view.ask_open.ok && !state.viewOnly);
+    /* build 77b (spec/example_live_77b.md part 1): a main SOP whose revision is on the floor takes live edits from whoever may change SOPs */
+    view.live = !!(view.rights && view.rights.kind === 'good' && view.live_open && view.live_open.ok && !state.viewOnly);
+    view.live_line = view.live ? ENGINE_LIVE.liveLockText(view.rev) : null;
     if (state.sop_id !== sopId) { state.compareAgainst = null; state.flow = null; if (typeof APP_NOTES !== 'undefined') { APP_NOTES.visit(); } }
     view.notes_open = ENGINE_CHART.notesOpen({ tables: state.tables, sop_id: sopId });
     state.sop_id = sopId; state.view = view; state.section = null; state.page = 'sop';
@@ -215,7 +218,8 @@ const APP = (function () {
        what the person opened last ("+ details", "+ more fields") */
     view.line = ENGINE_LINE.sopLine({ sop: view.sop, rev: view.rev, copy: view.copy, rights: view.rights, release: view.release, draft_mode: view.draft_mode,
       floor_rev: view.floor_rev, main_changes: view.main_changes, online: state.online, editing: state.online && !state.viewOnly, who: state.editor,
-      requests: view.requests ? view.requests.waiting : 0, asks: typeof APP_REQUESTS !== 'undefined' ? APP_REQUESTS.count() : 0, ask: view.ask });   /* build 77 */
+      requests: view.requests ? view.requests.waiting : 0, asks: typeof APP_REQUESTS !== 'undefined' ? APP_REQUESTS.count() : 0, ask: view.ask,   /* build 77 */
+      live: ENGINE_LIVE.liveCounts(state.tables, sopId).live, live_ok: view.live });   /* build 77b: the live edits waiting, the door */
     view.copy_rows = view.copy ? [] : ENGINE_LINE.copyRows(state.tables, sopId, state.editor);
     view.hdr_edit = !!view.rev && !view.lock_text && !state.viewOnly;
     view.details_open = APP_LINE.kept('details'); view.hdr_open = APP_LINE.kept('hdr');
@@ -311,6 +315,7 @@ const APP = (function () {
         APP_LISTS.wire(body);
         APP_LINE.wireHeader(body);   /* build 71: + more fields, the copies door, a double-click on a row */
         APP_REQUESTS.marks(body);   /* build 77: the orange marks */
+        APP_LIVE.marks(body);   /* build 77b: the live edits' marks */
         break;
       case 'floor':
         body.innerHTML = T.floorTab(view, state.floorWords);
@@ -363,6 +368,7 @@ const APP = (function () {
         wireStepLinks(body);
         if (state.givenNote) { body.insertAdjacentHTML('afterbegin', state.givenNote); state.givenNote = null; APP_ACTIONS.wireGotoSteps(body); }
         APP_REQUESTS.marks(body);   /* build 77: the orange marks */
+        APP_LIVE.marks(body);   /* build 77b: the live edits' marks */
         break;
       case 'safety': body.innerHTML = T.safetyTab(view); APP_LISTS.wire(body); break;
       case 'materials': body.innerHTML = T.materialsTab(view); APP_LISTS.wire(body); break;
@@ -469,7 +475,7 @@ const APP = (function () {
     const vnById = {};
     for (const v of state.view.vn.rows) { vnById[v.vn_id] = v; }
     const openKey2 = view.steps.some(x => x.key === state.secOpen[sop.sop_id]) ? state.secOpen[sop.sop_id] : null;
-    $('section-view').innerHTML = RENDER_SECTION.sectionView(view, vnById, openKey2, { secOpen: !!state.secDetails[sop.sop_id], secMore: !!state.secMore[sop.sop_id], cardMore: state.cardMore, ask: !!state.view.ask });
+    $('section-view').innerHTML = RENDER_SECTION.sectionView(view, vnById, openKey2, { secOpen: !!state.secDetails[sop.sop_id], secMore: !!state.secMore[sop.sop_id], cardMore: state.cardMore, ask: !!state.view.ask, live: !!state.view.live });
     for (const b of main().querySelectorAll('.section-btn')) { b.classList.toggle('active', Number(b.dataset.section) === section); }
     /* a click on a row (not on its tick, a button or a link) opens its card under it; a second click closes it; the ticks stay */
     for (const tr of $('section-view').querySelectorAll('tr.step-row')) {
@@ -527,6 +533,7 @@ const APP = (function () {
     /* build 58: the red and blue marks on the step cards of a copy (spec/example_edit_online.md part 10) */
     APP_MARKS.draw($('section-view'), state.tables, sop.sop_id);
     APP_REQUESTS.marks($('section-view'));   /* build 77: the orange marks of the requests */
+    APP_LIVE.marks($('section-view'));   /* build 77b: the marks of the live edits, the old value on the card row */
   }
 
   /* openDeleteStep(key): the Delete form (ui/render_flow_forms.js, build 40) under the step's card on Steps; Delete through the Reason

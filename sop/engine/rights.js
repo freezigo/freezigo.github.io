@@ -81,9 +81,16 @@ const ENGINE_RIGHTS = (function () {
        field each names, with its new value, and Edited in (the mark an edit sets) */
     const was = {};
     for (const q of tables.requests || []) { was[q.req_id] = q.status; }
-    const acc = after && Array.isArray(after.requests) ? after.requests.filter(q => q.status === 'Accepted' && was[q.req_id] !== 'Accepted') : [];
-    const covered = r => acc.some(q => q.sop_id === r.sop_id && q.target_table === r.table && reqRowId(q) === String(r.row_id) && q.field === r.field &&
-      (q.new_value === undefined ? null : q.new_value) === (r.new_value === undefined ? null : r.new_value)) ||
+    const now = after && Array.isArray(after.requests) ? after.requests : [];
+    const acc = now.filter(q => q.status === 'Accepted' && was[q.req_id] !== 'Accepted');
+    /* build 77b (spec/example_live_77b.md part 8): a live edit (Live now, or Accepted at once by an approver) opens its row the same way; a
+       live edit declined now (Live before) opens its row for the old value */
+    const live = now.filter(q => q.status === 'Live' && was[q.req_id] !== 'Live');
+    const dec = now.filter(q => q.status === 'Declined' && was[q.req_id] === 'Live');
+    const val = v => (v === undefined ? null : v);
+    const names = (q, r) => q.sop_id === r.sop_id && q.target_table === r.table && reqRowId(q) === String(r.row_id) && q.field === r.field;
+    const covered = r => acc.concat(live).some(q => names(q, r) && val(q.new_value) === val(r.new_value)) ||
+      dec.some(q => names(q, r) && val(q.old_value) === val(r.new_value)) ||
       (r.table === 'sops' && r.field === 'edited_in' && acc.some(q => q.sop_id === r.sop_id));
     if (rows.some(r => r.table === 'sop_revisions' && r.field === 'status' && r.new_value === 'Released')) { return null; }
     const sopOf = id => tables.sops.find(s => s.sop_id === id) || null;

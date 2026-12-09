@@ -242,34 +242,39 @@ const ENGINE_REQUESTS = (function () {
   const recent = (at, now) => { if (empty(now)) { return true; } const a = ms(at), n = ms(now); return a !== null && n !== null && a >= n - WEEK; };
   const bySend = q => [q.batch, q.req_id];
 
-  /* requestsView(tables, sopId, canAccept, now) → { waiting, declined, accepted, can_accept, waiting_count }: the Requests tab of the SOP's
-     current revision (spec part 6). waiting: by Send, the newest first: { batch, by, at, when, why, rows: [{ req_id, place, words, label,
-     old, new, stale, now_value }] }; declined: the last 7 days (guess 27); accepted: the newest first */
+  /* requestsView(tables, sopId, canAccept, now) → { waiting, live, declined, accepted, can_accept, waiting_count, live_count }: the Requests
+     tab of the SOP's current revision (spec part 6). waiting: by Send, the newest first: { batch, by, at, when, why, rows: [{ req_id, place,
+     words, label, old, new, stale, now_value }] }; live (build 77b, spec/example_live_77b.md part 7): the live edits waiting, the same way,
+     stale when the value live now is not the edit's; declined: the last 7 days (guess 27); accepted: the newest first */
   function requestsView(tables, sopId, canAccept, now) {
     const sop = SEL.sopOf(tables, sopId);
     const mine = (tables.requests || []).filter(q => q.sop_id === sop.sop_id && !empty(sop.current_rev) && q.rev === sop.current_rev);
-    const view = function (q) {
+    const view = function (q, live) {
       const r = FIELDS_OF[q.target_table] ? rowOf(tables, sop, q.target_table, String(q.target_id)) : null;
       const p = placeOf(tables, sop, q.target_table, String(q.target_id), r);
-      const nowV = r ? txt(r[q.field]) : null, old = q.old_value === undefined ? null : q.old_value;
+      const nowV = r ? txt(r[q.field]) : null, old = q.old_value === undefined ? null : q.old_value, nw = q.new_value === undefined ? null : q.new_value;
       return { req_id: q.req_id, batch: q.batch, place: p.place, words: p.words, label: labelOf(q.target_table, q.field), old: old,
-        new: q.new_value === undefined ? null : q.new_value, stale: !r || nowV !== old, now_value: nowV };
+        new: nw, stale: !r || nowV !== (live ? nw : old), now_value: nowV };
     };
-    const open = mine.filter(q => q.status === 'Open').sort((a, b) => a.req_id - b.req_id);
-    const sends = [];
-    for (const q of open) {
-      let s = sends.find(x => x.batch === q.batch);
-      if (!s) { s = { batch: q.batch, by: q.asked_by, at: q.asked_at, when: whenOf(q.asked_at), why: empty(q.why) ? null : q.why, rows: [] }; sends.push(s); }
-      const v = view(q);
-      delete v.batch;
-      s.rows.push(v);
-    }
-    sends.sort((a, b) => (String(b.at).localeCompare(String(a.at))) || (b.batch - a.batch));
+    const bySend = function (status, live) {
+      const rows = mine.filter(q => q.status === status).sort((a, b) => a.req_id - b.req_id);
+      const sends = [];
+      for (const q of rows) {
+        let s = sends.find(x => x.batch === q.batch);
+        if (!s) { s = { batch: q.batch, by: q.asked_by, at: q.asked_at, when: whenOf(q.asked_at), why: empty(q.why) ? null : q.why, rows: [] }; sends.push(s); }
+        const v = view(q, live);
+        delete v.batch;
+        s.rows.push(v);
+      }
+      sends.sort((a, b) => (String(b.at).localeCompare(String(a.at))) || (b.batch - a.batch));
+      return { sends: sends, count: rows.length };
+    };
+    const open = bySend('Open', false), live = bySend('Live', true);
     const decided = (status, extra) => mine.filter(q => q.status === status && extra(q)).sort((a, b) => String(b.decided_at).localeCompare(String(a.decided_at)) || (b.req_id - a.req_id))
-      .map(q => Object.assign(view(q), { by: q.decided_by, when: whenOf(q.decided_at) }, status === 'Declined' ? { reason: q.decline_reason } : {}));
+      .map(q => Object.assign(view(q, false), { by: q.decided_by, when: whenOf(q.decided_at) }, status === 'Declined' ? { reason: q.decline_reason } : {}));
     const strip = list => list.map(x => { delete x.stale; delete x.now_value; return x; });
-    return { waiting: sends, declined: strip(decided('Declined', q => recent(q.decided_at, now))), accepted: strip(decided('Accepted', () => true)),
-      can_accept: !!canAccept, waiting_count: open.length };
+    return { waiting: open.sends, live: live.sends, declined: strip(decided('Declined', q => recent(q.decided_at, now))), accepted: strip(decided('Accepted', () => true)),
+      can_accept: !!canAccept, waiting_count: open.count, live_count: live.count };
   }
 
   /* acceptPlan(tables, reqIds, approver) → { refusals } or { refusals: null, groups }: the ticked requests checked (an approver; Open; the
