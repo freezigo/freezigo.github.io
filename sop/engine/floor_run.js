@@ -1,4 +1,5 @@
-/* Floor App engine (build 79, S3; project doc claude/ui_floor_screens_79.md, spec/example_floor_79.md): what the phone works out from the
+/* Floor App engine (build 79, S3; build 79b, S4: rounds, skips, the repeat after a failed test, the repair limit, set-ups, pauses, the
+   supervisor's list, tests/golden56.js; project doc claude/ui_floor_screens_79.md, spec/example_floor_79.md): what the phone works out from the
    work order it was given (the steps and sections locked at release) and the rows it holds. Pure functions, no screen, no network.
    Cases: tests/golden55.js. Classic script (global ENGINE_FLOOR_RUN); also a Node module. The floor page (app/floor/floor.js) and the
    database step (tools/floor_sql.js) follow the same rules: the ready list and the one-lead rule are checked again by the database. */
@@ -32,12 +33,18 @@ const ENGINE_FLOOR_RUN = (function () {
         const o = open(n);
         if (o) {
           if (o.lead !== me) { return; }
-          card.run_id = o.run_id; card.done = o.done || 0;
-          card.state = o.status === 'On hold' ? 'hold' : 'running';
+          card.run_id = o.run_id; card.done = Math.min(o.done || 0, of);   /* never past the section's steps (FLOOR_TRY_10DEC finding 1) */
+          card.state = o.status === 'On hold' ? 'hold' : o.status === 'Paused' ? 'paused' : 'running';
           (card.state === 'hold' ? hold : run).push(card);
           return;
         }
         if (finished(n)) { return; }
+        /* 79b: a run stopped at the repair limit keeps the section until the supervisor answers the call (released) */
+        const stop = mine.filter(r => r.section === n && r.status === 'Stopped' && r.stop_why === 'repair_limit' && !r.released);
+        if (stop.length) {
+          if (stop[stop.length - 1].lead === me) { card.run_id = stop[stop.length - 1].run_id; card.done = stop[stop.length - 1].done || 0; card.state = 'stopped'; hold.push(card); }
+          return;
+        }
         if (flNeeds(wo.sections, n).every(finished)) { card.state = 'ready'; ready.push(card); }
       });
     });
@@ -49,15 +56,112 @@ const ENGINE_FLOOR_RUN = (function () {
     return steps.filter(s => s.section === section).sort((a, b) => a.seq - b.seq);
   }
 
-  /* flNext(list, records) → { index, wait, end }: the first step with no record; a hold whose record has no supervisor_at is waited on
-     (the steps after it wait: spec FLOOR RULES); end when every step has a record. A NOT OK is a record (S4 adds the repair path). */
-  function flNext(list, records) {
+  /* flView(list, records, run) → per step of the list the record that counts (79b): the run's round is run.attempt (1, then 2 after the
+     first repeat ...); a step of the round (run.round_keys) counts only with a record of this attempt; any other step keeps its newest
+     record. No run: the newest record per step. null = not done */
+  function flView(list, records, run) {
+    const att = run && run.attempt ? run.attempt : null;
+    const round = run && Array.isArray(run.round_keys) ? run.round_keys : [];
+    return list.map(function (s) {
+      let mine = records.filter(r => r.key === s.key && !r.undone_at);   /* an untick does not count (79b, finding 4) */
+      if (att && att > 1 && round.indexOf(s.key) >= 0) { mine = mine.filter(r => (r.attempt || 1) === att); }
+      if (att) { mine = mine.filter(r => (r.attempt || 1) <= att); }
+      return mine.reduce((a, r) => (!a || (r.attempt || 1) >= (a.attempt || 1) ? r : a), null);
+    });
+  }
+  const failedOf = (list, view) => list.filter((s, i) => view[i] && (view[i].result === 'NOT OK' || view[i].sign_result === 'NOT OK')).map(s => s.key);
+
+  /* flNext(list, records, run) → { index, wait, skip, end, repair, failed }: the first step not done; a hold whose record has no
+     supervisor_at is waited on (the steps after it wait: spec FLOOR RULES); a hold signed NOT OK stops there for the repeat; a step with
+     no record shows its skip rule (flSkip: auto = the phone skips it, may = the lead may). At the end, failed = the steps whose record
+     that counts is NOT OK: the section cannot finish until they are done again (repair: true; flRepeat) */
+  function flNext(list, records, run) {
+    const view = flView(list, records, run);
     for (let i = 0; i < list.length; i++) {
-      const r = records.find(x => x.key === list[i].key);
-      if (!r) { return { index: i, wait: false }; }
+      const r = view[i];
+      if (!r) {
+        const out = { index: i, wait: false };
+        const k = flSkip(list[i], list, records, run);
+        if (k) { out.skip = k; }
+        return out;
+      }
       if (list[i].step_type === 'Hold' && !r.supervisor_at) { return { index: i, wait: true }; }
+      if (list[i].step_type === 'Hold' && r.sign_result === 'NOT OK') { return { index: i, wait: false, repair: true, failed: [list[i].key] }; }
     }
-    return { index: list.length, wait: false, end: true };
+    const failed = failedOf(list, view);
+    const out = { index: list.length, wait: false, end: true, failed: failed };
+    if (failed.length) { out.repair = true; }
+    return out;
+  }
+
+  /* step numbers compared part by part: 3.10 after 3.9 */
+  const noCmp = function (a, b) {
+    const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number);
+    for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) { return d; } }
+    return 0;
+  };
+  const GOOD = ['OK', 'RECORDED', 'SKIPPED'];
+
+  /* flSkip(step, list, records, run) → 'auto' | 'may' | null: the step's Skip if rule, read from its words (guess 121, 80%):
+     "Skip if 4.2 = YES" auto when 4.2 was answered YES; "Skip if 9.6 = PASS" auto when 9.6 counts OK; "Skip if 3.1 to 3.6 are all OK" auto
+     when every step of that range counts OK (or skipped); any other rule: the lead may skip (⏭); no rule: null */
+  function flSkip(step, list, records, run) {
+    const rule = step && step.skip_if ? String(step.skip_if) : '';
+    if (!rule.trim()) { return null; }
+    const view = flView(list, records, run);
+    const recOf = no => { const i = list.findIndex(s => s.step_no === no); return i >= 0 ? view[i] : null; };
+    let m = rule.match(/(\d+(?:\.\d+)+)\s*=\s*YES/i);
+    if (m) { const r = recOf(m[1]); return r && r.answer === 'YES' ? 'auto' : null; }
+    m = rule.match(/(\d+(?:\.\d+)+)\s*=\s*PASS/i);
+    if (m) { const r = recOf(m[1]); return r && (r.result === 'OK' || r.result === 'RECORDED') ? 'auto' : null; }
+    m = rule.match(/(\d+(?:\.\d+)+)\s+to\s+(\d+(?:\.\d+)+)\s+are\s+all\s+OK/i);
+    if (m) {
+      const idx = list.map((s, i) => i).filter(i => list[i].key !== step.key && noCmp(list[i].step_no, m[1]) >= 0 && noCmp(list[i].step_no, m[2]) <= 0);
+      return idx.length && idx.every(i => view[i] && GOOD.indexOf(view[i].result) >= 0) ? 'auto' : null;
+    }
+    return 'may';
+  }
+
+  /* flAsks(step, list) → 'yesno' when another step skips on "<this step> = YES" (TANK-01 4.2: machine set this shift?), else null */
+  function flAsks(step, list) {
+    const re = new RegExp('(^|[^0-9.])' + String(step.step_no).replace(/\./g, '\\.') + '\\s*=\\s*YES', 'i');
+    return list.some(s => s.key !== step.key && s.skip_if && re.test(s.skip_if)) ? 'yesno' : null;
+  }
+
+  /* flRepeat(section, list, records, run) → { from, keys } | null: after a failed test the steps done again (the next attempt). A section
+     whose Restart step says "full test" (TANK-01 9: "9.1 (the full test)") repeats from that step to its end; any other section repeats only
+     the failed steps (4.4 read again; a hold signed NOT OK: the hold again) (guess 122, 70%) */
+  function flRepeat(section, list, records, run) {
+    const view = flView(list, records, run);
+    const failed = failedOf(list, view);
+    if (!failed.length) { return null; }
+    const rs = section && section.restart_step ? String(section.restart_step) : '';
+    const m = rs.match(/^\s*(\d+(?:\.\d+)+)/);
+    if (m && /full test/i.test(rs)) {
+      const at = list.findIndex(s => s.step_no === m[1]);
+      if (at >= 0) { return { from: m[1], keys: list.slice(at).map(s => s.key) }; }
+    }
+    const keys = list.filter(s => failed.indexOf(s.key) >= 0).map(s => s.key);
+    return { from: list.find(s => s.key === keys[0]).step_no, keys: keys };
+  }
+
+  /* flRepairs(list, run) → { done, limit, stop }: repairs done = attempt - 1; the limit = the Max of the section's step counted in
+     "repairs" (TANK-01 9.7; VN-0014, open) when given; stop when the repairs done reach it: the app stops and tells the supervisor */
+  function flRepairs(list, run) {
+    const done = Math.max(0, ((run && run.attempt) || 1) - 1);
+    const s = list.find(x => /^repairs?$/i.test(String(x.unit || '').trim()) && x.max !== null && x.max !== undefined && x.max !== '' && !isNaN(Number(x.max)));
+    const limit = s ? Number(s.max) : null;
+    return { done: done, limit: limit, stop: limit !== null && done >= limit };
+  }
+
+  /* flSetups(setups, sopId, section, at, hours) → the set-ups a section may use instead of its own: the same SOP and section (the same
+     machine, guess 124), finished in the last 12 hours (this shift, guess 123), done there (not taken from another); newest first */
+  function flSetups(setups, sopId, section, at, hours) {
+    const h = hours || 12, t = new Date(at).getTime();
+    return setups.filter(x => x.sop_id === sopId && x.section === section && !x.setup_from_wo && x.finished_at &&
+        new Date(x.finished_at).getTime() <= t && t - new Date(x.finished_at).getTime() <= h * 3600000)
+      .sort((a, b) => new Date(b.finished_at) - new Date(a.finished_at))
+      .map(x => ({ wo_id: x.wo_id, serial: x.serial, finished_at: x.finished_at }));
   }
 
   /* flJudge(step, value) → { result, slip }: OK inside Min and Max (either may be missing), NOT OK outside; RECORDED when the step is Record
@@ -103,21 +207,48 @@ const ENGINE_FLOOR_RUN = (function () {
     return out.slice(0, 6).map(d => d.code);
   }
 
-  /* flSummary(run, people, records) → { minutes, labour, ok, notok, people }: the section's minutes start to finish; labour minutes = the sum
-     over everyone's join to leave (an open leave = the finish); ✓ = OK and RECORDED, ✗ = NOT OK; a hold is neither */
+  /* flSummary(run, people, records, pauses) → { minutes, labour, paused, ok, notok, skipped, people }: the section's minutes start to finish
+     less the pauses; labour minutes = the sum over everyone's join to leave (an open leave = the finish) less the pauses inside it (a pause
+     stops the clock for everyone); ✓ = OK and RECORDED, ✗ = NOT OK and a hold signed NOT OK; a skip is neither */
   const ms = t => new Date(t).getTime();
-  function flSummary(run, people, records) {
-    const end = ms(run.finished_at);
-    const minutes = Math.round((end - ms(run.started_at)) / 60000);
+  const overlap = (a1, a2, b1, b2) => Math.max(0, Math.min(a2, b2) - Math.max(a1, b1));
+  function flSummary(run, people, records, pauses) {
+    const start = ms(run.started_at), end = ms(run.finished_at);
+    const P = (pauses || []).map(p => [ms(p.paused_at), p.resumed_at ? ms(p.resumed_at) : end]);
+    const stopped = (a, b) => P.reduce((t, p) => t + overlap(a, b, p[0], p[1]), 0);
+    const paused = stopped(start, end);
+    const minutes = Math.round((end - start - paused) / 60000);
     let labour = 0;
     const who = [];
     people.forEach(function (p) {
-      labour += (Math.min(p.left_at ? ms(p.left_at) : end, end) - ms(p.joined_at)) / 60000;
+      const a = ms(p.joined_at), b = Math.min(p.left_at ? ms(p.left_at) : end, end);
+      labour += Math.max(0, b - a - stopped(a, b)) / 60000;
       if (who.indexOf(p.person_id) < 0) { who.push(p.person_id); }
     });
-    return { minutes: minutes, labour: Math.round(labour), ok: records.filter(r => r.result === 'OK' || r.result === 'RECORDED').length,
-      notok: records.filter(r => r.result === 'NOT OK').length, people: who };
+    return { minutes: minutes, labour: Math.round(labour), paused: Math.round(paused / 60000), ok: records.filter(r => r.result === 'OK' || r.result === 'RECORDED').length,
+      notok: records.filter(r => r.result === 'NOT OK' || r.sign_result === 'NOT OK').length, skipped: records.filter(r => r.result === 'SKIPPED').length, people: who };
   }
+
+  /* flSuper(workOrders, holds, calls) → the supervisor's list (79b): the repair-limit stops first, then the holds that wait (oldest first),
+     then the bells (oldest first) (guess 125); each with the serial */
+  function flSuper(workOrders, holds, calls) {
+    const serial = id => { const w = workOrders.find(x => x.wo_id === id); return w ? w.serial : ''; };
+    const by = k => (a, b) => ms(a[k]) - ms(b[k]);
+    const call = x => ({ kind: 'call', call_id: x.call_id, why: x.why || 'bell', wo_id: x.wo_id, serial: serial(x.wo_id), section: x.section, person_id: x.person_id, run_id: x.run_id, at: x.at });
+    const lim = calls.filter(x => x.why === 'repair_limit').sort(by('at')).map(call);
+    const hl = holds.slice().sort(by('operator_at')).map(x => ({ kind: 'hold', rec_id: x.rec_id, run_id: x.run_id, wo_id: x.wo_id, serial: serial(x.wo_id), section: x.section, key: x.key,
+      lead: x.lead, at: x.operator_at }));
+    const bell = calls.filter(x => x.why !== 'repair_limit').sort(by('at')).map(call);
+    return lim.concat(hl, bell);
+  }
+
+  /* flCanSign(person, run) → a Supervisor or QC person signs a hold, never on a run they lead (spec USERS AND ROLES; FLOOR_PEOPLE part 6.8) */
+  function flCanSign(person, run) {
+    return !!person && (person.floor_role === 'Supervisor' || person.floor_role === 'QC') && person.id !== (run && run.lead);
+  }
+
+  /* the four pause reasons (spec FLOOR RULES; S4) and their icons */
+  const PAUSE_REASONS = [['No material', '📦'], ['Waiting for QC', '🔍'], ['Machine down', '🛠️'], ['Called away', '🚶']];
 
   /* flLine(step, lang) → one language on the screen (F9): Gujarati when the step has a line (the "(draft)" mark is for the Builder, not
      the floor), else English; Hindi shows English until Hindi lines exist */
@@ -126,12 +257,33 @@ const ENGINE_FLOOR_RUN = (function () {
     return step.action;
   }
 
-  /* flQueue(rows) → { send, refused }: the rows waiting on the phone, in the order they were made (n), the refused ones kept apart */
+  /* flQueue(rows) → { send, refused, dropped }: the rows waiting on the phone, in the order they were made (n), the refused ones kept apart;
+     a row refused because its step is in the database already (done_already: a double tap) is dropped by itself (79b, finding 2); a row
+     the server took (sent) stays until the next My jobs answer has it, so the screen never goes back a step (the ERP chat's finding 8) */
+  const MOOT = ['done_already'];
   function flQueue(rows) {
     const s = rows.slice().sort((a, b) => a.n - b.n);
-    return { send: s.filter(r => !r.refused), refused: s.filter(r => r.refused) };
+    return { send: s.filter(r => !r.refused && !r.sent), sent: s.filter(r => !r.refused && r.sent), refused: s.filter(r => r.refused && MOOT.indexOf(r.refused) < 0),
+      dropped: s.filter(r => r.refused && MOOT.indexOf(r.refused) >= 0) };
   }
 
-  return { flNeeds, flCards, flSteps, flNext, flJudge, flWarnIcons, flDefects, flSummary, flLine, flQueue };
+  /* flCanUndo(rec, run, now) → the lead may untick a step in the "3 / 12" list within one minute of its tick (79b, finding 4): not a skip,
+     not a hold already signed, not while paused or after the run ended; the untick is kept as an edit (old, new, who, when) */
+  function flCanUndo(rec, run, now) {
+    if (!rec || rec.undone_at || rec.result === 'SKIPPED' || rec.supervisor_at) { return false; }
+    if (!run || (run.status !== 'Running' && run.status !== 'On hold')) { return false; }
+    const d = ms(now) - ms(rec.operator_at || rec.at);
+    return d >= 0 && d <= 60000;
+  }
+
+  /* flWhyIcon(why) → the icon of a refused row's reason (the red cloud's list, 79b finding 2) */
+  const WHY = { hold: '⏳', done_already: '✓', run_paused: '⏸', run_stopped: '🛑', run_finished: '🏁', not_yours: '👤', taken: '👥', needs: '🔒', defect_code: '✗',
+    photo: '📷', result: '❓', skip: '⏭', setup: '🔧', stopped: '🛑', finished: '🏁', steps_open: '○', failed: '✗', sign_in: '🔑', role: '👤', own: '👤', signed: '✍',
+    no_run: '❓', no_step: '❓', reason: '⏸', keys: '🔁', nothing_failed: '🔁', helper: '👥', undo: '↩️' };
+  function flWhyIcon(why) { return WHY[String(why || '')] || '⚠️'; }
+
+
+  return { flNeeds, flCards, flSteps, flView, flNext, flSkip, flAsks, flRepeat, flRepairs, flSetups, flJudge, flWarnIcons, flDefects, flSummary, flSuper, flCanSign,
+    flLine, flQueue, flCanUndo, flWhyIcon, PAUSE_REASONS };
 })();
 if (typeof module !== 'undefined') module.exports = ENGINE_FLOOR_RUN;

@@ -3,7 +3,12 @@
    handover\FLOOR_PEOPLE.md (ERP w192) and of the database step 20261210100000_sop_floor_79 (tools/floor_sql.js).
    Offline first: every tap is a row in the phone's store first (rec_id = this phone's id + a running number), then the waiting rows go in
    the order they were made; the server keeps the phone's time and adds its own (synced_at). The rules of the screens are in
-   engine/floor_run.js (tests/golden55.js); the database checks them again. No help text on the floor. Classic script. */
+   engine/floor_run.js (tests/golden55.js); the database checks them again. No help text on the floor. Classic script.
+   Build 79b (S4; spec/example_floor_79b.md): ⏸ with the four reasons and ▶; the steps a rule skips go by themselves, ⏭ where the lead
+   decides; YES or NO on a step others skip on (4.2) with the serial of the set-up of this shift; after a failed test 🔧 the If fail line
+   and 🔁 the steps again (the full test where the section says so); 🛑 at the limit of repairs (the supervisor is called); ✍ on a hold:
+   a Supervisor or QC person signs on this phone with their own PIN; a Supervisor's or QC person's own My jobs lists the limit stops, the
+   holds and the bells (tests/golden56.js). */
 (function () {
   'use strict';
   const E = ENGINE_FLOOR_RUN;
@@ -13,7 +18,10 @@
   const WORDS = {
     start: { en: 'Start', gu: 'શરૂ કરો', hi: 'शुरू करें' }, finish: { en: 'Finish', gu: 'પૂરું કરો', hi: 'पूरा करें' },
     hold: { en: 'Hold started', gu: 'હોલ્ડ શરૂ', hi: 'होल्ड शुरू' }, serial: { en: 'Serial', gu: 'સીરીયલ', hi: 'सीरियल' },
-    out: { en: 'Sign out', gu: 'બહાર નીકળો', hi: 'बाहर निकलें' }
+    out: { en: 'Sign out', gu: 'બહાર નીકળો', hi: 'बाहर निकलें' },
+    yes: { en: 'YES', gu: 'હા', hi: 'हाँ' }, no: { en: 'NO', gu: 'ના', hi: 'नहीं' },
+    'No material': { en: 'No material', gu: 'મટીરીયલ નથી', hi: 'मटीरियल नहीं' }, 'Waiting for QC': { en: 'Waiting for QC', gu: 'QC ની રાહ', hi: 'QC का इंतज़ार' },
+    'Machine down': { en: 'Machine down', gu: 'મશીન બંધ', hi: 'मशीन बंद' }, 'Called away': { en: 'Called away', gu: 'બીજે બોલાવ્યા', hi: 'कहीं और बुलाया' }
   };
   const WARN_ICON = { goggles: '🥽', fire: '🔥', fumes: '💨', cylinder: '🧯', lifting: '👥', wet: '💧', warning: '⚠️' };
   const PPE_ICON = [[/goggle|glass|eye/i, '🥽'], [/glove/i, '🧤'], [/shoe|boot/i, '🥾'], [/sleeve|apron|cloth/i, '🥼'], [/chain|cylinder/i, '⛓️'], [/mask|respirat/i, '😷'], [/ear/i, '🎧']];
@@ -43,7 +51,7 @@
   const S = {
     token: ls.get(K.token, null), person: ls.get(K.person, null), lang: ls.get(K.lang, 'gu'), jobs: ls.get(K.jobs, null), queue: ls.get(K.queue, []),
     people: ls.get(K.people, []), screen: 'jobs', pick: null, pin: '', pinBad: false, wo: null, section: null, run: null, crewPick: [], entry: '', slip: false,
-    flash: null, defect: null, shot: null, shotUrl: null, noPhotoOk: false, overlay: null, syncing: false, online: true, summary: null
+    flash: null, defect: null, shot: null, shotUrl: null, noPhotoOk: false, overlay: null, syncing: false, online: true, summary: null, sign: null
   };
   const w = k => (WORDS[k] && (WORDS[k][S.lang] || WORDS[k].en)) || k;
   const esc = t => String(t === null || t === undefined ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -67,15 +75,43 @@
     const runs = J.runs.map(r => Object.assign({}, r));
     const records = J.records.slice();
     const crew = J.crew.map(c => Object.assign({}, c));
+    const pauses = (J.pauses || []).map(p => Object.assign({}, p));
+    const holds = (J.holds || []).slice(), calls = (J.calls || []).slice();
     const me = S.person && S.person.id;
-    for (const q of E.flQueue(S.queue).send.concat(E.flQueue(S.queue).refused)) {
+    const Q = E.flQueue(S.queue);
+    for (const q of Q.sent.concat(Q.send).sort((a, b) => a.n - b.n)) {   /* a refused row is no record (79b, FLOOR_TRY_10DEC finding 1); a sent one is until My jobs has it */
       if (q.kind === 'start' && !runs.some(r => r.run_id === q.id)) {
         runs.push({ run_id: q.id, wo_id: q.wo_id, section: q.section, lead: me, status: 'Running', started_at: q.at, local: true });
         [me].concat(q.helpers || []).forEach(p => crew.push({ run_id: q.id, person_id: p, joined_at: q.at, left_at: null }));
       } else if (q.kind === 'step' && !records.some(r => r.rec_id === q.id)) {
-        records.push({ rec_id: q.id, run_id: q.run_id, key: q.key, result: q.result, reading: q.reading, local: true });
         const r = runs.find(x => x.run_id === q.run_id);
+        records.push({ rec_id: q.id, run_id: q.run_id, key: q.key, result: q.result, reading: q.reading, answer: q.answer, attempt: (r && r.attempt) || 1, operator_at: q.at, local: true });
         if (r && q.result === 'HOLD') { r.status = 'On hold'; }
+      } else if (q.kind === 'repeat') {
+        const r = runs.find(x => x.run_id === q.run_id);
+        if (r && r.last_local !== q.id) {
+          r.last_local = q.id;
+          if (q.stop) { r.status = 'Stopped'; r.stop_why = 'repair_limit'; } else { r.attempt = (r.attempt || 1) + 1; r.round_keys = q.keys; }
+        }
+      } else if (q.kind === 'pause') {
+        const r = runs.find(x => x.run_id === q.run_id);
+        if (!pauses.some(p => p.pause_id === q.id)) { pauses.push({ pause_id: q.id, run_id: q.run_id, reason: q.reason, paused_at: q.at, local: true }); }
+        if (r) { r.status = 'Paused'; }
+      } else if (q.kind === 'resume') {
+        const p = pauses.find(x => x.pause_id === q.pause_id); if (p && !p.resumed_at) { p.resumed_at = q.at; }
+        const r = runs.find(x => x.run_id === q.run_id);
+        if (r && r.status === 'Paused') { r.status = records.some(x => x.run_id === r.run_id && x.result === 'HOLD' && !x.supervisor_at) ? 'On hold' : 'Running'; }
+      } else if (q.kind === 'undo') {
+        const x = records.find(r => r.rec_id === q.rec_id);
+        if (x && !x.undone_at) {
+          x.undone_at = q.at;
+          const r = runs.find(y => y.run_id === q.run_id);
+          if (r && x.result === 'HOLD' && r.status === 'On hold') { r.status = 'Running'; }
+        }
+      } else if (q.kind === 'sign') {
+        const i = holds.findIndex(h => h.rec_id === q.rec_id); if (i >= 0) { holds.splice(i, 1); }
+      } else if (q.kind === 'answer') {
+        const i = calls.findIndex(c => c.call_id === q.call_id); if (i >= 0) { calls.splice(i, 1); }
       } else if (q.kind === 'people') {
         if (q.left_at) { const c = crew.find(x => x.run_id === q.run_id && x.person_id === q.person_id && !x.left_at); if (c) { c.left_at = q.left_at; } }
         else if (!crew.some(x => x.run_id === q.run_id && x.person_id === q.person_id && x.joined_at === q.joined_at)) { crew.push({ run_id: q.run_id, person_id: q.person_id, joined_at: q.joined_at, left_at: null }); }
@@ -83,8 +119,12 @@
         const r = runs.find(x => x.run_id === q.run_id); if (r) { r.status = 'Finished'; r.finished_at = q.at; }
       }
     }
-    runs.forEach(function (r) { const n = records.filter(x => x.run_id === r.run_id).length; if (r.local || n > (r.done || 0)) { r.done = n; } });
-    return { J: J, runs: runs, records: records, crew: crew };
+    runs.forEach(function (r) {
+      const wo = woOf(r.wo_id);
+      const n = wo ? E.flView(E.flSteps(wo.plan.steps, r.section), records.filter(x => x.run_id === r.run_id), r).filter(Boolean).length : records.filter(x => x.run_id === r.run_id).length;
+      if (r.local || records.some(x => x.local && x.run_id === r.run_id) || n > (r.done || 0)) { r.done = n; }
+    });
+    return { J: J, runs: runs, records: records, crew: crew, pauses: pauses, holds: holds, calls: calls };
   }
   const woOf = id => ((S.jobs && S.jobs.work_orders) || []).find(x => x.wo_id === id);
   const secOf = (wo, n) => wo.plan.sections.find(s => s.section === n) || { section: n, name: '' };
@@ -115,26 +155,28 @@
         const out = await rpc('sop_floor_sync', { p_token: S.token, p_rows: send.map(clean) });
         if (!out.ok && out.why === 'sign_in') { return signInAgain(); }
         const res = {}; (out.results || []).forEach(x => { res[x.id] = x; });
-        S.queue = S.queue.filter(function (r) { const x = res[r.id]; if (x && !x.ok) { r.refused = x.why; } return !(x && x.ok); });
+        S.queue.forEach(function (r) { const x = res[r.id]; if (x && !x.ok) { r.refused = x.why; } if (x && x.ok) { r.sent = true; } });   /* kept until My jobs has it (ERP finding 8) */
+        const moot = E.flQueue(S.queue).dropped.map(r => r.id);
+        if (moot.length) { console.log('floor: dropped (in the database already): ' + moot.join(', ')); S.queue = S.queue.filter(r => moot.indexOf(r.id) < 0); }
         saveQueue();
       }
       const j = await rpc('sop_floor_jobs', { p_token: S.token });
       if (!j.ok && j.why === 'sign_in') { return signInAgain(); }
-      if (j.ok) { S.jobs = j; ls.set(K.jobs, j); S.person = j.person; ls.set(K.person, j.person); }
+      if (j.ok) { S.jobs = j; ls.set(K.jobs, j); S.person = j.person; ls.set(K.person, j.person); S.queue = S.queue.filter(r => !r.sent); saveQueue(); }
       S.online = true;
     } catch (e) {
       S.online = false; console.log('[floor] sync: ' + e.message);
     } finally { S.syncing = false; draw(); if (S.again && S.online && S.token) { S.again = false; sync(); } }
   }
-  const clean = function (r) { const o = Object.assign({}, r); delete o.n; delete o.refused; delete o.photo_local; return o; };
+  const clean = function (r) { const o = Object.assign({}, r); delete o.n; delete o.refused; delete o.photo_local; delete o.stop; return o; };
   function signInAgain() { S.syncing = false; S.token = null; ls.del(K.token); S.pick = S.person; S.screen = 'pin'; S.pin = ''; draw(); }
   function queue(row) { const id = row.id ? { id: row.id, n: nextId().n } : nextId(); const r = Object.assign({ recorded_at: nowIso(), at: nowIso() }, row, id); S.queue.push(r); saveQueue(); sync(); return r; }
 
   /* ---- screens ---- */
   const app = document.getElementById('app');
   function cloud() {
-    const q = S.queue, bad = q.some(r => r.refused), wait = q.some(r => !r.refused) || !S.online;
-    return '<span class="cloud ' + (bad ? 'bad' : wait ? 'wait' : 'none') + '" title="">☁</span>';
+    const q = S.queue, bad = E.flQueue(q).refused.length > 0, wait = q.some(r => !r.refused) || !S.online;
+    return '<span class="cloud ' + (bad ? 'bad' : wait ? 'wait' : 'none') + '"' + (bad ? ' data-act="refused"' : '') + ' title="">☁</span>';
   }
   function top(back) {
     return '<div class="top">' + (back ? '<button class="icon-btn" data-act="home">‹</button>' : '') + '<span class="me">' + esc(S.person ? S.person.name : '') + '</span>' +
@@ -151,22 +193,32 @@
       '<div class="bottom"><button class="icon-btn" data-act="signin-list">‹</button></div>';
   }
   function pad(kind) {
-    const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', kind === 'pin' ? '' : '.', '0', '⌫'];
+    const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', kind === 'pin' || kind === 'sign' ? '' : '.', '0', '⌫'];
     return '<div class="pad">' + keys.map(k => k ? '<button data-act="key" data-k="' + k + '">' + k + '</button>' : '<span></span>').join('') + '</div>';
   }
   function drawJobs() {
     const v = view();
     const wos = v.J.work_orders.map(x => ({ wo_id: x.wo_id, serial: x.serial, status: x.status, sections: x.plan.sections, steps: stepCounts(x) }));
     const cards = E.flCards(wos, v.runs, S.person && S.person.id);
-    const body = cards.length ? cards.map(function (c) {
+    const sup = isSuper() ? E.flSuper(v.J.work_orders, v.holds, v.calls).map(function (x) {
+      const wo = woOf(x.wo_id), s = wo ? secOf(wo, x.section) : { section: x.section, name: '' };
+      const icon = x.kind === 'hold' ? '✍' : x.why === 'repair_limit' ? '🛑' : '🔔';
+      const sub = x.kind === 'hold' ? esc(stepNo(wo, x.key)) : x.why === 'bell' ? esc(nameOf(x.person_id)) : '';
+      return '<button class="card ' + (x.kind === 'hold' ? 'hold' : x.why === 'repair_limit' ? 'stopped' : 'call') + '" data-act="super" data-kind="' + x.kind + '" data-id="' + esc(x.rec_id || x.call_id) + '">' +
+        '<span class="pic">' + icon + '</span><span><div class="serial">' + esc(x.serial || '') + '</div><div class="sec">' + (x.section || '') + ' · ' + esc(secName(s)) + '</div></span>' +
+        '<span class="state">' + sub + '</span></button>';
+    }).join('') : '';
+    const body = (cards.length || sup) ? sup + cards.map(function (c) {
       const wo = woOf(c.wo_id), s = secOf(wo, c.section);
-      const icon = c.state === 'running' ? '▶' : c.state === 'hold' ? '⏳' : '✓';
+      const icon = c.state === 'running' ? '▶' : c.state === 'hold' ? '⏳' : c.state === 'paused' ? '⏸' : c.state === 'stopped' ? '🛑' : '✓';
       return '<button class="card ' + c.state + '" data-act="card" data-wo="' + esc(c.wo_id) + '" data-sec="' + c.section + '" data-run="' + esc(c.run_id || '') + '">' +
         '<span class="pic">🛢️</span><span><div class="serial">' + esc(c.serial || '') + '</div><div class="sec">' + c.section + ' · ' + esc(secName(s)) + '</div></span>' +
         '<span class="state">' + icon + (c.state !== 'ready' ? '<div class="count">' + c.done + ' / ' + c.of + '</div>' : '') + '</span></button>';
     }).join('') : '<div class="empty">⏳</div>';
     return top(false) + body;
   }
+  const isSuper = () => !!S.person && (S.person.floor_role === 'Supervisor' || S.person.floor_role === 'QC');
+  const stepNo = (wo, key) => { const t = wo && wo.plan.steps.find(x => x.key === key); return t ? t.step_no : ''; };
   const stepCounts = function (x) { const o = {}; x.plan.steps.forEach(s => { o[s.section] = (o[s.section] || 0) + 1; }); return o; };
   function drawStart() {
     const wo = woOf(S.wo), s = secOf(wo, S.section);
@@ -184,7 +236,7 @@
     const run = v.runs.find(r => r.run_id === S.run);
     const list = E.flSteps(wo.plan.steps, S.section);
     const recs = v.records.filter(r => r.run_id === S.run);
-    return { v: v, wo: wo, run: run, list: list, recs: recs, next: E.flNext(list, recs) };
+    return { v: v, wo: wo, run: run, list: list, recs: recs, next: E.flNext(list, recs, run) };
   }
   function drawStep() {
     const c = current();
@@ -192,7 +244,26 @@
     const at = c.next.index, step = c.list[at];
     const crew = helpersOf(c.v, S.run);
     const helpers = crew.length ? '<div class="helpers">' + crew.map(h => '<button class="' + (h.in ? '' : 'out') + '" data-act="helper" data-id="' + esc(h.id) + '">' + esc(nameOf(h.id)) + '</button>').join('') + '</div>' : '';
-    const bar = '<div class="bar"><button class="of" data-act="steps">' + Math.min(at + 1, c.list.length) + ' / ' + c.list.length + '</button><span class="num">' + esc(c.wo.serial || '') + '</span></div>';
+    const canPause = c.run.status === 'Running' || c.run.status === 'On hold';
+    const bar = '<div class="bar"><button class="of" data-act="steps">' + Math.min(at + 1, c.list.length) + ' / ' + c.list.length + '</button><span class="num">' + esc(c.wo.serial || '') + '</span>' +
+      (c.run.attempt > 1 ? '<span class="num">🔁 ' + (c.run.attempt - 1) + '</span>' : '') + (canPause ? '<button class="icon-btn pause" data-act="pause">⏸</button>' : '') + '</div>';
+    if (c.run.status === 'Paused') {
+      const p = c.v.pauses.filter(x => x.run_id === S.run && !x.resumed_at).pop();
+      const ic = p ? (E.PAUSE_REASONS.find(x => x[0] === p.reason) || ['', '⏸'])[1] : '⏸';
+      return top(true) + '<div class="paused"><div class="big">⏸</div><div class="why">' + ic + ' ' + esc(p ? w(p.reason) : '') + '</div></div>' +
+        '<div class="bottom"><button class="main go" data-act="resume">▶</button></div>';
+    }
+    if (c.run.status === 'Stopped') {
+      return top(true) + bar + '<div class="paused stop"><div class="big">🛑</div><div class="why">🔔 ' + esc(c.wo.serial || '') + ' · ' + S.section + '</div></div>';
+    }
+    if (c.next.repair) {
+      const failed = c.list.filter(s => c.next.failed.indexOf(s.key) >= 0);
+      const rp = E.flRepeat(secOf(c.wo, S.section), c.list, c.recs, c.run);
+      const lim = E.flRepairs(c.list, c.run);
+      return top(true) + bar + helpers + '<div class="repair"><div class="big">🔧</div>' + failed.map(s => '<div class="fail"><span class="num">' + esc(s.step_no) + '</span> ✗ ' +
+        esc(s.if_fail || '').replace(/\n/g, '<br>') + '</div>').join('') + '</div>' +
+        '<div class="bottom"><button class="main ' + (lim.stop ? 'stop' : 'go') + '" data-act="repeat">' + (lim.stop ? '🛑 🔔' : '🔁 ' + esc(rp ? rp.from : '')) + '</button></div>';
+    }
     if (c.next.end) {
       return top(true) + bar + helpers + '<div class="grow"></div><div class="bottom"><button class="main go" data-act="finish">✓ ' + esc(w('finish')) + '</button></div>';
     }
@@ -200,8 +271,12 @@
     const head = (warn.length ? '<div class="warn">' + warn.map(x => WARN_ICON[x]).join(' ') + '</div>' : '') +
       '<div class="line"><span class="num">' + esc(step.step_no) + '</span> ' + esc(E.flLine(step, S.lang)).replace(/\n/g, '<br>') +
       (step.tool ? '<span class="tool">🔧</span>' : '') + '</div>';
+    if (c.next.skip === 'auto') { return top(true) + bar + helpers + head + '<div class="grow"></div><div class="bottom"><button class="main skipping" disabled>⏭</button></div>'; }
     if (step.step_type === 'Hold') {
-      if (c.next.wait) { return top(true) + bar + helpers + '<div class="holdcard"><div class="big">⏳</div>' + esc(step.step_no) + ' · ' + esc(step.hold || 'HOLD') + '</div>'; }
+      if (c.next.wait) {   /* the hold's line big, as on F4: what the supervisor checks (FLOOR_TRY_10DEC finding 3) */
+        return top(true) + bar + helpers + '<div class="holdcard"><div class="big">⏳</div>' + head + '</div>' +
+          '<div class="bottom"><button class="main sign" data-act="sign-here">✍</button></div>';
+      }
       return top(true) + bar + helpers + '<div class="holdcard"><div class="big">⏳</div>' + head + '</div><div class="bottom"><button class="main stop" data-act="hold">' + esc(w('hold')) + '</button></div>';
     }
     if (step.step_type === 'Reading') {
@@ -213,7 +288,16 @@
       return top(true) + bar + helpers + head + tgt + '<div class="entry ' + cls + '">' + esc(S.entry || ' ') + (S.flash ? (cls === 'good' ? ' ✓' : ' ✗') : '') + '</div>' + pad('num') +
         '<div class="bottom"><button class="main go" data-act="enter">⏎</button></div>';
     }
-    return top(true) + bar + helpers + head + '<div class="grow"></div><div class="bottom"><button class="no" data-act="notok">✗</button><button class="yes" data-act="ok">✓</button></div>';
+    if (E.flAsks(step, c.list) === 'yesno') {
+      if (S.setupPick) {
+        const su = E.flSetups(c.v.J.setups || [], c.wo.sop_id, S.section, nowIso());
+        return top(true) + bar + head + '<div class="tiles">' + su.map(x => '<button class="tile" data-act="setup-from" data-wo="' + esc(x.wo_id) + '">' + esc(x.serial || x.wo_id) + '</button>').join('') +
+          (su.length ? '' : '<div class="empty">✗</div>') + '</div><div class="bottom"><button class="icon-btn" data-act="setup-back">‹</button></div>';
+      }
+      return top(true) + bar + helpers + head + '<div class="grow"></div><div class="bottom yesno"><button class="no" data-act="ans-no">' + esc(w('no')) + '</button><button class="yes" data-act="ans-yes">' + esc(w('yes')) + '</button></div>';
+    }
+    return top(true) + bar + helpers + head + '<div class="grow"></div><div class="bottom"><button class="no" data-act="notok">✗</button>' +
+      (c.next.skip === 'may' ? '<button class="skipbtn" data-act="skip">⏭</button>' : '') + '<button class="yes" data-act="ok">✓</button></div>';
   }
   function markOf(step) {
     if (!S.entry) { return ''; }
@@ -239,9 +323,46 @@
       '<input id="cam" type="file" accept="image/*" capture="environment" hidden></label>' +
       '<div class="bottom"><button class="yes" data-act="save-notok"' + (S.defect ? '' : ' disabled style="opacity:.4"') + '>✓' + (S.defect && !S.shot && S.noPhotoOk ? ' ✓' : '') + '</button></div>';
   }
+  /* ✍ the sign of a hold: on the lead's phone a Supervisor or QC person picks their name and types their PIN (their own token, signed
+     out after); on their own phone they come from My jobs. Then ✓ or ✗ with a code */
+  function drawSign() {
+    const g = S.sign, wo = woOf(g.wo), step = wo && wo.plan.steps.find(x => x.key === g.key);
+    const head = '<div class="head"><span class="pic">✍</span><span><div class="serial">' + esc(wo ? wo.serial : '') + '</div><div class="sec">' + esc(step ? step.step_no : '') + ' · ' +
+      esc(step ? E.flLine(step, S.lang) : '') + '</div></span></div>';
+    const back = '<div class="bottom"><button class="icon-btn" data-act="sign-cancel">‹</button></div>';
+    if (g.step === 'pick') {
+      const list = ((S.jobs && S.jobs.people) || []).filter(p => E.flCanSign(p, { lead: g.lead }));
+      return head + '<div class="tiles">' + list.map(p => '<button class="tile" data-act="sign-who" data-id="' + esc(p.id) + '">' + esc(p.name) + '</button>').join('') + '</div>' +
+        (list.length ? '' : '<div class="empty">✗</div>') + back;
+    }
+    if (g.step === 'pin') {
+      let d = ''; for (let i = 0; i < 4; i++) { d += '<i class="' + (i < g.pin.length ? 'on' : '') + '"></i>'; }
+      return head + '<div class="pin-name">' + esc(g.who.name) + '</div><div class="dots' + (g.bad ? ' bad' : '') + '">' + d + '</div>' + pad('sign') + back;
+    }
+    if (g.step === 'code') {
+      const s = secOf(wo, g.section), codes = E.flDefects(wo.plan.defects || [], s.name);
+      return head + '<div class="codes">' + codes.map(k => '<button class="code' + (g.defect === k ? ' on' : '') + '" data-act="sign-code" data-k="' + esc(k) + '"><span class="ic">✗</span><small>' + esc(k) + '</small></button>').join('') + '</div>' +
+        '<div class="bottom"><button class="icon-btn" data-act="sign-cancel">‹</button><button class="yes" data-act="sign-save"' + (g.defect ? '' : ' disabled style="opacity:.4"') + '>✓</button></div>';
+    }
+    return head + (g.by ? '<div class="pin-name">' + esc(g.by) + '</div>' : '') + (g.err ? '<div class="empty bad">☁ ✗</div>' : '') + '<div class="grow"></div>' +
+      '<div class="bottom"><button class="icon-btn" data-act="sign-cancel">‹</button><button class="no" data-act="sign-no">✗</button><button class="yes" data-act="sign-ok">✓</button></div>';
+  }
+  async function sendSign(result, code) {
+    const g = S.sign, t = nowIso();
+    const row = { kind: 'sign', rec_id: g.rec_id, result: result, defect_code: code || undefined };
+    if (g.own) { queue(row); S.sign = null; return go('jobs'); }
+    try {
+      const id = nextId();
+      const out = await rpc('sop_floor_sync', { p_token: g.token, p_rows: [Object.assign(row, { id: id.id, at: t, recorded_at: t })] });
+      const x = (out.results || [])[0] || {};
+      if (!x.ok) { g.err = x.why || out.why || 'x'; g.step = 'result'; return draw(); }
+    } catch (e) { g.err = 'net'; g.step = 'result'; return draw(); }
+    try { await rpc('floor_sign_out', { p_token: g.token }); } catch (e) { /* the token ends in 7 days */ }
+    S.sign = null; S.screen = 'step'; draw(); return sync();
+  }
   function drawFinish() {
     const m = S.summary;
-    return '<div class="done" data-act="home"><div class="big">' + m.minutes + ' min</div><div>' + m.people.map(p => esc(nameOf(p))).join(' · ') + '</div><div style="margin-top:12px">✓ ' + m.ok + ' · ✗ ' + m.notok + '</div></div>';
+    return '<div class="done" data-act="home"><div class="big">' + m.minutes + ' min</div>' + (m.paused ? '<div>⏸ ' + m.paused + ' min</div>' : '') + '<div>' + m.people.map(p => esc(nameOf(p))).join(' · ') + '</div><div style="margin-top:12px">✓ ' + m.ok + ' · ✗ ' + m.notok + '</div></div>';
   }
   function drawSettings() {
     const L = [['gu', 'ગુજરાતી'], ['en', 'English'], ['hi', 'हिंदी']];
@@ -253,13 +374,32 @@
     if (!S.overlay) { return ''; }
     const wo = woOf(S.wo);
     let inner = '';
+    if (S.overlay === 'refused') {   /* the red cloud: each refused row, its step and its reason as an icon; ✕ lets it go (finding 2) */
+      inner = '<div class="list refused">' + E.flQueue(S.queue).refused.map(function (r) {
+        const w0 = woOf(r.wo_id || (view().runs.find(x => x.run_id === r.run_id) || {}).wo_id);
+        const no = r.key && w0 ? stepNo(w0, r.key) : r.kind;
+        return '<div><b>' + E.flWhyIcon(r.refused) + '</b> ' + esc(w0 ? w0.serial : '') + ' · ' + esc(no) + ' <button class="icon-btn" data-act="drop" data-id="' + esc(r.id) + '">✕</button></div>';
+      }).join('') + '</div>';
+    }
+    if (S.overlay === 'pause') {
+      inner = '<div class="reasons">' + E.PAUSE_REASONS.map(r => '<button class="reason" data-act="pause-why" data-k="' + esc(r[0]) + '"><span class="ic">' + r[1] + '</span>' + esc(w(r[0])) + '</button>').join('') + '</div>';
+    }
     if (S.overlay === 'tools') { inner = '<div class="list">' + (wo.plan.tools || []).map(t => '<div>🔧 ' + esc(t.name) + '</div>').join('') + '</div>'; }
     if (S.overlay === 'steps') {
       const c = current();
-      inner = '<div class="list">' + c.list.map(function (s) { const r = c.recs.find(x => x.key === s.key); const m = !r ? '○' : r.result === 'NOT OK' ? '✗' : r.result === 'HOLD' ? '⏳' : '✓'; return '<div><b>' + m + '</b> ' + esc(s.step_no) + ' ' + esc(E.flLine(s, S.lang)) + '</div>'; }).join('') + '</div>';
+      inner = '<div class="list">' + c.list.map(function (s) {
+        const r = E.flView([s], c.recs, c.run)[0];
+        const m = !r ? '○' : r.result === 'NOT OK' || r.sign_result === 'NOT OK' ? '✗' : r.result === 'HOLD' ? '⏳' : r.result === 'SKIPPED' ? '⏭' : '✓';
+        const can = r && E.flCanUndo(Object.assign({ operator_at: r.operator_at || r.at }, r), c.run, nowIso());   /* untick within a minute (finding 4) */
+        return '<div' + (can ? ' class="undo" data-act="undo" data-rec="' + esc(r.rec_id) + '"' : '') + '><b>' + m + '</b> ' + esc(s.step_no) + ' ' + esc(E.flLine(s, S.lang)) + (can ? ' <span class="ic">↩️</span>' : '') + '</div>';
+      }).join('') + '</div>';
     }
     return '<div class="overlay"><button class="icon-btn close" data-act="close">✕</button><div style="margin-top:64px">' + inner + '</div></div>';
   }
+  /* a short lock after each tick: the next step slides in, its buttons live again after 0.8 s (FLOOR_TRY_10DEC finding 4) */
+  const LOCK_MS = 800;
+  const TICKS = ['ok', 'notok', 'hold', 'skip', 'ans-no', 'ans-yes', 'enter'];
+  function lockTicks() { S.lockUntil = Date.now() + LOCK_MS; setTimeout(draw, LOCK_MS + 20); }
   function draw() {
     let h;
     if (!S.token) { h = S.screen === 'pin' ? drawPin() : drawSignIn(); }
@@ -268,12 +408,24 @@
     else if (S.screen === 'defect') { h = drawDefect(); }
     else if (S.screen === 'finish') { h = drawFinish(); }
     else if (S.screen === 'settings') { h = drawSettings(); }
+    else if (S.screen === 'sign' && S.sign) { h = drawSign(); }
     else { h = drawJobs(); }
     app.innerHTML = h + drawOverlay();
+    if (S.lockUntil && Date.now() < S.lockUntil) { app.querySelectorAll(TICKS.map(t => '[data-act="' + t + '"]').join(',')).forEach(b => b.classList.add('locked')); }
+    const fresh = app.querySelector('.line'); if (fresh && S.slideKey !== fresh.textContent) { S.slideKey = fresh.textContent; fresh.classList.add('slide'); }
     app.classList.toggle('reading', !!app.querySelector('[data-act="enter"]'));
     app.dataset.screen = S.token ? S.screen : (S.screen === 'pin' ? 'pin' : 'signin');
     const cam = document.getElementById('cam');
     if (cam) { cam.onchange = () => cam.files[0] && takePhoto(cam.files[0]); }
+    if (app.querySelector('.skipping') && !S.skipTimer) { S.skipTimer = setTimeout(autoSkip, 350); }
+  }
+  /* a step its rule skips (flSkip auto: 4.3 to 4.9 after 4.2 = YES, 9.7 after 9.6 PASS, 3.7 after 3.1 to 3.6 OK) goes by itself */
+  function autoSkip() {
+    S.skipTimer = null;
+    if (S.screen !== 'step' || !S.token) { return; }
+    const c = current();
+    if (!c.run || c.next.skip !== 'auto') { return; }
+    queue({ kind: 'step', run_id: S.run, key: c.list[c.next.index].key, result: 'SKIPPED' }); draw();
   }
   function go(screen) { if (screen !== 'jobs' && S.screen === 'jobs') { try { history.pushState({ f: 1 }, ''); } catch (e) { /* file:// */ } } S.screen = screen; S.overlay = null; draw(); }
   window.addEventListener('popstate', function () { if (S.token) { S.screen = 'jobs'; S.overlay = null; draw(); } });
@@ -295,6 +447,52 @@
     const c = (S.screen === 'step' || S.screen === 'defect') ? current() : null;
     if (a === 'pick') { S.pick = (S.people || []).find(p => p.id === el.dataset.id); S.pin = ''; S.screen = 'pin'; return draw(); }
     if (a === 'signin-list') { S.screen = 'signin'; S.pin = ''; return draw(); }
+    if (a === 'key' && S.screen === 'sign' && S.sign && S.sign.step === 'pin') {
+      const g = S.sign, k = el.dataset.k; g.bad = false;
+      if (k === '⌫') { g.pin = g.pin.slice(0, -1); return draw(); }
+      if (g.pin.length >= 4 || k === '.') { return; }
+      g.pin += k; draw();
+      if (g.pin.length === 4) {
+        let r;
+        try { r = await rpc('floor_sign_in', { p_person: g.who.id, p_pin: g.pin, p_device: 'Floor App ' + CONFIG.floor_build + ' ' + dev + ' (sign)' }); } catch (e) { r = { ok: false, why: 'net' }; }
+        if (r.ok) { g.token = r.token; g.by = r.person.name; g.step = 'result'; g.pin = ''; return draw(); }
+        g.bad = true; g.pin = ''; draw(); setTimeout(function () { g.bad = false; draw(); }, 1000);
+      }
+      return;
+    }
+    if (a === 'super') {
+      const v = view();
+      if (el.dataset.kind === 'call') { queue({ kind: 'answer', call_id: el.dataset.id }); return draw(); }
+      const h = v.holds.find(x => x.rec_id === el.dataset.id); if (!h) { return; }
+      S.sign = { rec_id: h.rec_id, wo: h.wo_id, section: h.section, key: h.key, lead: h.lead, own: true, step: 'result' };
+      return go('sign');
+    }
+    if (a === 'sign-here') {
+      const c0 = current(), st = c0.list[c0.next.index], rec = E.flView([st], c0.recs, c0.run)[0];
+      if (!rec || rec.local || !rec.rec_id) { return sync(); }   /* the hold must reach the server before it is signed */
+      S.sign = { rec_id: rec.rec_id, wo: S.wo, section: S.section, key: st.key, lead: S.person.id, own: false, step: 'pick', pin: '' };
+      return go('sign');
+    }
+    if (a === 'sign-who') { const p = ((S.jobs && S.jobs.people) || []).find(x => x.id === el.dataset.id); S.sign.who = p; S.sign.step = 'pin'; S.sign.pin = ''; return draw(); }
+    if (a === 'sign-cancel') {
+      const g = S.sign; S.sign = null;
+      if (g && g.token && !g.own) { rpc('floor_sign_out', { p_token: g.token }).catch(() => null); }
+      return go(g && g.own ? 'jobs' : 'step');
+    }
+    if (a === 'sign-ok') { return sendSign('OK'); }
+    if (a === 'sign-no') { S.sign.step = 'code'; S.sign.defect = null; return draw(); }
+    if (a === 'sign-code') { S.sign.defect = el.dataset.k; return draw(); }
+    if (a === 'sign-save') { if (!S.sign.defect) { return; } return sendSign('NOT OK', S.sign.defect); }
+    if (a === 'pause') { S.overlay = 'pause'; return draw(); }
+    if (a === 'refused') { S.overlay = 'refused'; return draw(); }
+    if (a === 'drop') { S.queue = S.queue.filter(r => r.id !== el.dataset.id); saveQueue(); if (!E.flQueue(S.queue).refused.length) { S.overlay = null; } return draw(); }
+    if (a === 'undo') { queue({ kind: 'undo', run_id: S.run, rec_id: el.dataset.rec }); S.overlay = null; return draw(); }
+    if (a === 'pause-why') { queue({ kind: 'pause', run_id: S.run, reason: el.dataset.k }); S.overlay = null; return draw(); }
+    if (a === 'resume') {
+      const p = view().pauses.filter(x => x.run_id === S.run && !x.resumed_at).pop();
+      if (p) { queue({ kind: 'resume', run_id: S.run, pause_id: p.pause_id }); }
+      return draw();
+    }
     if (a === 'key' && !S.token) {
       const k = el.dataset.k; S.pinBad = false;
       if (k === '⌫') { S.pin = S.pin.slice(0, -1); return draw(); }
@@ -334,8 +532,17 @@
       return draw();
     }
     const step = c && c.list[c.next.index];
-    if (a === 'ok') { queue({ kind: 'step', run_id: S.run, key: step.key, result: 'OK' }); return draw(); }
-    if (a === 'hold') { queue({ kind: 'step', run_id: S.run, key: step.key, result: 'HOLD' }); return draw(); }
+    if (a === 'skip') { queue({ kind: 'step', run_id: S.run, key: step.key, result: 'SKIPPED' }); lockTicks(); return draw(); }
+    if (a === 'ans-no') { queue({ kind: 'step', run_id: S.run, key: step.key, result: 'OK', answer: 'NO' }); lockTicks(); return draw(); }
+    if (a === 'ans-yes') { S.setupPick = true; return draw(); }
+    if (a === 'setup-back') { S.setupPick = false; return draw(); }
+    if (a === 'setup-from') { S.setupPick = false; queue({ kind: 'step', run_id: S.run, key: step.key, result: 'OK', answer: 'YES', setup_from_wo: el.dataset.wo }); return draw(); }
+    if (a === 'repeat') {
+      const rp = E.flRepeat(secOf(c.wo, S.section), c.list, c.recs, c.run); if (!rp) { return; }
+      queue({ kind: 'repeat', run_id: S.run, keys: rp.keys, stop: E.flRepairs(c.list, c.run).stop || undefined }); return draw();
+    }
+    if (a === 'ok') { queue({ kind: 'step', run_id: S.run, key: step.key, result: 'OK' }); lockTicks(); return draw(); }
+    if (a === 'hold') { queue({ kind: 'step', run_id: S.run, key: step.key, result: 'HOLD' }); lockTicks(); return draw(); }
     if (a === 'notok') { S.defect = null; S.shot = null; S.shotUrl = null; S.noPhotoOk = false; return go('defect'); }
     if (a === 'key') {
       const k = el.dataset.k; S.slip = false; S.flash = null;
@@ -346,11 +553,11 @@
       if (!S.entry || isNaN(Number(S.entry))) { return; }
       const j = E.flJudge(step, S.entry);
       if (j.slip && !S.slip) { S.slip = true; return draw(); }
-      S.flash = j.result; draw();
+      S.flash = j.result; S.lockUntil = Date.now() + 1000 + LOCK_MS; draw();   /* no second ⏎ during the flash */
       await new Promise(r => setTimeout(r, 1000));
       S.flash = null; S.slip = false;
       if (j.result === 'NOT OK') { S.defect = null; S.shot = null; S.shotUrl = null; S.noPhotoOk = false; return go('defect'); }
-      queue({ kind: 'step', run_id: S.run, key: step.key, reading: Number(S.entry), result: j.result }); S.entry = ''; return draw();
+      queue({ kind: 'step', run_id: S.run, key: step.key, reading: Number(S.entry), result: j.result }); S.entry = ''; lockTicks(); return draw();
     }
     if (a === 'code') { S.defect = el.dataset.k; return draw(); }
     if (a === 'save-notok') {
@@ -361,19 +568,22 @@
       const id = nextId();
       if (S.shot) { await photos.put(id.id, S.shot); row.photo_local = id.id; }
       queue(Object.assign(row, { id: id.id })); S.entry = ''; S.shot = null; S.shotUrl = null; S.defect = null;
-      return go('step');
+      lockTicks(); return go('step');
     }
     if (a === 'finish') {
       const t = nowIso();
       queue({ kind: 'finish', run_id: S.run, at: t });
       const v = view(), run = v.runs.find(r => r.run_id === S.run);
-      S.summary = E.flSummary({ started_at: run.started_at, finished_at: t }, v.crew.filter(x => x.run_id === S.run), v.records.filter(r => r.run_id === S.run));
+      S.summary = E.flSummary({ started_at: run.started_at, finished_at: t }, v.crew.filter(x => x.run_id === S.run), v.records.filter(r => r.run_id === S.run),
+        v.pauses.filter(x => x.run_id === S.run));
       return go('finish');
     }
   }
   app.addEventListener('click', function (e) {
     const el = e.target.closest('[data-act]');
-    if (el && !el.disabled) { act(el.dataset.act, el); }
+    if (!el || el.disabled) { return; }
+    if (TICKS.indexOf(el.dataset.act) >= 0 && S.lockUntil && Date.now() < S.lockUntil) { return; }   /* a double tap ticks nothing */
+    act(el.dataset.act, el);
   });
 
   /* ---- start ---- */

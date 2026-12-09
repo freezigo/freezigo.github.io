@@ -23,7 +23,7 @@ const SETS = {
   run_status: ['Running', 'Paused', 'Finished', 'Stopped', 'On hold'],   /* On hold: floor contract 1.5 (build 79), the lead's Hold started */
   pause_reason: ['No material', 'Waiting for QC', 'Machine down',
     'Called away'],
-  result: ['OK', 'NOT OK', 'RECORDED', 'LIMIT NEEDED', 'NUMBER ONLY', 'HOLD'],   /* HOLD: a hold step's record on the floor (build 79) */
+  result: ['OK', 'NOT OK', 'RECORDED', 'LIMIT NEEDED', 'NUMBER ONLY', 'HOLD', 'SKIPPED'],   /* HOLD: a hold step's record on the floor (build 79) */
   training_status: ['Trained', 'In training', 'Expired'],
   note_chart: ['sections', 'steps'],
   note_pin: ['box', 'arrow', 'free'],

@@ -4,6 +4,11 @@
    people is not made; work_orders take test and plan (the revision's rows locked at release); section_runs.status takes On hold;
    step_records take limit_min and limit_max (the limits the phone judged against) and photo_file holds the photo door's path; the new
    table floor_calls (the bell). Approved in Vishal's standing order of 7 Dec 2026 (spec.md decision log, 9 Dec, build 79).
+   1.6 (build 79b, S4; spec/example_floor_79b.md; the standing order of 7 Dec 2026): fields marked since '1.6' are added at the end of
+   their table by the step 20261210110000_sop_floor_79b: step_records answer (the YES or NO of a step others skip on: TANK-01 4.2) and
+   sign_result (the hold's result signed by a Supervisor or QC person; defect_code holds the code of a NOT OK sign), the result SKIPPED;
+   section_runs round_keys (the steps done again in this attempt), stop_why, released_at, released_by, last_repeat; floor_calls why,
+   run_id, answered_by; pauses is made (sop_pauses) with status_before.
    Every floor row carries recorded_at (device clock when made) and
    synced_at (server clock when stored; null while offline).
    Classic script in the browser (global TYPES_FLOOR); module in Node. */
@@ -53,7 +58,13 @@ const TYPES_FLOOR = (function () {
     f('finished_at', 'datetime', false, 'Finish tap.', ''),
     f('restart_step', 'text', false, 'Step the run started from after a stop.', '9.1'),
     f('setup_from_wo', 'text', false, 'Work order whose machine set-up was used when section 4 is skipped.', 'WO-0001')
-  ].concat(STAMP) };
+  ].concat(STAMP, [
+    f('round_keys', 'list_text', false, 'Keys done again in this attempt (after a failed test). Empty on attempt 1.', '["TANK01-2200", "TANK01-2420"]', { since: '1.6' }),
+    f('stop_why', 'text', false, 'Why the run Stopped: repair_limit.', 'repair_limit', { since: '1.6' }),
+    f('released_at', 'datetime', false, 'When the supervisor answered the repair-limit call: the section may start again.', '', { since: '1.6' }),
+    f('released_by', 'uuid', false, 'Who answered it: ' + PERSON, '', { since: '1.6' }),
+    f('last_repeat', 'text', false, 'Id of the last repeat row taken (a row sent twice is taken once).', 'P01-000140', { since: '1.6' })
+  ]) };
 
   tables.run_people = { key: ['run_id', 'person_id', 'joined_at'], fields: [
     f('run_id', 'text', true, 'Section run.', 'P01-000123'),
@@ -69,7 +80,9 @@ const TYPES_FLOOR = (function () {
     f('paused_at', 'datetime', true, 'Pause tap.', '2026-11-20T14:20:00+05:30'),
     f('resumed_at', 'datetime', false, 'Resume tap.', ''),
     f('by', 'uuid', true, 'Who paused: ' + PERSON, '7332f89d-8cd7-4166-adb8-8323bad44ab1')
-  ].concat(STAMP) };
+  ].concat(STAMP, [
+    f('status_before', 'set', true, 'Running or On hold: the status Resume gives back.', 'On hold', { since: '1.6' })
+  ]) };
 
   tables.step_records = { key: ['rec_id'], fields: [
     f('rec_id', 'text', true, 'Device id + running number.', 'P01-000125'),
@@ -90,7 +103,23 @@ const TYPES_FLOOR = (function () {
     f('photo_file', 'text', false, 'Path of the photo in sop-files, from the photo door floor-photo.', 'floor/2026-12-09/464f3f4d-f9a8-4074-8579-4cf861c714a7.jpg'),
     f('limit_min', 'number', false, 'Min the phone judged the reading against.', '13.5'),
     f('limit_max', 'number', false, 'Max the phone judged the reading against.', '16.5')
-  ].concat(STAMP) };
+  ].concat(STAMP, [
+    f('answer', 'text', false, 'YES or NO on a step other steps skip on (TANK-01 4.2: machine set this shift).', 'YES', { since: '1.6' }),
+    f('sign_result', 'text', false, 'OK or NOT OK, signed on a hold by a Supervisor or QC person.', 'OK', { since: '1.6' }),
+    f('undone_at', 'datetime', false, 'When the lead unticked it (within one minute of the tick); the record stays and floor_edits keeps the edit.', '', { since: '1.6' })
+  ]) };
+
+  /* 1.6: an edit of a floor record (spec FLOOR RULES: edits keep old value, new value, who, when); the untick of 79b is the first */
+  tables.floor_edits = { key: ['edit_id'], fields: [
+    f('edit_id', 'text', true, 'Device id + running number.', 'P01-000131', { since: '1.6' }),
+    f('wo_id', 'text', true, 'Work order.', 'WO-0001', { since: '1.6' }),
+    f('rec_id', 'text', true, 'The step record edited.', 'P01-000125', { since: '1.6' }),
+    f('field', 'text', true, 'The field changed.', 'result', { since: '1.6' }),
+    f('old_value', 'text', false, 'Before.', 'OK', { since: '1.6' }),
+    f('new_value', 'text', false, 'After.', 'UNDONE', { since: '1.6' }),
+    f('by', 'uuid', true, 'Who: ' + PERSON, '7332f89d-8cd7-4166-adb8-8323bad44ab1', { since: '1.6' }),
+    f('at', 'datetime', true, 'The tap.', '2026-12-10T10:00:40+05:30', { since: '1.6' })
+  ].concat(STAMP.map(x => Object.assign({}, x, { since: '1.6' }))) };
 
   tables.floor_calls = { key: ['call_id'], fields: [
     f('call_id', 'text', true, 'Device id + running number.', 'PJE0M-000031'),
@@ -99,7 +128,11 @@ const TYPES_FLOOR = (function () {
     f('section', 'int', false, 'Section.', '3'),
     f('at', 'datetime', true, 'The tap.', '2026-12-09T14:35:00+05:30'),
     f('answered_at', 'datetime', false, 'When the supervisor answered (S4).', '')
-  ].concat(STAMP) };
+  ].concat(STAMP, [
+    f('why', 'text', true, 'bell (the 🔔) or repair_limit (the app stopped the run at the limit of failed repairs).', 'bell', { since: '1.6' }),
+    f('run_id', 'text', false, 'Section run the call is about (repair_limit).', '', { since: '1.6' }),
+    f('answered_by', 'uuid', false, 'Who answered: ' + PERSON, '', { since: '1.6' })
+  ]) };
 
   tables.operator_training = { key: ['username', 'sop_id'], fields: [
     f('username', 'text', true, 'Operator.', 'ramesh'),
@@ -123,6 +156,6 @@ const TYPES_FLOOR = (function () {
     f('fixed_in_rev', 'text', false, 'Revision that fixed them.', '')
   ] };
 
-  return { version: '1.5', tables: tables };
+  return { version: '1.6', tables: tables };
 })();
 if (typeof module !== 'undefined') module.exports = TYPES_FLOOR;
