@@ -118,10 +118,12 @@ const ENGINE_SYNC_MAIN = (function () {
       fail('itemsOf', 'no item for ' + h.table + '.' + h.field);
     }
     const rowText = (h, lead) => String(h.new_value || '').replace(lead, '');
+    /* build 78 (spec/example_batch_78.md part 5): a Key the copy retired itself (its own retired row, cRetired) is Same already; a step it
+       never had stays Not in the copy */
     for (const key of ops.retired) {
       const h = ch.rows.find(x => x.row_id === key && x.field === 'row');
-      items.push(Object.assign({ id: 'steps|' + key + '|retired', kind: 'retired', where: 'Step ' + mainNo(key), what: 'Retired', state: cStep(key) ? 'change' : 'absent',
-        main_new: rowText(h, /^retired: /), key: key }, stepAt(key)));
+      items.push(Object.assign({ id: 'steps|' + key + '|retired', kind: 'retired', where: 'Step ' + mainNo(key), what: 'Retired',
+        state: cStep(key) ? 'change' : (cRetired.some(r => String(r.key) === key) ? 'same' : 'absent'), main_new: rowText(h, /^retired: /), key: key }, stepAt(key)));
     }
     let lastAdded = {};
     for (const key of ops.added.map(k => ({ k: k, m: mSteps.find(s => s.key === k) })).sort((a, b) => (a.m ? a.m.seq : 0) - (b.m ? b.m.seq : 0)).map(x => x.k)) {
@@ -158,6 +160,10 @@ const ENGINE_SYNC_MAIN = (function () {
       if (s) {
         const after = SY.predecessorKey(mSteps.filter(x => m && x.section === m.section).map(x => x.key), key, cSteps.filter(x => x.section === s.section && x.key !== key).map(x => x.key));
         it.place = placeFrom(SY.placeOptions(cSteps, s.section, key), SY.defaultPlace(cSteps, s.section, after, isSub(s.step_no) ? 'sub' : 'step', key), { section: s.section });
+        /* build 78 (spec/example_batch_78.md part 5, guess 83): the copy has the step where the main has it now (same section, same step before it,
+           same level): Same already, as an Accept of the copy's own batch leaves it */
+        const before = (list, row) => { const sec = list.filter(x => x.section === row.section).sort((a, b) => a.seq - b.seq); const i = sec.indexOf(row); return i > 0 ? sec[i - 1].key : null; };
+        if (m && m.section === s.section && isSub(m.step_no) === isSub(s.step_no) && before(mSteps, m) === before(cSteps, s)) { it.state = 'same'; }
       }
       items.push(it);
     }

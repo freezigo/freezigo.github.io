@@ -84,12 +84,15 @@ const RENDER_SYNC = (function () {
     }
     return h + '<div class="pop-btns"><button id="btn-sync-later" title="The change stays in the copy\'s list">Close</button></div></div></div>';
   }
-  /* changesCard(v): v = ENGINE_SYNC_MAIN.copyChanges(...) */
-  function changesCard(v) {
+  /* changesCard(v, open): v = ENGINE_SYNC_MAIN.copyChanges(...); build 78 (spec/example_batch_78.md part 8, guess 87): the cards fold behind
+     one orange line "3 changes in the main SOP to decide ▸" (a button); open = shown (ui/app_sync.js keeps it while the page is open) */
+  function changesCard(v, open) {
     const n = v.changes.length;
-    let h = '<div class="card sync-card" id="sync-card"><b>Changes in ' + esc(v.main_id) + ' since this copy was saved</b> <span class="muted" id="sync-count">' +
-      (n ? n + ' to decide' : 'none to decide') + '</span>';
     if (!n) { return ''; }   /* build 71 (plan 4.6, rule 6): nothing when there is nothing */
+    let h = '<p class="sync-fold-line"><button type="button" class="sync-fold" id="btn-sync-fold" aria-expanded="' + (open ? 'true' : 'false') + '" aria-controls="sync-card">' +
+      n + (n === 1 ? ' change' : ' changes') + ' in the main SOP to decide ' + (open ? '▾' : '▸') + '</button></p>' +
+      '<div class="card sync-card" id="sync-card"' + (open ? '' : ' hidden') + '><b>Changes in ' + esc(v.main_id) + ' since this copy was saved</b> <span class="muted" id="sync-count">' +
+      n + ' to decide</span>';
     for (const p of v.changes) {
       h += '<div class="sync-change" data-change="' + p.change_id + '"><div class="sync-head">' + head(p, null) + '</div><div class="sync-reason">Reason: ' + esc(p.reason) + '</div>' +
         body(p, cardWords(p), null) + '</div>';

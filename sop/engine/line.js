@@ -90,7 +90,10 @@ const ENGINE_LINE = (function () {
     const owner = isCp ? ownerOfCopy(sop, copy.saved_by) : null;
     /* build 77 (spec/example_requests_77.md part 8): the requests waiting (the orange door to the Requests tab) and the values asked and not
        sent (Final change) on a main SOP */
-    const nReq = isCp ? 0 : Number(input.requests) || 0, nAsk = isCp ? 0 : Number(input.asks) || 0;
+    /* build 78 (spec/example_batch_78.md part 8): your own copy's Final change (input.batch, the rows to send) and the requests it sent that wait
+       on the main SOP (input.requests) */
+    const ownCp = isCp && (!rt || kind === 'own copy' || kind === 'copy');
+    const nReq = Number(input.requests) || 0, nAsk = isCp ? (ownCp ? Number(input.batch) || 0 : 0) : Number(input.asks) || 0;
     /* build 77b (spec/example_live_77b.md part 6): the live edits waiting (the orange door) on a main SOP whose revision is on the floor */
     const nLive = isCp ? 0 : Number(input.live) || 0;
     const out = { main_id: mainId, label: null, facts: [], door: null, ro: null, changes: null, details: [], actions: [], menu: [],

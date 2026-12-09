@@ -145,12 +145,11 @@ const APP_LINE = (function () {
     if (row) { row.classList.add('row-mark'); row.scrollIntoView({ block: 'center' }); }
   }
 
-  /* ---- the Header tab: "+ n more fields", the copies door, the double-click, Make this the good version's "+ details" ---- */
+  /* ---- the Header tab: "+ n more fields", the copies door, the double-click (build 78: Make this the good version went) ---- */
   function wireHeader(body) {
     toggle($('btn-hdr-more'), $('hdr-more'), 'hdr');
     const list = body.querySelector('.copies-list');
     if ($('btn-copies') && list) { toggle($('btn-copies'), list, null); }
-    toggle($('btn-promote-details'), $('promote-line'), null);
     if (!state.view || !state.view.hdr_edit) { return; }
     for (const tr of body.querySelectorAll('table.kv.hdr-edit tr[data-row]')) {
       tr.ondblclick = e => {

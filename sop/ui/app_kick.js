@@ -32,7 +32,7 @@ const APP_KICK = (function () {
     await writeTables(r.tables, ctx);
     return r.sop_id;
   }
-  const draftLine = (sopId, openId) => (openId === sopId ? '' : ' Your copy ' + FIRST_DRAFT + ' is open: write the SOP here, then Make this the good version (About tab).');
+  const draftLine = (sopId, openId) => (openId === sopId ? '' : ' Your copy ' + FIRST_DRAFT + ' is open: write the SOP here, then Final change and Send.');   /* build 78 (spec/example_batch_78.md part 6) */
   function draw() {
     const old = $('kick-card');
     const html = RENDER_KICK.card(kick(), listed(), SETS.level);

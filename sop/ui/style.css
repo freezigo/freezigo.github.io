@@ -103,11 +103,10 @@ table.grid.steps td.move { white-space: nowrap; }
 .new-rev .f label { width: 110px; font-weight: bold; padding-top: 4px; flex: none; }
 /* build 39: copies of an SOP (spec/example_copy.md) */
 .copy-tag, .copy-line { color: var(--purple); font-weight: bold; }
-.copy-save, .this-copy, .copies-list { background: var(--raised); }
-.this-copy { border-color: var(--purple); }
-.copy-save .f, .this-copy .f { display: flex; margin: 4px 0; }
-.copy-save .f label, .this-copy .f label { width: 110px; font-weight: bold; padding-top: 4px; flex: none; }
-.copy-save .note, .this-copy .note { color: var(--muted); font-size: 12px; margin-top: 2px; }
+.copy-save, .copies-list { background: var(--raised); }
+.copy-save .f { display: flex; margin: 4px 0; }
+.copy-save .f label { width: 110px; font-weight: bold; padding-top: 4px; flex: none; }
+.copy-save .note { color: var(--muted); font-size: 12px; margin-top: 2px; }
 .copies-list ul { margin: 4px 0 0 18px; padding: 0; }
 .copies-list li { margin: 2px 0; }
 .tabs .quick-copy { margin-left: 8px; }
@@ -415,7 +414,7 @@ tr.field-edit-row > th { color: var(--note-text); }
 
 /* build 52: the view-only page inside the Freezigo app (spec/example_online.md part 6): nothing that changes an SOP shows; the screens
    lock every SOP with the View only line too, and the store refuses every write */
-body.view-only #btn-save-copy, body.view-only #btn-quick-copy, body.view-only #btn-header-edit, body.view-only #btn-sec-edit, body.view-only #btn-sec-add-after, body.view-only #btn-sec-retire, body.view-only #btn-sec-renumber, body.view-only #btn-add-section, body.view-only #btn-step-add, body.view-only #btn-step-insert, body.view-only #btn-step-first, body.view-only #btn-step-sub, body.view-only #btn-step-up, body.view-only #btn-step-down, body.view-only #btn-step-retire, body.view-only #btn-revise, body.view-only #btn-new-rev, body.view-only #btn-release, body.view-only #btn-sign-checked, body.view-only #btn-sign-approved, body.view-only #btn-walk, body.view-only #btn-final-save, body.view-only #btn-copy-promote, body.view-only #btn-copy-delete, body.view-only #btn-club, body.view-only #btn-add-note, body.view-only #btn-add-menu, body.view-only #btn-draw-arrow, body.view-only #btn-remove-arrow, body.view-only #btn-kick-make, body.view-only #btn-blank-make, body.view-only #btn-pick, body.view-only #btn-open, body.view-only #btn-give-save, body.view-only #btn-fixes-ok, body.view-only #btn-pic-use, body.view-only #btn-pic-file-add, body.view-only #btn-copy-compare-save, body.view-only #btn-nf-save, body.view-only #btn-split-now, body.view-only #btn-renum-ok, body.view-only #btn-ip-insert, body.view-only #btn-as-add, body.view-only #btn-sync-later, body.view-only #btn-undo, body.view-only .btn-add, body.view-only .btn-edit, body.view-only .btn-split, body.view-only .btn-move, body.view-only .btn-photo-add, body.view-only .btn-photo-del, body.view-only .btn-pic-add, body.view-only .btn-pic-del, body.view-only .btn-row-edit, body.view-only .btn-row-add, body.view-only .btn-row-remove, body.view-only .btn-note-edit, body.view-only .btn-note-del, body.view-only .list-add, body.view-only .tc-save, body.view-only .btn-give, body.view-only .edit-card, body.view-only .addmenu, body.view-only .add-menu, body.view-only .copy-save { display: none !important; }
+body.view-only #btn-save-copy, body.view-only #btn-quick-copy, body.view-only #btn-header-edit, body.view-only #btn-sec-edit, body.view-only #btn-sec-add-after, body.view-only #btn-sec-retire, body.view-only #btn-sec-renumber, body.view-only #btn-add-section, body.view-only #btn-step-add, body.view-only #btn-step-insert, body.view-only #btn-step-first, body.view-only #btn-step-sub, body.view-only #btn-step-up, body.view-only #btn-step-down, body.view-only #btn-step-retire, body.view-only #btn-revise, body.view-only #btn-new-rev, body.view-only #btn-release, body.view-only #btn-sign-checked, body.view-only #btn-sign-approved, body.view-only #btn-walk, body.view-only #btn-final-save, body.view-only #btn-copy-delete, body.view-only #btn-club, body.view-only #btn-add-note, body.view-only #btn-add-menu, body.view-only #btn-draw-arrow, body.view-only #btn-remove-arrow, body.view-only #btn-kick-make, body.view-only #btn-blank-make, body.view-only #btn-pick, body.view-only #btn-open, body.view-only #btn-give-save, body.view-only #btn-fixes-ok, body.view-only #btn-pic-use, body.view-only #btn-pic-file-add, body.view-only #btn-copy-compare-save, body.view-only #btn-nf-save, body.view-only #btn-split-now, body.view-only #btn-renum-ok, body.view-only #btn-ip-insert, body.view-only #btn-as-add, body.view-only #btn-sync-later, body.view-only #btn-undo, body.view-only .btn-add, body.view-only .btn-edit, body.view-only .btn-split, body.view-only .btn-move, body.view-only .btn-photo-add, body.view-only .btn-photo-del, body.view-only .btn-pic-add, body.view-only .btn-pic-del, body.view-only .btn-row-edit, body.view-only .btn-row-add, body.view-only .btn-row-remove, body.view-only .btn-note-edit, body.view-only .btn-note-del, body.view-only .list-add, body.view-only .tc-save, body.view-only .btn-give, body.view-only .edit-card, body.view-only .addmenu, body.view-only .add-menu, body.view-only .copy-save { display: none !important; }
 #topbar .erp-back { font-weight: 600; text-decoration: none; margin-right: 6px; }
 #topbar .view-tag { background: #fff3cd; color: #6b4e00; border: 1px solid #e6c766; border-radius: 10px; padding: 1px 8px; font-size: 12px; }
 #topbar .layout-line { color: #8a4b00; font-size: 12px; font-weight: bold; }   /* build 69: the database has another data layout */
@@ -727,3 +726,13 @@ tr.step-row.lit > td { background: #fff3b0 !important; transition: background 0.
 .rq-give .rq-step { margin-bottom: 4px; }
 .rq-give .unit { color: var(--muted); }
 .rq-editor .note { color: var(--muted); font-size: 12px; margin-top: 2px; }
+/* build 78 (spec/example_batch_78.md parts 2, 3 and 8): a group's bracket, a copy's row states, the orange line of the main changes */
+.fc-brace { color: #fb923c; font-family: monospace; font-weight: bold; }
+.fc-in-group td { border-top-color: transparent; }
+.fc-waiting { color: var(--muted); }
+.fc-declined { color: #fca5a5; border-color: #b91c1c; }
+.fc-blocked { font-size: 12px; }
+.fc-lock { margin: 4px 0 8px; }
+.fc-later { margin: 6px 0 2px; font-size: 12px; }
+.sync-fold-line { margin: 6px 0; }
+.sync-fold { border-color: #ea580c; color: #fb923c; font-weight: bold; background: transparent; }

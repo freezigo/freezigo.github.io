@@ -1,6 +1,6 @@
 /* SOP Builder: the requests on a main SOP as HTML (build 77, spec/example_requests_77.md parts 3 to 6): the request editor of a section's
    or the About tab's row (askForm; a step card's row uses RENDER_EDIT.fieldForm with opts.ask), Give the value as a request (giveAskForm),
-   the list Final change (finalPanel), the Requests tab (tab) and the orange mark (mark). HTML from data only; the words come from the
+   the list Final change (finalPanel; build 78: a copy's, batchPanel), the Requests tab (tab) and the orange mark (mark). HTML from data only; the words come from the
    engine (ENGINE_REQUESTS). Classic script (global RENDER_REQUESTS); loaded after ui/render.js and ui/render_edit.js. */
 const RENDER_REQUESTS = (function () {
   const esc = RENDER.esc;
@@ -83,7 +83,50 @@ const RENDER_REQUESTS = (function () {
     return h;
   }
 
-  /* tab(v): the Requests tab (spec part 6). v = ENGINE_REQUESTS.requestsView plus { sop_id, rev, ticked: { req_id: bool }, accOpen } */
+  /* build 78 (spec/example_batch_78.md part 2.3): the bracket of a group's rows, "┌ │ └" before the place */
+  const brace = (k, n) => (n > 1 ? '<span class="fc-brace" aria-hidden="true">' + (k === 0 ? '┌' : (k === n - 1 ? '└' : '│')) + '</span> ' : '');
+  /* the old value of a step or section added (none) shows nothing; a Field row's empty value shows (empty) */
+  const oldCell = r => (r.kind && r.kind !== 'Field' && (r.old === null || r.old === undefined) ? '' : '<s>' + cell(r.old) + '</s>');
+  /* a step clubbed into another has no new words of its own: nothing, not (empty) */
+  const newCell = r => (r.kind && r.kind !== 'Field' && (r.new === null || r.new === undefined) ? '' : cell(r.new));
+  /* batchPanel(b, o): your copy's Final change (build 78, spec/example_batch_78.md part 2). b = ENGINE_REQUESTS_MAIN.copyFinal; o = { ticked:
+     { gid: bool }, why (asked: the main SOP's revision is not in draft mode), whyText, sign } */
+  function batchPanel(b, o) {
+    let h = '<div class="card final-change batch-change" id="final-change"><h3>Final change: ' + esc(b.copy_id) + ' → ' + esc(b.main_id) + ' ' + esc(b.rev || '') + '</h3>';
+    if (!b.open.ok) { h += '<p class="refusal fc-lock" id="fc-lock">' + esc(b.open.line) + '</p>'; }
+    const later = b.later.length ? '<p class="muted fc-later" id="fc-later">Not sent by a batch yet: ' + esc(b.later.join(' · ')) + ' · later build</p>' : '';
+    if (!b.rows.length) { return h + '<p class="muted">Nothing differs from ' + esc(b.main_id) + ' ' + esc(b.rev || '') + '.</p>' + later + '<p><button id="btn-fc-cancel" type="button">Close</button></p></div>'; }
+    h += '<table class="grid fc-grid"><tr><th></th><th>Where</th><th>Change</th><th>Previous</th><th>New</th><th></th></tr>';
+    for (const g of b.groups) {
+      const rows = b.rows.filter(r => r.gid === g.gid);
+      const can = b.open.ok && (g.state === 'send' || g.state === 'declined');
+      const on = can && (o.ticked[g.gid] === undefined ? true : !!o.ticked[g.gid]);
+      rows.forEach(function (r, k) {
+        let tag = '';
+        if (r.state === 'waiting') { tag = '<span class="tag fc-waiting">waiting, request ' + esc(r.req) + '</span>'; }
+        if (r.state === 'declined') { tag = '<span class="tag fc-declined">declined by ' + esc(r.declined.by) + ' · ' + esc(r.declined.when) + (r.declined.reason ? ' · ' + esc(r.declined.reason) : '') + '</span>'; }
+        if (r.state === 'blocked') { tag = '<span class="refusal fc-blocked">' + esc(r.why) + '</span>'; }
+        h += '<tr class="fc-row st-' + esc(g.state) + (can ? '' : ' off') + (k > 0 ? ' fc-in-group' : '') + '" data-gid="' + esc(g.gid) + '">' +
+          '<td>' + (k === 0 ? '<input type="checkbox" class="fc-tick fc-gtick" data-gid="' + esc(g.gid) + '"' + (on ? ' checked' : '') + (can ? '' : ' disabled') +
+            ' aria-label="' + (rows.length > 1 ? 'Send this group of ' + rows.length + ' changes' : 'Send this change') + '">' : '') + '</td>' +
+          '<td>' + brace(k, rows.length) + '<b>' + esc(r.place) + '</b></td><td>' + esc(r.label) + '</td>' +
+          '<td class="fc-old">' + oldCell(r) + '</td><td class="fc-new">' + newCell(r) + '</td><td>' + tag + '</td></tr>';
+      });
+    }
+    h += '</table>' + later;
+    if (!b.open.ok) { return h + '<div class="fc-buttons"><button id="btn-fc-cancel" type="button">Close</button></div></div>'; }
+    if (o.why) {
+      h += '<div class="f"><label for="fc-why">Why</label><div class="v"><input id="fc-why" size="60" value="' + esc(o.whyText || '') + '" placeholder="Example: Club trial of 9 Dec">' +
+        '<div class="note">One line for the Send: the reason of every change it makes.</div><div class="refusal" data-for="reason"></div></div></div>';
+    }
+    h += '<p class="fc-sign muted" id="fc-sign">' + esc(o.sign) + '</p>' +
+      '<div class="fc-buttons"><button id="btn-fc-cancel" type="button">Cancel</button> <button id="btn-fc-send" type="button" class="send-round" title="Send the ticked changes">Send</button>' +
+      '<div class="refusal" data-for="form"></div></div></div>';
+    return h;
+  }
+
+  /* tab(v): the Requests tab (spec part 6). v = ENGINE_REQUESTS.requestsView plus { sop_id, rev, ticked: { req_id: bool }, accOpen }; build 78
+     (spec/example_batch_78.md part 3): the rows of a group sit together with one tick (data-reqs: the group's requests) */
   function tab(v) {
     let h = '<div class="req-tab"><h2>Requests: ' + esc(v.sop_id) + ' ' + esc(v.rev || '') + (v.can_accept && (v.waiting_count || v.live_count) ? ' <button id="btn-req-accept-all" type="button" class="primary">Accept all</button>' : '') + '</h2>';
     h += '<div class="refusal" id="req-refusal" data-for="form"></div>';
@@ -93,12 +136,22 @@ const RENDER_REQUESTS = (function () {
     if (!v.waiting.length) { h += '<p class="muted">No request waiting.</p>'; }
     for (const s of v.waiting) {
       h += '<div class="card req-send" data-batch="' + esc(s.batch) + '"><div class="req-head"><b>Request ' + esc(s.batch) + '</b> · ' + esc(s.by) + ' · ' + esc(s.when) + (s.why ? ' · ' + esc(s.why) : '') + '</div>';
-      h += '<table class="grid req-grid">' + s.rows.map(function (r) {
-        const on = !r.stale && (v.ticked[r.req_id] === undefined ? true : !!v.ticked[r.req_id]);
-        return '<tr class="req-row' + (r.stale ? ' stale' : '') + '" data-req="' + esc(r.req_id) + '">' + (v.can_accept ? '<td><input type="checkbox" class="req-tick" data-req="' + esc(r.req_id) + '"' + (on ? ' checked' : '') + ' aria-label="Accept or decline this request"></td>' : '') +
-          '<td><b>' + esc(r.place) + '</b>' + (r.words && r.place !== 'About' ? ' <span class="muted">' + esc(r.words) + '</span>' : '') + '</td><td>' + esc(r.label) + '</td>' +
-          '<td class="fc-old"><s>' + cell(r.old) + '</s></td><td class="fc-new">' + cell(r.new) + '</td>' +
-          '<td>' + (r.stale ? '<span class="tag stale-tag">changed since it was asked (now ' + (r.now_value === null ? '(empty)' : esc(r.now_value)) + '): decline it or ask again</span>' : '') + '</td></tr>';
+      const byId = {};
+      for (const r of s.rows) { byId[r.req_id] = r; }
+      const groups = Array.isArray(s.groups) && s.groups.length ? s.groups : s.rows.map(r => [r.req_id]);
+      h += '<table class="grid req-grid">' + groups.map(function (ids) {
+        const rows = ids.map(id => byId[id]).filter(Boolean);
+        const on = !rows.some(r => r.stale) && (v.ticked[ids[0]] === undefined ? true : !!v.ticked[ids[0]]);
+        return rows.map(function (r, k) {
+          const tick = k === 0 ? '<input type="checkbox" class="req-tick" data-req="' + esc(r.req_id) + '" data-reqs="' + esc(ids.join(',')) + '"' + (on ? ' checked' : '') +
+            ' aria-label="' + (rows.length > 1 ? 'Accept or decline this group of ' + rows.length + ' requests' : 'Accept or decline this request') + '">' : '';
+          const stale = !r.stale ? '' : (r.kind && r.kind !== 'Field' ? '<span class="tag stale-tag">changed since it was asked: decline it or ask again</span>'
+            : '<span class="tag stale-tag">changed since it was asked (now ' + (r.now_value === null ? '(empty)' : esc(r.now_value)) + '): decline it or ask again</span>');
+          return '<tr class="req-row' + (r.stale ? ' stale' : '') + (k > 0 ? ' fc-in-group' : '') + '" data-req="' + esc(r.req_id) + '">' + (v.can_accept ? '<td>' + tick + '</td>' : '') +
+            /* the step's words once for the rows of a group on the same step */
+            '<td>' + brace(k, rows.length) + '<b>' + esc(r.place) + '</b>' + (r.words && r.place !== 'About' && !(k > 0 && rows[k - 1].place === r.place) ? ' <span class="muted">' + esc(r.words) + '</span>' : '') + '</td><td>' + esc(r.label) + '</td>' +
+            '<td class="fc-old">' + oldCell(r) + '</td><td class="fc-new">' + newCell(r) + '</td><td>' + stale + '</td></tr>';
+        }).join('');
       }).join('') + '</table>';
       if (v.can_accept) {
         h += '<div class="req-acts"><button class="btn-req-accept primary" type="button" data-batch="' + esc(s.batch) + '">Accept</button> ' +
@@ -124,5 +177,5 @@ const RENDER_REQUESTS = (function () {
     return '<span class="ask-mark" title="' + esc(lines.join('\n')) + '" aria-label="' + esc(lines.join('; ')) + '">→</span>';
   }
 
-  return { askForm, giveAskForm, finalPanel, tab, mark };
+  return { askForm, giveAskForm, finalPanel, batchPanel, tab, mark };
 })();

@@ -571,9 +571,9 @@ const ENGINE_DRAFT = (function () {
     }
     const changed = SOP_KEEP.filter(f => E.asText(cpSop[f[0]]) !== E.asText(newSop[f[0]])).map(f => f[1]);
     if (changed.length) { lines.push('Changed from ' + good.sop_id + ': ' + changed.join(', ') + '.'); }
-    /* build 64: the file's new rows stay with the copy until Make this the good version (Delete this copy takes them out) */
+    /* build 64: the file's new rows stay with the copy until it sends its changes (build 78: with the copy's Send; Delete this copy takes them out) */
     lines.push('Values Needed: ' + (!p.values_needed.length ? 'none in the file.'
-      : (v.rows.length ? vnLine(v.rows) + ' added to this copy (' + (v.rows.length === 1 ? 'it goes' : 'they go') + ' to ' + good.sop_id + ' with Make this the good version)' +
+      : (v.rows.length ? vnLine(v.rows) + ' added to this copy (' + (v.rows.length === 1 ? 'it goes' : 'they go') + ' to ' + good.sop_id + ' with the copy\'s Send)' +
         (v.already ? '; ' + v.already + ' already in the list of ' + good.sop_id : '') + '.'
         : p.values_needed.length + ' in the file, all already in the list of ' + good.sop_id + '.')));
     const revRow = copy(st.sop_revisions.find(r => r.sop_id === cid && r.rev === rev));

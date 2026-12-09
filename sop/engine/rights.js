@@ -18,7 +18,10 @@ const ENGINE_RIGHTS = (function () {
 
   /* build 75: "(About tab)" (build 74 renamed the Header tab About), with the database step of build 75: the database's sop_check_save
      and sop_check_changes say the same words (tools/online_sql.js; tools/edit_check.js compares the two) */
-  const goodLine = id => id + ' is the good version: change it in your own copy, then Make this the good version (About tab).';
+  /* build 78 (spec/example_batch_78.md part 6): Make this the good version is gone; a copy's changes reach its main SOP as a batch (Final change,
+     Send); the database step of 78 says the same words */
+  const goodLine = id => id + ' is the main SOP: change it in your own copy, then Final change and Send.';
+  const BATCH_ONLY = 'Make this the good version is gone: send the copy\'s changes with Final change.';
   const otherLine = owner => 'This copy is ' + owner + '\'s: only ' + owner + ' changes it. Save a copy to work on your own.';
 
   /* ownerOf(tables, sopId) → who owns a copy: its owner field (contract 1.6, build 51), else the name on its "added: copy" History row
@@ -89,9 +92,14 @@ const ENGINE_RIGHTS = (function () {
     const dec = now.filter(q => q.status === 'Declined' && was[q.req_id] === 'Live');
     const val = v => (v === undefined ? null : v);
     const names = (q, r) => q.sop_id === r.sop_id && q.target_table === r.table && reqRowId(q) === String(r.row_id) && q.field === r.field;
+    /* build 78 (spec/example_batch_78.md part 7.5): an Accept of a step's or a section's structure (a request that is not Field) writes the
+       rows of that SOP's steps and sections (added, retired, moved, their numbers) and may turn a Listed SOP Built */
+    const shaped = acc.filter(q => q.kind !== undefined && q.kind !== 'Field');
     const covered = r => acc.concat(live).some(q => names(q, r) && val(q.new_value) === val(r.new_value)) ||
       dec.some(q => names(q, r) && val(q.old_value) === val(r.new_value)) ||
-      (r.table === 'sops' && r.field === 'edited_in' && acc.some(q => q.sop_id === r.sop_id));
+      (r.table === 'sops' && r.field === 'edited_in' && acc.some(q => q.sop_id === r.sop_id)) ||
+      ((r.table === 'steps' || r.table === 'sections') && shaped.some(q => q.sop_id === r.sop_id && q.rev === r.rev)) ||
+      (r.table === 'sops' && r.field === 'status' && r.old_value === 'Listed' && r.new_value === 'Built' && shaped.some(q => q.sop_id === r.sop_id));
     if (rows.some(r => r.table === 'sop_revisions' && r.field === 'status' && r.new_value === 'Released')) { return null; }
     const sopOf = id => tables.sops.find(s => s.sop_id === id) || null;
     const nameOf = id => { const s = sopOf(id); return s && !empty(s.copy_name) ? s.copy_name : id; };
@@ -100,7 +108,8 @@ const ENGINE_RIGHTS = (function () {
       if (r.table !== 'sops' || r.field !== 'row' || empty(r.sop_id)) { continue; }
       const v = String(r.new_value || '');
       const m = PROMOTED.exec(v);
-      if (m || /^removed: copy /.test(v)) {
+      if (m) { return [{ field: 'form', message: 'Not saved: ' + BATCH_ONLY }]; }   /* build 78: a copy made the good version, by anyone */
+      if (/^removed: copy /.test(v)) {
         const owner = ownerOf(tables, r.sop_id);
         if (owner !== null && norm(owner) !== norm(who)) {
           return [{ field: 'form', message: 'Not saved: Only ' + owner + (m ? ' makes copy ' + nameOf(r.sop_id) + ' the good version.' : ' deletes copy ' + nameOf(r.sop_id) + '.') }];

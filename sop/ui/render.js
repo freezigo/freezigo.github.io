@@ -142,8 +142,9 @@ const RENDER = (function () {
       (ln.live ? ' · <a href="#" class="req-door live-door" id="live-door" title="Open the Requests tab">' + esc(ln.live) + ' ▸</a>' : '');
     const btn = { 'compare': '<button id="btn-line-compare">Compare</button>', 'edit-my-copy': '<button id="btn-my-copy" class="primary">Edit in my copy</button>',
       'back-to-main': '<button id="btn-back-main">Back to main SOP</button>' };
-    /* build 77: Final change (n) in its slot (ui/app_requests.js drawSlot keeps its count) on a main SOP that takes requests */
-    const fc = view.ask ? '<span id="fc-slot">' + (ln.actions.indexOf('final-change') >= 0 ? '<button id="btn-final-change" class="final-change-btn" type="button">Final change (' + esc(ln.asks) + ')</button>' : '') + '</span> ' : '';
+    /* build 77: Final change (n) in its slot (ui/app_requests.js drawSlot keeps its count) on a main SOP that takes requests; build 78
+       (spec/example_batch_78.md part 8): and on your own copy (view.batch_on) */
+    const fc = view.ask || view.batch_on ? '<span id="fc-slot">' + (ln.actions.indexOf('final-change') >= 0 ? '<button id="btn-final-change" class="final-change-btn" type="button">Final change (' + esc(ln.asks) + ')</button>' : '') + '</span> ' : '';
     const acts = '<span class="line-acts" id="line-acts">' + (ln.actions.indexOf('undo') >= 0 ? '<span id="undo-slot"></span> ' : '') + fc +
       ln.actions.filter(a => btn[a]).map(a => btn[a]).join(' ') + '</span>';
     const find = sop.current_rev ? '<span class="find"><input id="sop-find" size="26" placeholder="Find: 9.5, TANK01-2420, VN-0012 or words" ' +
@@ -207,13 +208,14 @@ const RENDER = (function () {
       list.map(r => '<tr data-row="' + esc(r[0]) + '"' + (r[2] ? ' data-field="' + esc(r[2]) + '"' : '') + (view.hdr_edit ? ' title="Double-click to change"' : '') + '><th>' + esc(r[0]) + '</th><td>' +
         (r[3] === 'raw' ? r[1] : lines(r[1])) + '</td></tr>').join('') + '</table>';
     const more = rows.filter(r => FIRST.indexOf(r[0]) < 0);
-    /* build 39: a copy shows its card first (build 71: Make this the good version and its note only, until job 2) */
-    let h = (view.rev && view.copy ? thisCopyCard(view) + '<div id="sync-slot"></div>' : '') + '<div id="header-slot"></div>' +
+    /* build 39: a copy shows its main changes first; build 78 (spec/example_batch_78.md parts 6 and 8): the This copy card went (its
+       changes go to the main SOP with Final change), the main changes fold behind one orange line (ui/app_sync.js) */
+    let h = (view.rev && view.copy ? '<div id="sync-slot"></div>' : '') + '<div id="header-slot"></div>' +
       table(rows.filter(r => FIRST.indexOf(r[0]) >= 0), 'hdr-first') +
       '<p><button class="plus" id="btn-hdr-more" aria-expanded="' + (view.hdr_open ? 'true' : 'false') + '">' + plusWords('+ ' + more.length + ' more fields', !!view.hdr_open) + '</button></p>' +
       '<div id="hdr-more"' + (view.hdr_open ? '' : ' hidden') + '>' + table(more, 'hdr-more') + '</div>';
     if (view.rev) {
-      /* build 50: no New revision while who changes what is checked: Make this the good version makes it (example_rights.md part 4) */
+      /* build 50: no New revision while who changes what is checked (example_rights.md part 4); build 78: a copy's changes go with Final change */
       h += view.copy || view.rights ? '' : '<div class="card new-rev"><b>New revision</b> <span class="muted">copies every step and section of ' + esc(rev.rev) + ' into a new Draft revision; ' + esc(rev.rev) + ' stays as it is' +
         (rev.status === 'Released' ? ' and stays on the floor until the new revision is released' : '') + '. In the new draft no change asks a reason: the revision note is the reason.</span>' +
         '<div class="f"><label for="nr-note">Revision note</label><div class="v"><input id="nr-note" size="60">' +
@@ -230,28 +232,6 @@ const RENDER = (function () {
       '<div class="note">A name you will know the copy by, 40 letters at most. Example: Club trial 13 Nov.</div><div class="refusal" data-for="name"></div></div></div>' +
       '<div class="f"><label></label><div class="v"><button id="btn-save-copy">Save</button> <button id="btn-copy-cancel">Cancel</button>' +
       '<div class="note">A copy of ' + esc(view.sop.sop_id) + ' ' + esc(view.rev.rev) + ' as it is now. Enter saves, Esc cancels.</div><div class="refusal" data-for="form"></div></div></div></div>';
-  }
-  /* promoteLine(c): what Make this the good version does (build 50, example_rights.md part 6.4): the copy replaces the newest revision
-     while it is not released, else it becomes the next one */
-  function promoteLine(c) {
-    const p = c.promote;
-    if (p && p.kind === 'replace') {
-      return 'Make this the good version: the copy replaces ' + esc(c.of) + ' ' + esc(p.rev) + ', a draft not yet released: ' + esc(p.rev) + ' stays ' + esc(p.rev) +
-        ' and its sign-offs are cleared. The copy is then removed.';
-    }
-    return 'Make this the good version: the copy becomes ' + esc(c.of) + ' ' + esc(p ? p.rev : 'the next revision') + ', a draft, with the same Keys; ' +
-      esc(p ? p.newest : c.good_rev) + ' stays as it is. The copy is then removed.';
-  }
-  /* thisCopyCard(view): build 71 (part 6): your copy, until job 2: the Revision note and Make this the good version, what it does behind
-     "+ details"; someone else's copy: nothing (the SOP line says whose it is) */
-  function thisCopyCard(view) {
-    const c = view.copy, r = view.rights, mine = !r || r.can_change;
-    if (!mine) { return ''; }
-    return '<div class="card this-copy"><div class="f"><label for="pc-note">Revision note</label><div class="v"><input id="pc-note" size="60">' +
-      '<div class="note">What changes and why; written to the revision history of ' + esc(c.of) + '. Example: 3.3 to 3.6 clubbed into one check step.</div><div class="refusal" data-for="note"></div></div></div>' +
-      '<div class="f"><label></label><div class="v"><button id="btn-copy-promote">Make this the good version</button> <button class="plus" id="btn-promote-details">+ details</button>' +
-      '<div class="note" id="promote-line" hidden>' + promoteLine(c) + '</div>' +
-      '<div class="refusal" data-for="form"></div></div></div></div>';
   }
   /* copiesDoor(view): the copies of a main SOP (build 71, part 6): "4 copies ▸" opens the list in place; view.copy_rows =
      ENGINE_LINE.copyRows; nothing when there are none */

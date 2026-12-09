@@ -36,8 +36,9 @@ const ENGINE = (function () {
   };
   const KINDS = ['step', 'sub'];
   /* a copy (build 39, spec/example_copy.md part 6): never signed, released or walked; no new revision; Values Needed stay the good version's
-     (build 64: but the rows of the copy's draft file stay with the copy until Make this the good version) */
-  const COPY_LOCK = 'A copy cannot be signed or released: make it the good version first (About tab).';
+     (build 64: but the rows of the copy's draft file stay with the copy until it sends its changes). Build 78 (spec/example_batch_78.md part 6):
+     a copy's changes reach the main SOP with Final change */
+  const COPY_LOCK = 'A copy cannot be signed or released: send its changes with Final change.';
   const copyRefusal = field => ({ refusals: [{ field: field, message: COPY_LOCK }] });
   /* vnOf(t, sop) → the Values Needed rows the SOP shows (engine/copies.js vnOfSop): its own; a copy the good version's with the copy's SOP ID
      (so they link to its steps) and its own (build 64) */
@@ -247,6 +248,20 @@ const ENGINE = (function () {
     };
     if (retired && retired.length) { tables.retired_keys = t.retired_keys.concat(retired); }
     return { refusals: null, changed_keys: ren.changed, new_history: hist, tables: tables };
+  }
+
+  /* applyBatchSteps({ tables, sop_id, rev, structure, ctx }) → { refusals } or { refusals: null, new_history, tables }: build 78 (spec/example_batch_78.md
+     part 4): the steps and sections of a batch (ENGINE_BATCH.applyStructure's result) written as an edit writes them: afterChange (the Standard
+     guard, Seq and Hold, the revision back to Draft, Edited in, a Listed SOP Built), the retired Keys, the sections added */
+  function applyBatchSteps(input) {
+    need(input, ['tables', 'sop_id', 'rev', 'structure', 'ctx'], 'applyBatchSteps');
+    const t = input.tables, st = input.structure;
+    const sop = SEL.sopOf(t, input.sop_id);
+    const revision = SEL.revisionOf(t, input.sop_id, input.rev);
+    const r = afterChange(t, sop, revision, st.steps, st.history, input.ctx, st.retired);
+    if (r.refusals) { return { refusals: r.refusals }; }
+    if (st.sections && st.sections.length) { r.tables.sections = t.sections.concat(st.sections); }
+    return { refusals: null, new_history: r.new_history, tables: r.tables };
   }
 
   /* saveStep({ tables, sop_id, rev, key, changes, ctx }) → { refusals } or { refusals: null, changed_keys, new_history, tables } */
@@ -487,7 +502,7 @@ const ENGINE = (function () {
     const t = input.tables;
     const sop = SEL.sopOf(t, input.sop_id);
     if (!sop.current_rev) { throw new Error('engine.newRevision: ' + sop.sop_id + ' has no revision to copy'); }
-    if (CP.isCopy(sop)) { return { refusals: [{ field: 'note', message: 'A copy has no new revision: make it the good version first (About tab).' }] }; }
+    if (CP.isCopy(sop)) { return { refusals: [{ field: 'note', message: 'A copy has no new revision: send its changes with Final change; the main SOP makes its new revision.' }] }; }
     const revision = SEL.revisionOf(t, sop.sop_id, sop.current_rev);
     const extras = {};
     for (const name of EXTRA_TABLES) { extras[name] = t[name]; }
@@ -652,6 +667,6 @@ const ENGINE = (function () {
   return { sopList: sopList, sopCards: sopCards, todayCounts: todayCounts, setCardPhoto: setCardPhoto, sopView: sopView, sectionView: sectionView, saveStep: saveStep, addStep: addStep, saveNewStep: saveNewStep,
     clubSteps: clubSteps, splitStep: splitStep, moveStep: moveStep, checkGujarati: checkGujarati, checkGujaratiSection: checkGujaratiSection, photoRef: photoRef, insertProcess: insertProcess, reviseLinked: reviseLinked, giveValue: giveValue, mergeValues: mergeValues, newRevision: newRevision, compare: compare,
     signRevision: signRevision, logWalk: logWalk, releaseRevision: releaseRevision, floorView: floorView, textsOf: textsOf,
-    saveCopy: saveCopy, compareCopy: compareCopy, promoteCopy: promoteCopy, deleteCopy: deleteCopy, COPY_LOCK: COPY_LOCK };
+    saveCopy: saveCopy, compareCopy: compareCopy, promoteCopy: promoteCopy, deleteCopy: deleteCopy, applyBatchSteps: applyBatchSteps, COPY_LOCK: COPY_LOCK };
 })();
 if (typeof module !== 'undefined') module.exports = ENGINE;

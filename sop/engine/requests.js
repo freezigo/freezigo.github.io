@@ -12,6 +12,8 @@ const ENGINE_REQUESTS = (function () {
   const LI = (typeof ENGINE_LISTS !== 'undefined') ? ENGINE_LISTS : require('./lists.js');
   const R = (typeof ENGINE_RELEASE !== 'undefined') ? ENGINE_RELEASE : require('./release.js');
   const PR = (typeof ENGINE_PROCESS !== 'undefined') ? ENGINE_PROCESS : require('./process.js');
+  /* build 78 (spec/example_batch_78.md): a copy's batch: its rows in words, its groups */
+  const BA = (typeof ENGINE_BATCH !== 'undefined') ? ENGINE_BATCH : require('./batch.js');
   function fail(place, msg) { throw new Error('engine.' + place + ': ' + msg); }
   const empty = T.empty;
   const txt = E.asText;
@@ -250,6 +252,10 @@ const ENGINE_REQUESTS = (function () {
     const sop = SEL.sopOf(tables, sopId);
     const mine = (tables.requests || []).filter(q => q.sop_id === sop.sop_id && !empty(sop.current_rev) && q.rev === sop.current_rev);
     const view = function (q, live) {
+      if (q.kind !== 'Field') {   /* build 78: a step or section added, retired, clubbed, split or moved by a copy's batch */
+        const w = BA.requestWords(tables, sop.sop_id, q);
+        return { req_id: q.req_id, batch: q.batch, place: w.place, words: '', label: w.label, old: w.old, new: w.new, stale: w.stale, now_value: null, kind: q.kind };
+      }
       const r = FIELDS_OF[q.target_table] ? rowOf(tables, sop, q.target_table, String(q.target_id)) : null;
       const p = placeOf(tables, sop, q.target_table, String(q.target_id), r);
       const nowV = r ? txt(r[q.field]) : null, old = q.old_value === undefined ? null : q.old_value, nw = q.new_value === undefined ? null : q.new_value;
@@ -261,11 +267,14 @@ const ENGINE_REQUESTS = (function () {
       const sends = [];
       for (const q of rows) {
         let s = sends.find(x => x.batch === q.batch);
-        if (!s) { s = { batch: q.batch, by: q.asked_by, at: q.asked_at, when: whenOf(q.asked_at), why: empty(q.why) ? null : q.why, rows: [] }; sends.push(s); }
+        if (!s) { s = { batch: q.batch, by: q.asked_by, at: q.asked_at, when: whenOf(q.asked_at), why: empty(q.why) ? null : q.why, rows: [], reqs: [] }; sends.push(s); }
         const v = view(q, live);
         delete v.batch;
         s.rows.push(v);
+        s.reqs.push(q);
       }
+      /* build 78 (spec/example_batch_78.md part 3): the rows that tick together */
+      for (const s of sends) { s.groups = BA.requestGroups(s.reqs).map(g => g.req_ids); delete s.reqs; }
       sends.sort((a, b) => (String(b.at).localeCompare(String(a.at))) || (b.batch - a.batch));
       return { sends: sends, count: rows.length };
     };
@@ -296,8 +305,26 @@ const ENGINE_REQUESTS = (function () {
       const sop = SEL.sopOf(tables, q.sop_id);
       if (sop.current_rev !== q.rev) { return refuse('Request ' + q.req_id + ' is for ' + q.rev + '; ' + sop.sop_id + ' is on ' + sop.current_rev + ' now: decline it.'); }
     }
+    /* build 78 (spec/example_batch_78.md part 4): a group ticks whole */
+    const placeOfReq = function (q) {
+      if (q.kind !== 'Field') { return BA.requestWords(tables, q.sop_id, q).place; }
+      const sop = SEL.sopOf(tables, q.sop_id);
+      return placeOf(tables, sop, q.target_table, String(q.target_id), rowOf(tables, sop, q.target_table, String(q.target_id))).place;
+    };
+    const tickedIds = reqs.map(q => Number(q.req_id));
+    const batches = reqs.map(q => q.batch).filter((b, i, a) => a.indexOf(b) === i);
+    const openOf = (tables.requests || []).filter(x => x.status === 'Open' && batches.indexOf(x.batch) >= 0 && reqs.some(q => q.sop_id === x.sop_id && q.rev === x.rev));
+    const groupsOf = BA.requestGroups(openOf);
+    for (const q of reqs) {
+      const g = groupsOf.find(x => x.req_ids.indexOf(Number(q.req_id)) >= 0);
+      if (g && g.req_ids.some(id => tickedIds.indexOf(id) < 0)) {
+        const head = openOf.find(x => Number(x.req_id) === g.req_ids[0]);
+        return refuse(placeOfReq(q) + ' goes with ' + placeOfReq(head) + ': tick the whole group.');
+      }
+    }
     const lines = [];
     for (const q of reqs) {
+      if (q.kind !== 'Field') { continue; }   /* build 78: applyStructure checks a step's place */
       const sop = SEL.sopOf(tables, q.sop_id), r = rowOf(tables, sop, q.target_table, String(q.target_id));
       const p = placeOf(tables, sop, q.target_table, String(q.target_id), r), label = labelOf(q.target_table, q.field);
       if (!r) { lines.push(p.place + ' ' + label + ' is not in ' + q.rev + ' now: decline it.'); continue; }
@@ -305,7 +332,8 @@ const ENGINE_REQUESTS = (function () {
       if (nowV !== old) { lines.push(p.place + ' ' + label + ' changed since it was asked (now ' + show(nowV) + '): decline it or ask again.'); }
     }
     if (lines.length) { return { refusals: lines.map(m => ({ field: 'form', message: m })) }; }
-    const sorted = reqs.slice().sort((a, b) => (a.batch - b.batch) || (a.req_id - b.req_id));
+    const sorted = reqs.filter(q => q.kind === 'Field').sort((a, b) => (a.batch - b.batch) || (a.req_id - b.req_id));
+    const structure = reqs.filter(q => q.kind !== 'Field').sort((a, b) => a.req_id - b.req_id);
     const groups = [], by = {};
     for (const q of sorted) {
       const k = q.batch + '|' + q.target_table + '|' + q.target_id;
@@ -318,7 +346,7 @@ const ENGINE_REQUESTS = (function () {
       by[k].changes[q.field] = q.new_value === undefined ? null : q.new_value;
       by[k].req_ids.push(q.req_id);
     }
-    return { refusals: null, groups: groups };
+    return { refusals: null, groups: groups, structure: structure, structure_ids: structure.map(q => q.req_id) };
   }
 
   /* decideRows(tables, reqIds, decision, ctx, approver) → { refusals } or { refusals: null, requests, history }: decision = { status:

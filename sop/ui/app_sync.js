@@ -117,12 +117,27 @@ const APP_SYNC = (function () {
     $('btn-sync-later').focus();
   }
 
+  /* build 78 (spec/example_batch_78.md part 8, guess 87): the main changes of a copy fold behind one orange line; open or shut lasts while
+     the page is open; the SOP line's "n changes in the main SOP to decide ▸" opens them */
+  const fold = { open: false };
+  function wireFold(slot) {
+    const b = slot.querySelector('#btn-sync-fold'), card = slot.querySelector('#sync-card');
+    if (!b || !card) { return; }
+    b.onclick = () => {
+      fold.open = card.hidden;
+      card.hidden = !fold.open;
+      b.setAttribute('aria-expanded', fold.open ? 'true' : 'false');
+      b.textContent = b.textContent.replace(/[▸▾]$/, fold.open ? '▾' : '▸');
+      console.log('[ui] main changes ' + (fold.open ? 'open' : 'shut'));
+    };
+  }
   /* wireCard(body): the list on the Header tab of a copy (part 5.2) */
   function wireCard(body) {
     const slot = body.querySelector('#sync-slot');
     if (!slot || !state.view || !state.view.copy) { return; }
     const v = ENGINE_SYNC_MAIN.copyChanges({ tables: state.tables, sop_id: state.view.sop.sop_id });
-    slot.innerHTML = RENDER_SYNC.changesCard(v);
+    slot.innerHTML = RENDER_SYNC.changesCard(v, fold.open);
+    wireFold(slot);
     /* build 50 (example_rights.md part 6.8): someone else's copy shows its list without Apply and Skip */
     const rt = state.view.rights;
     if (rt && !rt.can_change) {
@@ -148,6 +163,7 @@ const APP_SYNC = (function () {
       a.onclick = e => {
         e.preventDefault();
         const id = a.dataset.sop || state.sop_id;
+        fold.open = true;   /* build 78: the line opens the cards it names */
         guard('ui openMainChanges', async function () { await APP.showSop(id, 'header'); const card = $('sync-card'); if (card) { card.scrollIntoView({ block: 'start' }); } });
       };
     }

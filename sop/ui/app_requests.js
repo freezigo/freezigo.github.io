@@ -1,14 +1,15 @@
 /* SOP Builder: the requests on a main SOP (build 77, spec/example_requests_77.md parts 3 to 6): the request editor on a step card's row (the
    menu and the double-click of ui/app_field.js), on a section's details row and on an About row; Give the value as a request with Next ▸;
    the values asked and not sent, kept in this browser per name and SOP revision (guess 49; while the page is open when the browser keeps
-   nothing); the orange marks; Final change with its round red Send; the Requests tab with Accept, Accept all and Decline. The engine
+   nothing); the orange marks; Final change with its round red Send (build 78: your own copy's, its changes as one batch); the Requests
+   tab with Accept, Accept all and Decline (build 78: one tick per group). The engine
    (ENGINE_REQUESTS, ENGINE_REQUESTS_MAIN) decides; this file wires and draws. Classic script (global APP_REQUESTS); loaded after ui/app.js,
    ui/app_actions.js, ui/app_mouse.js and ui/app_field.js. */
 const APP_REQUESTS = (function () {
   const state = APP.state, $ = APP.el, guard = APP.guard;
   const log = what => console.log('[ui] ' + what);
   const RQ = () => ENGINE_REQUESTS, RM = () => ENGINE_REQUESTS_MAIN;
-  const ui = { ticked: {}, fcTicked: {}, accOpen: false, why: '' };
+  const ui = { ticked: {}, fcTicked: {}, bTicked: {}, accOpen: false, why: '' };
 
   /* ---- the values asked and not sent ---- */
   const KEY = 'sopBuilder.asks';
@@ -29,10 +30,22 @@ const APP_REQUESTS = (function () {
     if (list.length) { all[k] = list; } else { delete all[k]; }
     try { window.localStorage.setItem(KEY, JSON.stringify(all)); } catch (e) { /* a private window: the page keeps them while it is open */ }
   }
-  /* count() → the values asked and not sent on the open SOP (the SOP line's Final change) */
-  function count() { return state.view && state.view.ask ? asks().length : 0; }
+  /* count() → the values asked and not sent on the open SOP (the SOP line's Final change); build 78: on your own copy, the rows of its
+     Final change to send */
+  function count() {
+    if (state.view && state.view.batch_on) { return RM().copyFinal({ tables: state.tables, copy_id: state.view.sop.sop_id }).count; }
+    return state.view && state.view.ask ? asks().length : 0;
+  }
   /* me(): the login online (its roles), the name at the top on the PC page */
   const me = () => (state.online && state.me ? state.me : { name: state.editor, roles: [] });
+  /* copyCounts(copyId) → { count, waiting, main_id }: build 78 (spec/example_batch_78.md part 8, guess 88): the rows of a copy's Final change
+     to send, and the requests of the name at the top that wait on the main SOP's revision (ENGINE_REQUESTS.todayRequests, Sent, waiting) */
+  function copyCounts(copyId) {
+    const b = RM().copyFinal({ tables: state.tables, copy_id: copyId });
+    const sent = RQ().todayRequests(state.tables, me(), APP.nowIso()).find(x => x.kind === 'sent');
+    const line = sent ? sent.lines.find(l => l.sop_id === b.main_id) : null;
+    return { count: b.count, waiting: line ? line.count : 0, main_id: b.main_id };
+  }
   const approver = () => RQ().approverOf(me(), !!state.online);
   /* a History text back in the box's form (a list with " | ", Y and N for true and false) */
   function boxValue(table, field, text) {
@@ -211,7 +224,9 @@ const APP_REQUESTS = (function () {
   }
   function wireLine() {
     drawSlot();
-    if ($('req-door')) { $('req-door').onclick = e => { e.preventDefault(); guard('ui requestsDoor', () => APP.showTab('requests')); }; }
+    /* build 78 (guess 88): a copy's door opens the main SOP's Requests tab */
+    const door = () => (state.view && state.view.copy ? APP.showSop(state.view.line.main_id, 'requests') : APP.showTab('requests'));
+    if ($('req-door')) { $('req-door').onclick = e => { e.preventDefault(); guard('ui requestsDoor', door); }; }
     if ($('live-door')) { $('live-door').onclick = e => { e.preventDefault(); guard('ui liveDoor', () => APP.showTab('requests')); }; }   /* build 77b */
   }
 
@@ -222,6 +237,7 @@ const APP_REQUESTS = (function () {
     return approver() ? 'Written at once · signed ' + day : 'Goes to Samrat or Raj to accept · signed ' + day;
   }
   function openFinal() {
+    if (state.view && state.view.batch_on) { return openBatch(); }   /* build 78: your own copy's Final change */
     const box = $('line-form');
     if (!box) { throw new Error('ui finalChange: the SOP line has no place for the list'); }
     const list = RM().finalChange({ tables: state.tables, sop_id: state.view.sop.sop_id, asks: asks() });
@@ -266,6 +282,44 @@ const APP_REQUESTS = (function () {
     await APP.showSop(sop.sop_id, state.tab);
   }
 
+  /* ---- build 78 (spec/example_batch_78.md part 2): your own copy's Final change: one tick per group; Send sends the ticked groups as
+     requests of the main SOP (an approver's are written at once) ---- */
+  function openBatch() {
+    const box = $('line-form');
+    if (!box) { throw new Error('ui finalChange: the SOP line has no place for the list'); }
+    const b = RM().copyFinal({ tables: state.tables, copy_id: state.view.sop.sop_id });
+    const mainRev = state.tables.sop_revisions.find(r => r.sop_id === b.main_id && r.rev === b.rev) || null;
+    const ticked = {};
+    for (const g of b.groups) { if (Object.prototype.hasOwnProperty.call(ui.bTicked, g.gid)) { ticked[g.gid] = ui.bTicked[g.gid]; } }
+    /* Why: asked as on the main SOP's own Final change, when its revision is not in draft mode (guess 97) */
+    box.innerHTML = RENDER_REQUESTS.batchPanel(b, { ticked: ticked, why: !!mainRev && ENGINE_MENUS.reasonAsked(mainRev), whyText: ui.why, sign: signLine() });
+    log('Final change of ' + b.copy_id + ': ' + b.rows.length + ' rows in ' + b.groups.length + ' groups, ' + b.count + ' to send' + (b.open.ok ? '' : '; ' + b.open.line));
+    const close = () => { box.innerHTML = ''; };
+    $('btn-fc-cancel').onclick = close;
+    for (const t of box.querySelectorAll('.fc-gtick')) { t.onchange = () => { ui.bTicked[t.dataset.gid] = t.checked; }; }
+    if ($('fc-why')) { $('fc-why').oninput = e => { ui.why = e.target.value; }; }
+    const panel = $('final-change');
+    panel.onkeydown = e => { if (e.key === 'Escape') { e.preventDefault(); close(); } };   /* Enter does not send */
+    if ($('btn-fc-send')) { $('btn-fc-send').onclick = () => guard('ui sendBatch', () => sendBatch(b)); }
+    panel.scrollIntoView({ block: 'nearest' });
+  }
+  async function sendBatch(b) {
+    const cp = state.view.sop.sop_id, panel = $('final-change');
+    const gids = b.groups.filter(g => (g.state === 'send' || g.state === 'declined') && (ui.bTicked[g.gid] === undefined ? true : !!ui.bTicked[g.gid])).map(g => g.gid);
+    const why = $('fc-why') ? $('fc-why').value.trim() : null;
+    if ($('fc-why') && !why) { RENDER_EDIT.showRefusals(panel, [{ field: 'reason', message: 'Why is empty: one line for the Send.' }]); return; }
+    const ctx = { who: state.editor, now: APP.nowIso(), next_hist_id: await STORE.nextId('history', 'hist_id'), why: why, reason: null };
+    const ids = { req_id: await STORE.nextId('requests', 'req_id'), batch: await STORE.nextId('requests', 'batch') };
+    console.log('[ui → engine] sendBatch ' + cp + ': ' + gids.length + ' groups, Send ' + ids.batch);
+    const r = RM().sendBatch({ tables: state.tables, copy_id: cp, gids: gids, ids: ids, ctx: ctx, me: me(), online: !!state.online });
+    if (r.refusals) { RENDER_EDIT.showRefusals(panel, r.refusals); log('Send refused: ' + r.refusals.map(x => x.message).join(' · ')); return; }
+    console.log('[engine → ui] sendBatch: ' + r.sent + ' requests to ' + r.main_id + (r.accepted ? ', written at once' : '') + ', ' + r.new_history.length + ' History rows');
+    await APP.writeTables(r.tables, ctx);
+    for (const g of gids) { delete ui.bTicked[g]; }
+    ui.why = '';
+    await APP.showSop(cp, state.tab);   /* the bottom right says "Sent 7 requests" (77's saved line); the SOP line, "7 requests ▸" */
+  }
+
   /* ---- the Requests tab (spec part 6) ---- */
   async function tab(body) {
     const sop = state.view.sop;
@@ -273,7 +327,9 @@ const APP_REQUESTS = (function () {
     body.innerHTML = RENDER_REQUESTS.tab(Object.assign({}, v, { sop_id: sop.sop_id, rev: sop.current_rev, ticked: ui.ticked, accOpen: ui.accOpen, live_ok: !!state.view.live }));
     log('Requests tab: ' + v.waiting_count + ' waiting, ' + v.live_count + ' live, ' + v.declined.length + ' declined, ' + v.accepted.length + ' accepted' + (v.can_accept ? '; Accept for ' + me().name : ''));
     for (const t of body.querySelectorAll('.req-tick')) { t.onchange = () => { ui.ticked[t.dataset.req] = t.checked; }; }
-    const idsOf = batch => Array.from(body.querySelectorAll('.req-send[data-batch="' + batch + '"]:not(.lv-send) .req-tick')).filter(t => t.checked).map(t => Number(t.dataset.req));
+    /* build 78: a group's tick carries its requests (data-reqs) */
+    const idsOf = batch => Array.from(body.querySelectorAll('.req-send[data-batch="' + batch + '"]:not(.lv-send) .req-tick')).filter(t => t.checked)
+      .reduce((a, t) => a.concat(String(t.dataset.reqs || t.dataset.req).split(',').map(Number)), []);
     for (const b of body.querySelectorAll('.btn-req-accept')) { b.onclick = () => guard('ui accept', () => accept(idsOf(b.dataset.batch))); }
     const liveIds = APP_LIVE.wireTab(body, v);   /* build 77b: the live group's Accept and Decline */
     if ($('btn-req-accept-all')) {
@@ -350,5 +406,5 @@ const APP_REQUESTS = (function () {
     if (state.tab === 'header') { for (const tr of root.querySelectorAll('table.kv tr[data-row][data-field]')) { put(tr.querySelector('th'), m.rows['about|' + tr.dataset.row]); } }
   }
 
-  return { asks, count, keep, openStep, openRow, showGive, wireLine, drawSlot, openFinal, tab, marks, approver };
+  return { asks, count, copyCounts, keep, openStep, openRow, showGive, wireLine, drawSlot, openFinal, tab, marks, approver };
 })();

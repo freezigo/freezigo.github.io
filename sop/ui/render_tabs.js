@@ -40,10 +40,10 @@ const RENDER_TABS = (function () {
     /* build 39: a copy shows the Values Needed of its good version for reading; they are given there */
     const own = (view.vn.own || []);
     if (view.copy) {
-      h += '<p class="copy-line">Values Needed belong to the good version (' + esc(view.copy.of) + '): give them there. They show here for reading.' +
-        /* build 64: the rows of the copy's draft file stay with the copy until Make this the good version */
+      h += '<p class="copy-line">Values Needed belong to the main SOP (' + esc(view.copy.of) + '): give them there. They show here for reading.' +
+        /* build 64: the rows of the copy's draft file stay with the copy; build 78 (spec/example_batch_78.md part 2.5): they go with the copy's Send */
         (own.length ? ' ' + (own.length === 1 ? 'One row came' : own.length + ' rows came') + ' with this copy\'s draft file (marked "this copy\'s"): ' + (own.length === 1 ? 'it goes' : 'they go') +
-          ' to ' + esc(view.copy.of) + ' with Make this the good version, and with Delete this copy ' + (own.length === 1 ? 'it goes' : 'they go') + ' too.' : '') + '</p>';
+          ' to ' + esc(view.copy.of) + ' with the copy\'s Send, and with Delete this copy ' + (own.length === 1 ? 'it goes' : 'they go') + ' too.' : '') + '</p>';
     }
     /* build 74b: "blocks release" = the open rows with Blocks = Y (the door of the To release list's value line) */
     const st = f.state === 'all' || f.state === 'given' || f.state === 'blocks' ? f.state : 'open';
@@ -381,7 +381,7 @@ const RENDER_TABS = (function () {
       grid([['No.', 'no'], ['From', 'from_id'], ['To', 'to_id'], ['Qty', 'qty'], ['Serial consumed', 'serial_consumed'], ['Note', 'note']], view.routing, function (r, f) { return f === 'serial_consumed' ? yn(r.serial_consumed) : lines(r[f]); });
   }
   function revisionsTab(view) {
-    return '<h2>Revision history <span class="muted">the human log' + (view.copy ? ' of the good version ' + esc(view.copy.of) + '; Make this the good version adds the next row' : '') + '</span></h2>' +
+    return '<h2>Revision history <span class="muted">the human log' + (view.copy ? ' of the main SOP ' + esc(view.copy.of) + '; its next revision adds the next row' : '') + '</span></h2>' +
       grid([['No.', 'rh_id'], ['Rev', 'rev'], ['Date', 'date'], ['What changed', 'what_changed'], ['Changed by', 'changed_by'], ['Approved by', 'approved_by']], view.revision_history);
   }
   /* build 74 (spec/example_say_once_74.md part 5): History in words; newest 20, "+ n more"; "+ details" for the raw columns */

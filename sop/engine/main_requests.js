@@ -6,6 +6,8 @@
 const ENGINE_REQUESTS_MAIN = (function () {
   const RQ = (typeof ENGINE_REQUESTS !== 'undefined') ? ENGINE_REQUESTS : require('./requests.js');
   const SEL = (typeof ENGINE_SELECT !== 'undefined') ? ENGINE_SELECT : require('./select.js');
+  /* build 78 (spec/example_batch_78.md): a copy's batch */
+  const BA = (typeof ENGINE_BATCH !== 'undefined') ? ENGINE_BATCH : require('./batch.js');
   /* the edits an Accept uses, looked up when called (main.js and main_flow.js load before this file in the page) */
   const MAIN = () => ((typeof ENGINE !== 'undefined') ? ENGINE : require('./main.js'));
   const CHART = () => ((typeof ENGINE_CHART !== 'undefined') ? ENGINE_CHART : require('./main_flow.js'));
@@ -42,11 +44,32 @@ const ENGINE_REQUESTS_MAIN = (function () {
     if (plan.refusals) { return { refusals: plan.refusals }; }
     const work = Object.assign({}, t), changed = {};
     let hist = [], next = ctx.next_hist_id;
+    /* build 78 (spec/example_batch_78.md part 4): the steps and sections of a batch first (retires, sections, steps in the order asked, the
+       numbers), written as an edit writes them; then the fields, as 77 */
+    const shapes = (plan.structure || []).map(q => q.sop_id + '|' + q.rev).filter((k, i, a) => a.indexOf(k) === i);
+    for (const k of shapes) {
+      const qs = plan.structure.filter(q => q.sop_id + '|' + q.rev === k), sopId = qs[0].sop_id, rev = qs[0].rev;
+      const reasons = {};
+      for (const q of qs) { reasons[q.batch] = RQ.reasonOf(q); }
+      const st = BA.applyStructure(work, sopId, rev, qs, { who: ctx.who, now: ctx.now, next_hist_id: next, reasons: reasons });
+      if (st.refusals) { return { refusals: st.refusals }; }
+      const r = MAIN().applyBatchSteps({ tables: work, sop_id: sopId, rev: rev, structure: st,
+        ctx: { who: ctx.who, now: ctx.now, next_hist_id: lastId(st.history, next), reason: RQ.reasonOf(qs[0]) } });
+      if (r.refusals) { return { refusals: r.refusals.map(x => ({ field: 'form', message: x.message })) }; }
+      for (const t2 in r.tables) { work[t2] = r.tables[t2]; changed[t2] = true; }
+      hist = hist.concat(r.new_history || []);
+      next = lastId(r.new_history, next);
+    }
     for (const g of plan.groups) {
       const c2 = { who: ctx.who, now: ctx.now, next_hist_id: next, reason: RQ.reasonOf(g) };
       let r;
       if (g.table === 'steps') { r = MAIN().saveStep({ tables: work, sop_id: g.sop_id, rev: g.rev, key: g.id, changes: g.changes, ctx: c2 }); }
-      else if (g.table === 'sections') { r = CHART().saveSection({ tables: work, sop_id: g.sop_id, section: Number(g.id), changes: g.changes, ctx: c2 }); }
+      else if (g.table === 'sections') {
+        /* build 78: a value as History writes it, back in the field's type (a list of a copy's batch: Needs sections, Needs SOPs, Any time steps) */
+        const ch = {};
+        for (const f in g.changes) { const v = BA.fieldValue('sections', f, g.changes[f]); ch[f] = Array.isArray(v) ? v.join(', ') : v; }
+        r = CHART().saveSection({ tables: work, sop_id: g.sop_id, section: Number(g.id), changes: ch, ctx: c2 });
+      }
       else if (g.table === 'sops' || g.table === 'sop_revisions') { r = CHART().saveHeader({ tables: work, sop_id: g.sop_id, changes: g.changes, ctx: c2 }); }
       else if (g.table === 'values_needed') {
         r = MAIN().giveValue({ tables: work, vn_id: g.id, given: { value: g.changes.value, date_given: String(g.asked_at).slice(0, 10), sign: g.asker }, ctx: c2 });
@@ -89,6 +112,29 @@ const ENGINE_REQUESTS_MAIN = (function () {
       tables: { requests: SEL.mergeRows(t.requests || [], d.requests, ['req_id']), history: t.history.concat(d.history) } };
   }
 
-  return { askChange, finalChange, requestsTab, sendRequests, acceptRequests, declineRequests };
+  /* copyFinal({ tables, copy_id }) → Final change of a copy (build 78, spec/example_batch_78.md part 2): ENGINE_BATCH.copyBatch */
+  function copyFinal(input) {
+    need(input, ['tables', 'copy_id'], 'copyFinal');
+    return BA.copyBatch(input.tables, input.copy_id);
+  }
+  /* sendBatch({ tables, copy_id, gids, ids, ctx, me, online }) → { refusals } or { refusals: null, sent, accepted, main_id, new_history, tables }: the
+     ticked groups of a copy's Final change as request rows of its main SOP (ENGINE_BATCH.batchRequests; ctx.why = the Send's line); Samrat or Raj:
+     accepted in the same save (guess 48), so the main SOP changes at once */
+  function sendBatch(input) {
+    need(input, ['tables', 'copy_id', 'gids', 'ids', 'ctx', 'me', 'online'], 'sendBatch');
+    const t = input.tables, ctx = input.ctx;
+    const b = BA.batchRequests(t, input.copy_id, input.gids, input.ids, ctx);
+    if (b.refusals) { return { refusals: b.refusals }; }
+    const mainId = b.requests.length ? b.requests[0].sop_id : SEL.sopOf(t, input.copy_id).copy_of;
+    const tables = { requests: (t.requests || []).concat(b.requests), history: t.history.concat(b.history) };
+    if (b.values_needed) { tables.values_needed = b.values_needed; }
+    if (!RQ.approverOf(input.me, input.online)) { return { refusals: null, sent: b.requests.length, accepted: false, main_id: mainId, new_history: b.history, tables: tables }; }
+    const a = acceptRequests({ tables: Object.assign({}, t, tables), req_ids: b.requests.map(q => q.req_id),
+      ctx: { who: ctx.who, now: ctx.now, next_hist_id: lastId(b.history, ctx.next_hist_id), reason: null }, me: input.me, online: input.online });
+    if (a.refusals) { return { refusals: a.refusals }; }
+    return { refusals: null, sent: b.requests.length, accepted: true, main_id: mainId, new_history: b.history.concat(a.new_history), tables: Object.assign({}, tables, a.tables) };
+  }
+
+  return { askChange, finalChange, requestsTab, sendRequests, acceptRequests, declineRequests, copyFinal, sendBatch };
 })();
 if (typeof module !== 'undefined') module.exports = ENGINE_REQUESTS_MAIN;

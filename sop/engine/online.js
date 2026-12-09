@@ -290,7 +290,11 @@ const ENGINE_ONLINE = (function () {
     req_cover: 'Not saved: {v} changes only as an accepted request says (Requests tab).',
     /* build 77b (spec/example_live_77b.md part 8): the live edits on a released revision */
     live_main: 'Not saved: a live edit is made on the current revision of a main SOP that is on the floor (Released).',
-    live_field: 'Not saved: a live edit changes only the limits of a Reading or Hold step, a [VALUE NEEDED] tag, a Gujarati line, a section\'s Est min, Skilled or Helper, or a value needed.'
+    live_field: 'Not saved: a live edit changes only the limits of a Reading or Hold step, a [VALUE NEEDED] tag, a Gujarati line, a section\'s Est min, Skilled or Helper, or a value needed.',
+    /* build 78 (spec/example_batch_78.md part 10): a copy's changes as one batch */
+    batch_only: 'Not saved: Make this the good version is gone: send the copy\'s changes with Final change.',
+    batch_row: 'Not saved: {v} gets or loses a step or a section only as an accepted request of a copy\'s batch says (Requests tab).',
+    copy_sign_78: 'Not saved: a copy is not signed or released: send its changes with Final change.'
   };
   /* saveLine(kind, value) → the line of sop_save */
   function saveLine(kind, value) {

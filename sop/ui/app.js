@@ -216,9 +216,13 @@ const APP = (function () {
     view.texts_count = APP_TEXTS.list().length;   /* the count on the Texts to check tab (build 40) */
     /* build 71 (spec/example_job4_71.md): the words of the SOP line, the copies of a main SOP, whether a header row opens its form, and
        what the person opened last ("+ details", "+ more fields") */
+    /* build 78 (spec/example_batch_78.md part 8): your own copy: its Final change (the rows to send) and your requests waiting on the main SOP */
+    view.batch_on = !!(view.copy && view.rev && (!view.rights || view.rights.can_change) && !state.viewOnly && typeof APP_REQUESTS !== 'undefined');
+    const cpc = view.batch_on ? APP_REQUESTS.copyCounts(sopId) : null;
     view.line = ENGINE_LINE.sopLine({ sop: view.sop, rev: view.rev, copy: view.copy, rights: view.rights, release: view.release, draft_mode: view.draft_mode,
       floor_rev: view.floor_rev, main_changes: view.main_changes, online: state.online, editing: state.online && !state.viewOnly, who: state.editor,
-      requests: view.requests ? view.requests.waiting : 0, asks: typeof APP_REQUESTS !== 'undefined' ? APP_REQUESTS.count() : 0, ask: view.ask,   /* build 77 */
+      requests: cpc ? cpc.waiting : (view.requests ? view.requests.waiting : 0), batch: cpc ? cpc.count : 0,
+      asks: typeof APP_REQUESTS !== 'undefined' && !view.copy ? APP_REQUESTS.count() : 0, ask: view.ask,   /* build 77 */
       live: ENGINE_LIVE.liveCounts(state.tables, sopId).live, live_ok: view.live });   /* build 77b: the live edits waiting, the door */
     view.copy_rows = view.copy ? [] : ENGINE_LINE.copyRows(state.tables, sopId, state.editor);
     view.hdr_edit = !!view.rev && !view.lock_text && !state.viewOnly;
