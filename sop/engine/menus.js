@@ -19,6 +19,8 @@ const ENGINE_MENUS = (function () {
   }
   function fail(msg) { throw new Error('engine.menuFor: ' + msg); }
   const PR = () => ((typeof ENGINE_PROCESS !== 'undefined') ? ENGINE_PROCESS : require('./process.js'));
+  /* build 77 (spec/example_requests_77.md part 3.1): the rows that take a request, looked up when called (requests.js loads later) */
+  const REQ = () => ((typeof ENGINE_REQUESTS !== 'undefined') ? ENGINE_REQUESTS : require('./requests.js'));
 
   function titleOf(t) {
     switch (t.kind) {
@@ -79,9 +81,16 @@ const ENGINE_MENUS = (function () {
   /* fieldMenu(t, lockText): t = { kind: 'field', step_no, row, link_mode, link_sop }. A locked revision: the lock line, no items. A step that
      follows a process SOP as Standard: Edit the whole step (it opens Make it a Revised copy) and the Standard line. A row not typed: Edit
      the whole step and the line saying where it changes. Else Edit <row>, then Edit the whole step. */
-  function fieldMenu(t, lockText) {
+  function fieldMenu(t, lockText, ask) {
     if (!isRow(t.row)) { fail('unknown card row "' + t.row + '"'); }
     const title = 'Step ' + t.step_no + ' · ' + t.row;
+    /* build 77 (spec/example_requests_77.md part 3.1): on a main SOP that takes requests, a row that takes one has Request a change; a
+       Standard step its line; any other row the lock line, as before */
+    if (ask) {
+      if (t.link_mode === 'Standard') { return { title: title, items: [], lock: null, line: PR().lockedText(t) }; }
+      if (REQ().askFields('step', t.row).length) { return { title: title, items: [I('request-field', 'Request a change')], lock: null, line: null }; }
+      return { title: title, items: [], lock: lockText || null, line: null };
+    }
     if (lockText) { return { title: title, items: [], lock: lockText, line: null }; }
     const whole = I('edit-step', 'Edit step');
     if (t.link_mode === 'Standard') { return { title: title, items: [whole], lock: null, line: PR().lockedText(t) }; }
@@ -89,10 +98,20 @@ const ENGINE_MENUS = (function () {
     return { title: title, items: [I('edit-field', 'Edit ' + t.row), whole], lock: null, line: null };
   }
 
-  /* rowDouble(target, lockText) → 'edit-field' when a double-click on the row opens its editor (the row's menu has Edit <row>), else null
+  /* rowDouble(target, lockText, ask) → 'edit-field' when a double-click on the row opens its editor (the row's menu has Edit <row>); build 77:
+     'request-field' on a main SOP's row that takes a request; else null
      (a row not typed on the step, a Standard step, a locked revision): build 70, spec/example_job1_70.md part 2 */
-  function rowDouble(t, lockText) {
-    return fieldMenu(t, lockText).items.some(i => i.act === 'edit-field') ? 'edit-field' : null;
+  function rowDouble(t, lockText, ask) {
+    const items = menuFor(t, lockText, false, ask).items;
+    if (items.some(i => i.act === 'request-field')) { return 'request-field'; }   /* build 77: the request editor on a main SOP */
+    return items.some(i => i.act === 'edit-field') ? 'edit-field' : null;
+  }
+  /* rowMenu(t, lockText, ask): build 77, a row of a section's details (t = { kind: 'sec-row', section, row }) or of the About tab
+     (t = { kind: 'about-row', row }) on a main SOP: Request a change when the row takes one, else the lock line */
+  function rowMenu(t, lockText, ask) {
+    const title = t.kind === 'sec-row' ? 'Section ' + t.section + ' · ' + t.row : 'About · ' + t.row;
+    if (ask && REQ().askFields(t.kind === 'sec-row' ? 'section' : 'about', t.row).length) { return { title: title, items: [I('request-field', 'Request a change')], lock: null, line: null }; }
+    return { title: title, items: [], lock: lockText || null, line: null };
   }
 
   /* signLine(name, date) → "Divyal · 27 Nov": the name at the top and the day, one line in place of a typed name and date (build 70,
@@ -114,14 +133,16 @@ const ENGINE_MENUS = (function () {
     return { title: title, items: [I('club', 'Club ' + t.nos.length + ' steps'), I('unpick', 'Cancel')], lock: null, line: null };
   }
 
-  /* menuFor(target, lockText, readOnly) → { title, items: [{ act, label }], lock, line }; lockText = the Released line (build 50: or the
+  /* menuFor(target, lockText, readOnly, ask) → { title, items: [{ act, label }], lock, line }; ask (build 77) = a main SOP that takes
+     requests (its rows get Request a change); lockText = the Released line (build 50: or the
      line of the rights, the good version or someone else's copy), or null when the revision can change; readOnly = someone else's copy
      (build 50: its notes keep no item either); line = a line that says why an item is missing (the step card only, else null).
      A locked revision keeps only "Section fields" on a section box, and Done or Open again on a note (build 31: the notes a new revision
      of a process SOP writes on a Released main SOP are confirmed there); any other menu shows the lock line and no items. */
-  function menuFor(target, lockText, readOnly) {
+  function menuFor(target, lockText, readOnly, ask) {
     if (!target || !target.kind) { fail('no target'); }
-    if (target.kind === 'field') { return fieldMenu(target, lockText); }
+    if (target.kind === 'field') { return fieldMenu(target, lockText, !!ask); }
+    if (target.kind === 'sec-row' || target.kind === 'about-row') { return rowMenu(target, lockText, !!ask); }
     if (target.kind === 'picked') { return pickedMenu(target, lockText); }
     const title = titleOf(target);
     if (lockText) {

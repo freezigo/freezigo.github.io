@@ -47,7 +47,7 @@ const APP_STEPS = (function () {
     }
     APP_FLOW.wireSvg($('steps-svg'), 'steps', sv);
     paintPicks();
-    if (!u.step) { $('step-area').innerHTML = RENDER_FLOW.sectionDetails(sv.section, state.secMore[sopId()]); return; }
+    if (!u.step) { $('step-area').innerHTML = RENDER_FLOW.sectionDetails(sv.section, state.secMore[sopId()]); APP_REQUESTS.marks($('step-area')); return; }   /* build 77: the marks */
     await showCard(u.step);
   }
 
@@ -91,7 +91,7 @@ const APP_STEPS = (function () {
     const vnById = {};
     for (const v of state.view.vn.rows) { vnById[v.vn_id] = v; }
     const area = $('step-area');
-    area.innerHTML = RENDER_FLOW.stepButtons(sv, u) + RENDER_SECTION.stepCard(st, vnById, sv.locked, { flow: true, more: state.cardMore });   /* build 76: the row above, none in the card */
+    area.innerHTML = RENDER_FLOW.stepButtons(sv, u) + RENDER_SECTION.stepCard(st, vnById, sv.locked, { flow: true, more: state.cardMore, ask: !!state.view.ask });   /* build 76: the row above, none in the card */
     if ($('btn-step-up')) {
       $('btn-step-up').onclick = () => guard('ui moveStep', () => moveStepDir('up'));
       $('btn-step-down').onclick = () => guard('ui moveStep', () => moveStepDir('down'));
@@ -107,10 +107,11 @@ const APP_STEPS = (function () {
     for (const b of area.querySelectorAll('.btn-edit')) { b.onclick = () => guard('ui editStepChart', () => openStepForm(key)); }
     for (const b of area.querySelectorAll('.btn-add')) { b.onclick = () => guard('ui addStep', () => openAddStep(b.dataset.kind, b.dataset.after || null)); }
     /* a right-click on a row of the card edits only that row (part 20, build 35) */
-    APP_FIELD.wire(area, { lockText: sv.locked ? sv.lock_text : null, cardOf: k => (k === st.key ? st : null), openFull: k => openStepForm(k),
+    APP_FIELD.wire(area, { lockText: sv.locked ? sv.lock_text : null, ask: !!state.view.ask, cardOf: k => (k === st.key ? st : null), openFull: k => openStepForm(k),
       done: async (r, ctx, k, row) => { await afterRenumber(r, ctx, 'saveStep'); APP_FIELD.reveal(k, row); } });
     /* build 58: the marks of a copy's step (spec/example_edit_online.md part 10) */
     APP_MARKS.draw(area, state.tables, sopId());
+    APP_REQUESTS.marks(area);   /* build 77: the orange marks of the requests */
   }
   /* the edit form of Builder step 7 replaces the card; Save redraws with the same section and step */
   function openStepForm(key) {

@@ -1,0 +1,94 @@
+/* SOP Builder main engine for the requests on a main SOP (build 77, spec/example_requests_77.md): a manager, not a worker. It calls the
+   request pieces (engine/requests.js) and, for an Accept, the edit each row uses (engine/main.js saveStep and giveValue,
+   engine/main_flow.js saveSection and saveHeader), in order, and passes their results along. askChange (a Request of the editor),
+   finalChange (the list), sendRequests (a Send; an approver's is written at once), acceptRequests, declineRequests and requestsTab
+   (the Requests tab). Nothing here reads the clock, files or settings. Classic script (global ENGINE_REQUESTS_MAIN); module in Node. */
+const ENGINE_REQUESTS_MAIN = (function () {
+  const RQ = (typeof ENGINE_REQUESTS !== 'undefined') ? ENGINE_REQUESTS : require('./requests.js');
+  const SEL = (typeof ENGINE_SELECT !== 'undefined') ? ENGINE_SELECT : require('./select.js');
+  /* the edits an Accept uses, looked up when called (main.js and main_flow.js load before this file in the page) */
+  const MAIN = () => ((typeof ENGINE !== 'undefined') ? ENGINE : require('./main.js'));
+  const CHART = () => ((typeof ENGINE_CHART !== 'undefined') ? ENGINE_CHART : require('./main_flow.js'));
+  function need(input, names, place) {
+    if (!input) { throw new Error('engine.' + place + ': no input'); }
+    for (const n of names) { if (input[n] === undefined) { throw new Error('engine.' + place + ': input needs ' + names.join(', ') + ' (' + n + ' missing)'); } }
+  }
+  const lastId = (rows, start) => (rows && rows.length ? rows[rows.length - 1].hist_id + 1 : start);
+
+  /* askChange({ tables, sop_id, asks, ask }) → { refusals } or { refusals: null, asks }: one Request of the editor (RQ.askRow) */
+  function askChange(input) {
+    need(input, ['tables', 'sop_id', 'asks', 'ask'], 'askChange');
+    return RQ.askRow(input.tables, input.sop_id, input.asks, input.ask);
+  }
+  /* finalChange({ tables, sop_id, asks }) → the list Final change (RQ.finalList) */
+  function finalChange(input) {
+    need(input, ['tables', 'sop_id', 'asks'], 'finalChange');
+    return RQ.finalList(input.tables, input.sop_id, input.asks);
+  }
+  /* requestsTab({ tables, sop_id, me, online, now }) → the Requests tab (RQ.requestsView), with Accept for an approver */
+  function requestsTab(input) {
+    need(input, ['tables', 'sop_id', 'me', 'online', 'now'], 'requestsTab');
+    return RQ.requestsView(input.tables, input.sop_id, RQ.approverOf(input.me, input.online), input.now);
+  }
+
+  /* acceptRequests({ tables, req_ids, ctx, me, online }) → { refusals } or { refusals: null, accepted, new_history, tables }: the ticked
+     requests checked and grouped (RQ.acceptPlan); each group written by the edit of its row, by ctx.who, with the request's reason; then
+     the requests Accepted (RQ.decideRows). A refusal of an edit names its row; nothing is written then */
+  function acceptRequests(input) {
+    need(input, ['tables', 'req_ids', 'ctx', 'me', 'online'], 'acceptRequests');
+    const t = input.tables, ctx = input.ctx;
+    const approver = RQ.approverOf(input.me, input.online);
+    const plan = RQ.acceptPlan(t, input.req_ids, approver);
+    if (plan.refusals) { return { refusals: plan.refusals }; }
+    const work = Object.assign({}, t), changed = {};
+    let hist = [], next = ctx.next_hist_id;
+    for (const g of plan.groups) {
+      const c2 = { who: ctx.who, now: ctx.now, next_hist_id: next, reason: RQ.reasonOf(g) };
+      let r;
+      if (g.table === 'steps') { r = MAIN().saveStep({ tables: work, sop_id: g.sop_id, rev: g.rev, key: g.id, changes: g.changes, ctx: c2 }); }
+      else if (g.table === 'sections') { r = CHART().saveSection({ tables: work, sop_id: g.sop_id, section: Number(g.id), changes: g.changes, ctx: c2 }); }
+      else if (g.table === 'sops' || g.table === 'sop_revisions') { r = CHART().saveHeader({ tables: work, sop_id: g.sop_id, changes: g.changes, ctx: c2 }); }
+      else if (g.table === 'values_needed') {
+        r = MAIN().giveValue({ tables: work, vn_id: g.id, given: { value: g.changes.value, date_given: String(g.asked_at).slice(0, 10), sign: g.asker }, ctx: c2 });
+      } else { throw new Error('engine.acceptRequests: table ' + g.table + ' takes no request'); }
+      if (r.refusals) { return { refusals: r.refusals.map(x => ({ field: 'form', message: g.place + ': ' + x.message })) }; }
+      for (const k in r.tables) { work[k] = r.tables[k]; changed[k] = true; }
+      hist = hist.concat(r.new_history || []);
+      next = lastId(r.new_history, next);
+    }
+    const d = RQ.decideRows(work, input.req_ids, { status: 'Accepted' }, { who: ctx.who, now: ctx.now, next_hist_id: next, reason: null }, approver);
+    if (d.refusals) { return { refusals: d.refusals }; }
+    const tables = { requests: SEL.mergeRows(work.requests || [], d.requests, ['req_id']), history: work.history.concat(d.history) };
+    for (const k in changed) { if (k !== 'history') { tables[k] = work[k]; } }
+    return { refusals: null, accepted: input.req_ids.length, new_history: hist.concat(d.history), tables: tables };
+  }
+
+  /* sendRequests({ tables, sop_id, asks, ids, ctx, me, online }) → { refusals } or { refusals: null, sent, accepted, new_history, tables }:
+     the ticked asks as request rows of one Send (RQ.requestRows; ctx.why = the Send's line); Samrat or Raj: accepted in the same save
+     (guess 48), so the SOP changes at once */
+  function sendRequests(input) {
+    need(input, ['tables', 'sop_id', 'asks', 'ids', 'ctx', 'me', 'online'], 'sendRequests');
+    const t = input.tables, ctx = input.ctx;
+    const r = RQ.requestRows(t, input.sop_id, input.asks, input.ids, ctx);
+    if (r.refusals) { return { refusals: r.refusals }; }
+    const tables = { requests: (t.requests || []).concat(r.requests), history: t.history.concat(r.history) };
+    if (!RQ.approverOf(input.me, input.online)) { return { refusals: null, sent: r.requests.length, accepted: false, new_history: r.history, tables: tables }; }
+    const a = acceptRequests({ tables: Object.assign({}, t, tables), req_ids: r.requests.map(q => q.req_id),
+      ctx: { who: ctx.who, now: ctx.now, next_hist_id: lastId(r.history, ctx.next_hist_id), reason: null }, me: input.me, online: input.online });
+    if (a.refusals) { return { refusals: a.refusals }; }
+    return { refusals: null, sent: r.requests.length, accepted: true, new_history: r.history.concat(a.new_history), tables: Object.assign({}, tables, a.tables) };
+  }
+
+  /* declineRequests({ tables, req_ids, reason, ctx, me, online }) → { refusals } or { refusals: null, declined, new_history, tables } */
+  function declineRequests(input) {
+    need(input, ['tables', 'req_ids', 'reason', 'ctx', 'me', 'online'], 'declineRequests');
+    const t = input.tables;
+    const d = RQ.decideRows(t, input.req_ids, { status: 'Declined', reason: input.reason }, input.ctx, RQ.approverOf(input.me, input.online));
+    if (d.refusals) { return { refusals: d.refusals }; }
+    return { refusals: null, declined: d.requests.length, new_history: d.history,
+      tables: { requests: SEL.mergeRows(t.requests || [], d.requests, ['req_id']), history: t.history.concat(d.history) } };
+  }
+
+  return { askChange, finalChange, requestsTab, sendRequests, acceptRequests, declineRequests };
+})();
+if (typeof module !== 'undefined') module.exports = ENGINE_REQUESTS_MAIN;

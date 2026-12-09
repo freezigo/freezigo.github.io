@@ -113,7 +113,7 @@ const RENDER = (function () {
 
   /* build 74 (spec/example_say_once_74.md part 1): Sections is Steps, Release check is To release, Header is About (the ids stay, so
      the tabs a person pinned stay); the four daily tabs first, the SOP line shows them in this order */
-  const TABS = [['sections', 'Steps'], ['release', 'To release'], ['vn', 'Values Needed'], ['flow', 'Flow'], ['header', 'About'], ['texts', 'Texts to check'],
+  const TABS = [['sections', 'Steps'], ['release', 'To release'], ['vn', 'Values Needed'], ['flow', 'Flow'], ['header', 'About'], ['texts', 'Texts to check'], ['requests', 'Requests'],
     ['safety', '1 Safety and PPE'], ['materials', '2 Materials, tools and machines'], ['glossary', 'Glossary'], ['gauges', 'Gauges'], ['pictures', 'Pictures'],
     ['examples', 'Worked examples and tables'], ['compare', 'Compare'], ['floor', 'Floor PDF'], ['routing', 'Routing'], ['revisions', 'Revisions'], ['history', 'History']];
 
@@ -135,10 +135,14 @@ const RENDER = (function () {
     const fact = f => (f === ln.door ? '<a href="#" class="line-door" id="line-door" data-tab="release">' + esc(f) + ' ▸</a>' : esc(f));
     const head = esc(ln.main_id) + (ln.label === null ? '' : ' › ' + esc(ln.label)) +
       ' <span class="muted">· ' + ln.facts.map(fact).join(' · ') + '</span>' +
-      (ln.changes ? ' · <a href="#" class="sync-tag" data-sop="' + esc(sop.sop_id) + '" title="Open the list on the About tab">' + esc(ln.changes) + ' ▸</a>' : '');
+      (ln.changes ? ' · <a href="#" class="sync-tag" data-sop="' + esc(sop.sop_id) + '" title="Open the list on the About tab">' + esc(ln.changes) + ' ▸</a>' : '') +
+      /* build 77 (spec/example_requests_77.md part 8): the requests waiting, an orange door to the Requests tab */
+      (ln.requests ? ' · <a href="#" class="req-door" id="req-door" title="Open the Requests tab">' + esc(ln.requests) + ' ▸</a>' : '');
     const btn = { 'compare': '<button id="btn-line-compare">Compare</button>', 'edit-my-copy': '<button id="btn-my-copy" class="primary">Edit in my copy</button>',
       'back-to-main': '<button id="btn-back-main">Back to main SOP</button>' };
-    const acts = '<span class="line-acts" id="line-acts">' + (ln.actions.indexOf('undo') >= 0 ? '<span id="undo-slot"></span> ' : '') +
+    /* build 77: Final change (n) in its slot (ui/app_requests.js drawSlot keeps its count) on a main SOP that takes requests */
+    const fc = view.ask ? '<span id="fc-slot">' + (ln.actions.indexOf('final-change') >= 0 ? '<button id="btn-final-change" class="final-change-btn" type="button">Final change (' + esc(ln.asks) + ')</button>' : '') + '</span> ' : '';
+    const acts = '<span class="line-acts" id="line-acts">' + (ln.actions.indexOf('undo') >= 0 ? '<span id="undo-slot"></span> ' : '') + fc +
       ln.actions.filter(a => btn[a]).map(a => btn[a]).join(' ') + '</span>';
     const find = sop.current_rev ? '<span class="find"><input id="sop-find" size="26" placeholder="Find: 9.5, TANK01-2420, VN-0012 or words" ' +
       'title="Find a step: its number (9.5), its Key (TANK01-2420), a Values Needed number (VN-0012) or words of its Action. Enter selects it; Enter again, the next one.">' +

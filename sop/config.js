@@ -2,10 +2,10 @@
    written into code elsewhere. Classic script (global CONFIG). */
 const CONFIG = {
   app_name: 'SOP Builder',
-  builder_build: '76c',        // raise by one on every delivery (build 74b was the plan's name, a label: no code compares it)
+  builder_build: '77',        // raise by one on every delivery (build 74b was the plan's name, a label: no code compares it)
   floor_build: 0,              // Floor App, from S3
-  contract: '1.8',
-  contract_reads: ['1.3', '1.4', '1.5', '1.6', '1.7', '1.8'], // an older file reads as 1.8 (the new fields empty, manpower_people left out: TYPES.removed); every write says 1.8
+  contract: '1.9',
+  contract_reads: ['1.3', '1.4', '1.5', '1.6', '1.7', '1.8', '1.9'], // an older file reads as 1.9 (the new fields empty, manpower_people left out: TYPES.removed; no requests.json: no requests, TYPES.added); every write says 1.9
   data_dir: 'data',            // JSON tables, under the SOP App folder
   photos_dir: 'source/Photos',
   source_dir: 'source', // reference photos named by key
@@ -29,6 +29,6 @@ const CONFIG = {
   tables: ['meta', 'sops', 'sop_revisions', 'sections', 'steps', 'retired_keys',
     'values_needed', 'glossary', 'gauges', 'defects', 'routing', 'revision_history',
     'safety_items', 'materials', 'tools', 'worked_examples', 'ref_tables', 'pictures',
-    'history', 'validation_log', 'chart_notes']   // validation_log: floor table, empty until S3, read by the release check
+    'history', 'validation_log', 'chart_notes', 'requests']   // validation_log: floor table, empty until S3, read by the release check; requests: contract 1.9 (build 77)
 };
 if (typeof module !== 'undefined') module.exports = CONFIG;

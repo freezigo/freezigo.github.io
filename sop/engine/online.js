@@ -70,7 +70,9 @@ const ENGINE_ONLINE = (function () {
   function importRows(tables, name) {
     const d = defOf(name, 'importRows');
     const fields = d.fields.map(f => f.name);
-    const rows = Array.isArray(tables[name]) ? asContract(name, tables[name]) : fail('importRows', 'table ' + name + ' is missing');
+    /* build 77: a table a contract version added (TYPES.added: requests), missing from tables made before it, goes as no rows */
+    const later = !!TYPESX.added && Object.prototype.hasOwnProperty.call(TYPESX.added, name);
+    const rows = Array.isArray(tables[name]) ? asContract(name, tables[name]) : (later ? [] : fail('importRows', 'table ' + name + ' is missing'));
     return rows.map(function (r) {
       for (const k of Object.keys(r)) {
         if (fields.indexOf(k) < 0) { fail('importRows', name + ' ' + (d.key.length ? d.key.map(x => r[x]).join(' ') : 'row') + ': ' + k + ' is not a field of the contract'); }
@@ -278,7 +280,14 @@ const ENGINE_ONLINE = (function () {
     copy_sign: 'Not saved: a copy is not signed or released: make it the good version first (About tab).',
     new_rev: 'Not saved: a new revision starts as a Draft with no sign-offs.',
     /* build 69 (spec/example_people_69.md part 6): a page of another data layout ({v}: the database's) */
-    contract: 'Not saved: this page does not match the database\'s data layout ({v}). Reload the page.'
+    contract: 'Not saved: this page does not match the database\'s data layout ({v}). Reload the page.',
+    /* build 77 (spec/example_requests_77.md part 10): the requests */
+    req_new: 'Not saved: a new request is Open, asked by the login ({v}) with no decision, or accepted at once by an approver.',
+    req_role: 'Not saved: only {v} accepts or declines a request.',
+    req_decide: 'Not saved: a request is decided once: Open to Accepted or Declined, by the login, with the time; a Decline with its reason.',
+    req_keep: 'Not saved: a request is never taken out.',
+    req_main: 'Not saved: a request is asked on the current revision of a main SOP that is not Released.',
+    req_cover: 'Not saved: {v} changes only as an accepted request says (Requests tab).'
   };
   /* saveLine(kind, value) → the line of sop_save */
   function saveLine(kind, value) {

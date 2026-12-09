@@ -16,7 +16,8 @@ const APP_FIELD = (function () {
   /* text was selected when the right button went down: the browser's menu (Copy) shows. Read before the press can change the selection. */
   let selected = false;
 
-  /* wire(area, how): the step cards inside area. how = { lockText (the Released line, or null), cardOf(key) → the card's step view,
+  /* wire(area, how): the step cards inside area. how = { lockText (the Released line, or null), ask (build 77: a main SOP that takes requests),
+     cardOf(key) → the card's step view,
      openFull(key) → the edit form of the whole step, done(r, ctx, key, row) → writes and redraws } */
   function wire(area, how) {
     area.__field = how;
@@ -41,11 +42,13 @@ const APP_FIELD = (function () {
     const key = card.dataset.key, st = how.cardOf(key);
     if (!st) { throw new Error('ui fieldDouble: no step ' + key + ' on the screen'); }
     const t = { kind: 'field', step_no: st.step_no, row: row.dataset.row, link_mode: st.link_mode, link_sop: st.link_sop };
-    if (ENGINE_MENUS.rowDouble(t, how.lockText) !== 'edit-field') { return; }
+    const act = ENGINE_MENUS.rowDouble(t, how.lockText, !!how.ask);   /* build 77: the request editor on a main SOP */
+    if (act !== 'edit-field' && act !== 'request-field') { return; }
     e.preventDefault();
     const s = window.getSelection();
     if (s) { s.removeAllRanges(); }
     log('double-click: ' + row.dataset.row + ' of ' + st.step_no);
+    if (act === 'request-field') { return APP_REQUESTS.openStep(key, row); }
     open(key, row, how);
   }
 
@@ -58,12 +61,13 @@ const APP_FIELD = (function () {
     e.preventDefault();
     const key = card.dataset.key, st = how.cardOf(key);
     if (!st) { throw new Error('ui fieldMenu: no step ' + key + ' on the screen'); }
-    const m = ENGINE_MENUS.menuFor({ kind: 'field', step_no: st.step_no, row: row.dataset.row, link_mode: st.link_mode, link_sop: st.link_sop }, how.lockText);
+    const m = ENGINE_MENUS.menuFor({ kind: 'field', step_no: st.step_no, row: row.dataset.row, link_mode: st.link_mode, link_sop: st.link_sop }, how.lockText, false, !!how.ask);
     APP_MOUSE.openMenu(m, e.clientX, e.clientY, act => run(act, key, row, how));
   }
   function run(act, key, row, how) {
     if (act === 'edit-step') { return how.openFull(key); }
     if (act === 'edit-field') { return open(key, row, how); }
+    if (act === 'request-field') { return APP_REQUESTS.openStep(key, row); }   /* build 77 (spec/example_requests_77.md part 3.1) */
     throw new Error('ui fieldMenu: no action "' + act + '"');
   }
 

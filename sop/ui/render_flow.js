@@ -238,7 +238,7 @@ const RENDER_FLOW = (function () {
   /* sectionDetails(sec, more): the right column while a section is clicked and no step (part 15); build 76 (spec/example_folded_76.md
      part 3, check doc row 15): the five rows and "+ n more" of the Steps view, no "(empty)" row */
   function sectionDetails(sec, more) {
-    return '<div class="card sec-details" id="sec-details"><h3>Section ' + esc(sec.section) + ' details</h3>' + RENDER_SECTION.secDetails(sec, !!more) +
+    return '<div class="card sec-details" id="sec-details" data-section="' + esc(sec.section) + '"><h3>Section ' + esc(sec.section) + ' details</h3>' + RENDER_SECTION.secDetails(sec, !!more) +
       '<p class="muted">Click a step to see its details here.</p></div>';
   }
   /* stepButtons(sv, ui): the selected step's one button row above its card (build 40). Build 76 (spec/example_folded_76.md part 4, rule 7):

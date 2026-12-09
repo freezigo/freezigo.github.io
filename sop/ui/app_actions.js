@@ -161,6 +161,8 @@ const APP_ACTIONS = (function () {
 
   /* give a Values Needed value: the form under the row; Save = engine.giveValue, values_needed and history written */
   async function showGive(vnId) {
+    /* build 77 (spec/example_requests_77.md part 3.3): on a main SOP that takes requests, Give the value is a request (guess 23) */
+    if (state.view && state.view.ask) { return APP_REQUESTS.showGive(vnId); }
     const vn = state.view.vn.rows.find(v => v.vn_id === vnId);
     if (!vn) { throw new Error('ui showGive: no Values Needed row ' + vnId); }
     for (const slot of main().querySelectorAll('.give-slot')) { slot.innerHTML = ''; }

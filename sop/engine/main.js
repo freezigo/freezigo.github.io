@@ -25,6 +25,7 @@ const ENGINE = (function () {
   const CA = (typeof ENGINE_CARDS !== 'undefined') ? ENGINE_CARDS : require('./cards.js');
   const AB = (typeof ENGINE_ABOUT !== 'undefined') ? ENGINE_ABOUT : require('./about.js');
   const VM = (typeof ENGINE_VN_MERGE !== 'undefined') ? ENGINE_VN_MERGE : require('./vn_merge.js');
+  const RQ = (typeof ENGINE_REQUESTS !== 'undefined') ? ENGINE_REQUESTS : require('./requests.js');
   /* build 45: how many main changes wait for a copy (example_copy_sync.md part 5.2); 0 for a good version. Build 72: through
      engine/main_sync.js pendingCount (not the ones the copy has already); looked up when called, as main_sync.js needs this file */
   const waiting = function (t, sop) {
@@ -129,7 +130,7 @@ const ENGINE = (function () {
   }
   function todayCounts(input) {
     need(input, ['tables', 'me'], 'todayCounts');
-    return CA.todayCounts(input.tables, input.me);
+    return CA.todayCounts(input.tables, input.me, input.now || null);   /* build 77: now, for the requests declined in the last 7 days */
   }
   function setCardPhoto(input) {
     need(input, ['tables', 'sop_id', 'file', 'ctx'], 'setCardPhoto');
@@ -169,6 +170,8 @@ const ENGINE = (function () {
       sop: sop, rev: rev, steps_count: SEL.stepCount(steps).steps, sections: sectionRows,
       /* build 76c (spec/example_words_76c.md parts 2 and 3): the About fields the Builder fills; the Values Needed rows that ask an older row's ask */
       about: rev ? AB.aboutFilled(sop, rev, sections, steps) : null, vn_same: VM.vnSameAs(vnAll),
+      /* build 77 (spec/example_requests_77.md parts 2 and 8): whether a request is asked here, and the requests waiting */
+      ask_open: RQ.askOpen(t, sop.sop_id), requests: RQ.requestCounts(t, sop.sop_id),
       /* build 36 (example_release.md part 8.1): draft mode, and the revision still on the floor while a newer one is not released */
       draft_mode: rev ? !MN.reasonAsked(rev) : false, floor_rev: rev ? R.floorRev(SEL.revisionsOf(t, sop.sop_id), sop) : null,
       vn: { open: counts.open, given: counts.given, rows: vnRows, owner: CP.isCopy(sop) ? sop.copy_of : sop.sop_id,

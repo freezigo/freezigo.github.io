@@ -1,4 +1,4 @@
-/* SOP App contract 1.8: SOP tables (machine version of schema/contract.md
+/* SOP App contract 1.9: SOP tables (machine version of schema/contract.md
    parts 3 and 4). Every field: name, type, req (required), note and
    example (shown under the input on Builder screens). Types: text, int,
    number, bool, date, datetime, list_text, list_int, set (with set name).
@@ -276,8 +276,31 @@ const TYPES = (function () {
     f('fixed_in_rev', 'text', false, 'The revision that fixed what the walk found. Empty when nothing.', 'Rev 03')
   ]) };
 
+  /* contract 1.9 (Vishal's standing order of 7 Dec 2026: "Contract 1.9 (batches, requests, live edits with the status Live) ... approved
+     now"; spec/example_requests_77.md part 9): a request to change one field of one row of a main SOP; the requests of one Send share
+     their batch. Field is 77's kind; the others come with a copy's batch (78); Live with the live edits (77b) */
+  tables.requests = { key: ['req_id'], fields: [
+    f('req_id', 'int', true, 'Running number of the request from store.js.', '12'),
+    f('batch', 'int', true, 'The Send it came in: the requests sent together share it (the "Request 5" of the Requests tab).', '5'),
+    f('sop_id', 'text', true, 'The main SOP the request changes.', 'BMC-L1-TANK-01'),
+    f('rev', 'text', true, 'The revision it changes.', 'Rev 02'),
+    f('kind', 'set', true, 'Field = one field of one row (build 77). Step added, Step retired, Step moved, Steps clubbed, Step split, Section added, Section retired and Section moved come with a copy\'s batch (build 78).', 'Field', { set: 'request_kind' }),
+    f('target_table', 'set', true, 'The table of the row: steps, sections, sops, sop_revisions or values_needed.', 'steps', { set: 'request_table' }),
+    f('target_id', 'text', true, 'The row: a step\'s Key, a section number, the SOP ID (sops and sop_revisions) or a VN number.', 'TANK01-2420'),
+    f('field', 'text', true, 'The field that changes, as the contract names it.', 'max'),
+    f('old_value', 'text', false, 'The value at Send, as History writes it. Empty = none.', '1295'),
+    f('new_value', 'text', false, 'The value asked for, as History writes it. Empty = to be emptied.', '1300'),
+    f('why', 'text', false, 'One line for the Send. Empty in draft mode.', 'Datum from Divyal\'s check'),
+    f('status', 'set', true, 'Open = waiting for Samrat or Raj. Accepted = written into the SOP. Declined = not written, with the reason. Live = written at once on a released revision, to be confirmed (build 77b).', 'Open', { set: 'request_status' }),
+    f('asked_by', 'text', true, 'Who asked: the login online, the name at the top on the PC.', 'Divyal'),
+    f('asked_at', 'datetime', true, 'When it was sent, with offset.', '2026-12-09T14:02:00+05:30'),
+    f('decided_by', 'text', false, 'Who accepted or declined. Empty while Open.', 'Raj'),
+    f('decided_at', 'datetime', false, 'When it was accepted or declined.', '2026-12-09T16:10:00+05:30'),
+    f('decline_reason', 'text', false, 'One line why it was declined.', 'The datum is the outside bottom.')
+  ] };
+
   tables.meta = { key: [], fields: [
-    f('contract_version', 'text', true, 'Contract this data follows.', '1.8'),
+    f('contract_version', 'text', true, 'Contract this data follows.', '1.9'),
     f('data_build', 'int', true, 'Master build the data came from.', '14'),
     f('imported_at', 'datetime', true, 'When the import ran.', '2026-11-05T18:30:00+05:30'),
     f('import_note', 'text', true, 'What the import did.', '116 keys, 16 sections'),
@@ -287,7 +310,10 @@ const TYPES = (function () {
   /* fields a table had before and has no more (1.7: manpower_people, replaced by skilled and helper): an older file or row reads
      without them (engine/online.js asContract) */
   const removed = { sections: ['manpower_people'] };
+  /* tables a contract version added (1.9: requests): a data folder or a database of an older layout has none, and reads as no rows
+     (store.js; store/online.js on a page that only reads) */
+  const added = { requests: '1.9' };
 
-  return { version: '1.8', tables: tables, removed: removed };
+  return { version: '1.9', tables: tables, removed: removed, added: added };
 })();
 if (typeof module !== 'undefined') module.exports = TYPES;

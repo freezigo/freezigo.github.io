@@ -126,9 +126,13 @@ const STORE = (function () {
     if (reads.indexOf(obj.contract) < 0) { fail('readTable', file + ' is contract ' + obj.contract + ', the Builder needs ' + CONFIG.contract); }
     if (!Array.isArray(obj.rows)) { fail('readTable', file + ' has no rows list'); }
   }
+  /* build 77 (contract 1.9): a table a contract version added (TYPES.added: requests) is not in a folder or in test data made before it:
+     it reads as no rows; the first save writes its file. Any other missing table stays an error */
+  const addedLater = name => typeof TYPES !== 'undefined' && !!TYPES.added && Object.prototype.hasOwnProperty.call(TYPES.added, name);
   async function readTable(name) {
     if (CONFIG.tables.indexOf(name) < 0) { fail('readTable', 'unknown table "' + name + '"'); }
     if (inMemory()) {
+      if (!(name in memory) && addedLater(name)) { return { rows: [], saved_at: null, saved_by: null }; }
       if (!(name in memory)) { fail('readTable', 'test data has no table "' + name + '"'); }
       const t = memory[name];
       checkShape(name, t);
@@ -141,7 +145,10 @@ const STORE = (function () {
       const d = await dirHandle(CONFIG.data_dir);
       const fh = await d.getFileHandle(name + '.json');
       text = await (await fh.getFile()).text();
-    } catch (e) { fail('readTable', file + ' cannot be read (' + e.message + ')'); }
+    } catch (e) {
+      if (addedLater(name) && e && e.name === 'NotFoundError') { console.log('[store → ui] ' + file + ': not in this folder (made before contract ' + TYPES.added[name] + '): no rows'); return { rows: [], saved_at: null, saved_by: null }; }
+      fail('readTable', file + ' cannot be read (' + e.message + ')');
+    }
     let obj;
     try { obj = JSON.parse(text); }
     catch (e) { fail('readTable', file + ' is not valid JSON (' + e.message + ')'); }
@@ -396,7 +403,10 @@ const STORE = (function () {
           const file = CONFIG.data_dir + '/' + n + '.json';
           let obj;
           try { obj = JSON.parse(await (await (await (await dir(CONFIG.data_dir)).getFileHandle(n + '.json')).getFile()).text()); }
-          catch (e) { fail('pickSource', file + ' cannot be read (' + e.message + ')'); }
+          catch (e) {
+            if (addedLater(n) && e && e.name === 'NotFoundError') { out[n] = []; continue; }   /* build 77: a folder made before contract 1.9 */
+            fail('pickSource', file + ' cannot be read (' + e.message + ')');
+          }
           checkShape(n, obj);
           out[n] = obj.rows;
         }

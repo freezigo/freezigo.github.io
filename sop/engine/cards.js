@@ -10,6 +10,8 @@ const ENGINE_CARDS = (function () {
   const CP = (typeof ENGINE_COPIES !== 'undefined') ? ENGINE_COPIES : require('./copies.js');
   const RT = (typeof ENGINE_RIGHTS !== 'undefined') ? ENGINE_RIGHTS : require('./rights.js');
   const R = (typeof ENGINE_RELEASE !== 'undefined') ? ENGINE_RELEASE : require('./release.js');
+  /* build 77: the requests (spec/example_requests_77.md part 8), looked up when called */
+  const REQ = () => ((typeof ENGINE_REQUESTS !== 'undefined') ? ENGINE_REQUESTS : require('./requests.js'));
   const CFG = () => ((typeof CONFIG !== 'undefined') ? CONFIG : require('../config.js'));
   function fail(place, msg) { throw new Error('engine.' + place + ': ' + msg); }
   const empty = T.empty;
@@ -58,7 +60,8 @@ const ENGINE_CARDS = (function () {
           copies: copies.length, on_hold: s.status === 'On hold', open_notes: openNotes(t, s.sop_id, s.current_rev),
           card_photo: photo, photo_found: !!photo && have.has(dir + '/' + photo),
           steps: SEL.stepCount(SEL.stepsOf(t, s.sop_id, s.current_rev)).steps,
-          vn_open: (t.values_needed || []).filter(v => v.sop_id === s.sop_id && empty(v.value)).length, copy_rows: copies };
+          vn_open: (t.values_needed || []).filter(v => v.sop_id === s.sop_id && empty(v.value)).length, copy_rows: copies,
+          requests: REQ().requestCounts(t, s.sop_id).waiting };   /* build 77: the requests waiting, orange on the card */
       });
       return { code: code, cards: cards, listed: mine.filter(s => s.status !== 'Retired' && empty(s.current_rev)).map(line),
         retired: mine.filter(s => s.status === 'Retired').map(line) };
@@ -109,11 +112,11 @@ const ENGINE_CARDS = (function () {
     return { sop: next, history: E.historyRows({ table: 'sops', row_id: s.sop_id, sop_id: s.sop_id, rev: null, old: s, new: next, fields: ['card_photo'], ctx: ctx, after: [] }) };
   }
 
-  /* todayCounts(tables, me) → [{ kind, label, count, lines: [{ sop_id, title, count, tab, section, key }] }], the counts that are not 0,
+  /* todayCounts(tables, me, now) → [{ kind, label, count, lines: [{ sop_id, title, count, tab, section, key }] }], the counts that are not 0,
      for me = { name, roles }: values (Values to give: open values whose owner is me), gu (Gujarati lines to check: draft lines of the
      revisions I prepared, not Released), approve (To approve: Checked revisions, for an approver), notes (Notes for me: open notes that
-     name me, on a main SOP or my copy) */
-  function todayCounts(tables, me) {
+     name me, on a main SOP or my copy); build 77: accept, sent and declined (engine/requests.js todayRequests; now = the time, for Declined) */
+  function todayCounts(tables, me, now) {
     if (!tables || !Array.isArray(tables.sops)) { fail('todayCounts', 'table sops is missing'); }
     const who = first(me && me.name), roles = (me && Array.isArray(me.roles)) ? me.roles : [];
     if (!who) { return []; }
@@ -134,12 +137,16 @@ const ENGINE_CARDS = (function () {
       add('approve', 'To approve', mains.filter(s => { const rv = SEL.revisionOf(t, s.sop_id, s.current_rev); return rv && rv.status === 'Checked'; })
         .map(s => ({ sop_id: s.sop_id, title: s.title, count: 1, tab: 'release', section: null, key: null })));
     }
+    /* build 77 (spec/example_requests_77.md part 8): To accept after To approve; Sent, waiting and Declined (now given) after Notes for me */
+    const req = REQ().todayRequests(t, me, now);
+    for (const x of req.filter(x => x.kind === 'accept')) { out.push(x); }
     const named = new RegExp('(^|[^A-Za-z])' + who.replace(/[^a-z0-9]/g, '') + '([^A-Za-z]|$)', 'i');
     const mineToo = t.sops.filter(s => !empty(s.current_rev) && (!CP.isCopy(s) ? s.status !== 'Retired' : first(RT.ownerOf(t, s.sop_id)) === who));
     add('notes', 'Notes for me', mineToo.map(function (s) {
       const n = (t.chart_notes || []).filter(x => x.sop_id === s.sop_id && x.rev === s.current_rev && x.status === 'Open' && named.test(String(x.text || ''))).length;
       return { sop_id: s.sop_id, title: CP.isCopy(s) ? s.copy_name : s.title, count: n, tab: 'flow', section: null, key: null };
     }).filter(l => l.count));
+    for (const x of req.filter(x => x.kind !== 'accept')) { out.push(x); }
     return out;
   }
 

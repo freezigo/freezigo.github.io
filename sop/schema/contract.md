@@ -1,4 +1,4 @@
-# SOP App data contract, version 1.8 (1.0 frozen at Stage 2; 1.1 and 1.2 on 2026-11-07, 1.3 and 1.4 on 2026-11-12, 1.5 on 2026-11-13, 1.6 on 2026-11-16, 1.7 on 2026-11-27, 1.8 on 2026-12-02, see the end)
+# SOP App data contract, version 1.9 (1.0 frozen at Stage 2; 1.1 and 1.2 on 2026-11-07, 1.3 and 1.4 on 2026-11-12, 1.5 on 2026-11-13, 1.6 on 2026-11-16, 1.7 on 2026-11-27, 1.8 on 2026-12-02, 1.9 on 2026-12-09, see the end)
 
 Written 2026-11-05, Builder step 2. Machine version: schema\types.js,
 schema\types_floor.js, schema\sets.js, schema\source_map.json. Both say the
@@ -268,8 +268,20 @@ newcomer), watched_by (text), questions_asked (int: 0 = the walk counts
 for release), defects_found (text, optional), fixed_in_rev (text,
 optional).
 
+### requests (key: req_id; 1.9, build 77)
+req_id (int, from store.js), batch (int: the Send it came in; the requests
+sent together share it), sop_id, rev (the main SOP and the revision it
+changes), kind (set request_kind: Field in build 77), target_table (set
+request_table), target_id (text: a step's Key, a section number, the SOP ID
+for sops and sop_revisions, or a VN number), field (text: the contract's
+name), old_value (text, optional: the value at Send, as History writes it),
+new_value (text, optional: the value asked for), why (text, optional: one
+line for the Send, empty in draft mode), status (set request_status),
+asked_by (text), asked_at (datetime), decided_by (text, optional),
+decided_at (datetime, optional), decline_reason (text, optional).
+
 ### meta (one row)
-contract_version (1.8), data_build (int: 14), imported_at (datetime),
+contract_version (1.9), data_build (int: 14), imported_at (datetime),
 import_note (text), builder_build (int).
 
 ## 5. Floor tables (shape fixed now, not used until S3; see part 8)
@@ -316,7 +328,11 @@ Supervisor, QC, Lead operator, Helper · wo_status: Released, In progress,
 Stopped, Done, Cancelled · run_status: Running, Paused, Finished, Stopped
 · pause_reason: No material, Waiting for QC, Machine down, Called away ·
 result: OK, NOT OK, RECORDED, LIMIT NEEDED, NUMBER ONLY ·
-training_status: Trained, In training, Expired.
+training_status: Trained, In training, Expired · request_kind (1.9): Field,
+Step added, Step retired, Step moved, Steps clubbed, Step split, Section
+added, Section retired, Section moved · request_table (1.9): steps,
+sections, sops, sop_revisions, values_needed · request_status (1.9): Open,
+Accepted, Declined, Live.
 
 An illegal value is refused by the Builder with a red line naming the
 field and the allowed values. Nothing is saved.
@@ -505,3 +521,29 @@ logged in spec.md's decision log with its reason.
   photo is the only field that changes, and says "(About tab)" in the
   good-version lines. A page whose layout differs from the database's only
   reads, as since 1.7.
+
+## Changes in 1.9 (2026-12-09, Vishal's standing order of 7 Dec 2026: "Contract 1.9 (batches, requests, live edits with the status Live) ... approved now"; spec\example_requests_77.md part 9)
+- New table requests (above): every change to a main SOP's values goes as
+  a request (job 2): Request a change on a row, Give the value, Final
+  change and Send; Samrat or Raj accept or decline. Reason: the main SOP
+  changes only through a batch that Samrat or Raj accept (plan v2.4 4.2);
+  a request is a row of its own so the asker, the decider and the reason
+  stay with it.
+- Three sets: request_kind (Field is build 77's; the step and section
+  kinds come with a copy's batch, build 78), request_table, request_status
+  (Live: the live edits on a released revision, build 77b). They are in
+  1.9 now so that 77b and 78 need no contract change.
+- An accepted request writes its row through the edit of that row (the
+  step, the section, About, Give the value), with a History row each and
+  the reason "Request <batch> by <asker>: <why>"; the request turns
+  Accepted with decided_by and decided_at and a History row (table
+  requests, field status). A Decline keeps the row as it is.
+- 1.3 to 1.8 files read as 1.9 (config.js contract_reads); a data folder
+  with no requests.json reads as no requests (TYPES.added); every write
+  says 1.9. The PC's \data stays as it is.
+- Online: the database step 20261208010000_sop_requests_77 adds
+  public.sop_requests with its read rule, sets sop_meta to 1.9, and the
+  rules of every request row and of what an accepted request may write
+  (tools/online_sql.js requestsSql). A page whose layout differs from the
+  database's only reads, as since 1.7; it reads a missing sop_requests as
+  no requests.

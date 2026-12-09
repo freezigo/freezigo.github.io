@@ -45,6 +45,7 @@ const ENGINE_RIGHTS = (function () {
   /* a History row a save may write on a good version */
   function goodOk(r) {
     if (GOOD_TABLES.indexOf(r.table) >= 0) { return true; }
+    if (r.table === 'requests') { return true; }   /* build 77 (spec/example_requests_77.md): a request sent or decided (who decides: the page and the database) */
     if (r.table === 'sop_revisions') { return SIGN_FIELDS.indexOf(r.field) >= 0 || /^accepted item \d+$/.test(String(r.field)); }
     if (r.table === 'chart_notes') { return r.field === 'status' && NOTE_STATES.indexOf(r.old_value) >= 0 && NOTE_STATES.indexOf(r.new_value) >= 0; }
     if (r.table === 'sops') { return r.field === 'card_photo'; }   /* build 75 (contract 1.8): any editor sets the card photo of a main SOP */
@@ -62,12 +63,28 @@ const ENGINE_RIGHTS = (function () {
   }
   const PROMOTED = /^removed: copy .*, now (Rev \d+) of (.+)$/;
 
-  /* checkSave(tables, rows, who) → null, or [{ field: 'form', message }] (each line once): tables = before the save, rows = the History
+  /* checkSave(tables, rows, who, after) → null, or [{ field: 'form', message }] (each line once): tables = before the save, rows = the History
      rows the save writes. A release passes whole (it may write into the main SOPs and copies that use a process SOP, build 31); Make
      this the good version and Delete this copy pass for the copy's owner only; Save a copy passes for anyone; a new SOP's first
-     revision passes; then each row: no SOP or a shared list passes, a copy passes for its owner, a good version for the rows of goodOk */
-  function checkSave(tables, rows, who) {
+     revision passes; then each row: no SOP or a shared list passes, a copy passes for its owner, a good version for the rows of goodOk
+     and (build 77) the rows of a request the save accepts (after = the tables after the save; without it, as before) */
+  /* build 77 (spec/example_requests_77.md part 7): the History row_id of the row a request names */
+  function reqRowId(q) {
+    if (q.target_table === 'sections') { return q.sop_id + ' ' + q.rev + ' ' + q.target_id; }
+    if (q.target_table === 'sops') { return q.sop_id; }
+    if (q.target_table === 'sop_revisions') { return q.sop_id + ' ' + q.rev; }
+    return String(q.target_id);
+  }
+  function checkSave(tables, rows, who, after) {
     if (!Array.isArray(rows) || !rows.length) { return null; }
+    /* build 77: after = the tables after the save; the requests it accepts (Accepted now, not before) open their rows of a main SOP: the
+       field each names, with its new value, and Edited in (the mark an edit sets) */
+    const was = {};
+    for (const q of tables.requests || []) { was[q.req_id] = q.status; }
+    const acc = after && Array.isArray(after.requests) ? after.requests.filter(q => q.status === 'Accepted' && was[q.req_id] !== 'Accepted') : [];
+    const covered = r => acc.some(q => q.sop_id === r.sop_id && q.target_table === r.table && reqRowId(q) === String(r.row_id) && q.field === r.field &&
+      (q.new_value === undefined ? null : q.new_value) === (r.new_value === undefined ? null : r.new_value)) ||
+      (r.table === 'sops' && r.field === 'edited_in' && acc.some(q => q.sop_id === r.sop_id));
     if (rows.some(r => r.table === 'sop_revisions' && r.field === 'status' && r.new_value === 'Released')) { return null; }
     const sopOf = id => tables.sops.find(s => s.sop_id === id) || null;
     const nameOf = id => { const s = sopOf(id); return s && !empty(s.copy_name) ? s.copy_name : id; };
@@ -97,7 +114,7 @@ const ENGINE_RIGHTS = (function () {
         if (!rt.can_change && !noteOk(tables, r, who)) { say(rt.lock_text); }
         continue;
       }
-      if (!goodOk(r)) { say(goodLine(id)); }
+      if (!goodOk(r) && !covered(r)) { say(goodLine(id)); }
     }
     return out.length ? out : null;
   }

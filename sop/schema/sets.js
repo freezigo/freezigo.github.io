@@ -1,4 +1,4 @@
-/* SOP App contract 1.4: fixed sets (exact spelling, used everywhere).
+/* SOP App contract 1.9: fixed sets (exact spelling, used everywhere).
    Plain-language version: schema/contract.md part 6.
    Classic script in the browser (global SETS); module in Node. */
 const SETS = {
@@ -28,6 +28,10 @@ const SETS = {
   note_chart: ['sections', 'steps'],
   note_pin: ['box', 'arrow', 'free'],
   note_status: ['Open', 'Done', 'Deleted'],
-  link_mode: ['Standard', 'Revised']
+  link_mode: ['Standard', 'Revised'],
+  /* contract 1.9 (build 77, spec/example_requests_77.md part 9): the requests */
+  request_kind: ['Field', 'Step added', 'Step retired', 'Step moved', 'Steps clubbed', 'Step split', 'Section added', 'Section retired', 'Section moved'],
+  request_table: ['steps', 'sections', 'sops', 'sop_revisions', 'values_needed'],
+  request_status: ['Open', 'Accepted', 'Declined', 'Live']
 };
 if (typeof module !== 'undefined') module.exports = SETS;

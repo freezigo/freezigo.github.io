@@ -155,8 +155,15 @@ const ENGINE_FORMS = (function () {
   }
   /* savedLine(rows, tables) → { text, keys }: rows = the History rows the save wrote; tables = the tables after it; keys = the steps to light */
   function savedLine(rows, tables) {
-    const all = (rows || []).filter(h => h && h.table);
-    if (!all.length) { return { text: null, keys: [] }; }
+    const every = (rows || []).filter(h => h && h.table);
+    if (!every.length) { return { text: null, keys: [] }; }
+    /* build 77 (spec/example_requests_77.md part 5.2): requests alone say what was sent or decided; an Accept says what it wrote */
+    const req = every.filter(h => h.table === 'requests'), all = every.filter(h => h.table !== 'requests');
+    if (!all.length) {
+      const n = (test, word) => { const k = req.filter(test).length; return k ? word + ' ' + k + (k === 1 ? ' request' : ' requests') : null; };
+      return { text: n(h => h.field === 'row', 'Sent') || n(h => h.field === 'status' && h.new_value === 'Declined', 'Declined') ||
+        n(h => h.field === 'status' && h.new_value === 'Accepted', 'Accepted') || 'Saved ' + req.length + (req.length === 1 ? ' request' : ' requests'), keys: [] };
+    }
     let main = all.filter(h => !(SIDE[h.table] && SIDE[h.table].indexOf(h.field) >= 0));
     if (!main.length) { main = all; }
     const about = h => h.table === 'sops' || h.table === 'sop_revisions';
@@ -208,7 +215,8 @@ const ENGINE_FORMS = (function () {
     /^(Step|Sub-step|Section|Process SOP) (after|under|at the start of)\b/, /^Print \/ Save as PDF$/, /^(Pick|Open) folder$/, /^Switch\b/,
     /^Put this PC's new files online$/, /^Mark a PC folder as an archive$/, /^Pick the folder and put it online$/, /^Save the data online as a SOP App folder$/,
     /^Admin tools\b/, /^Back to main SOP$/, /^Open\b/, /^New SOP$/, /▸$/, /▾$/, /^[−+] /, /^(Short|Full|Big view|Minimise|Show in full|Unpin)$/,
-    /^Accept for a floor trial$/, /^Section \d/, /^Gujarati lines\b/, /^Section fields$/];
+    /^Accept for a floor trial$/, /^Section \d/, /^Gujarati lines\b/, /^Section fields$/,
+    /^Final change\b/];   /* build 77: Vishal's own name of the list (plan 4.2b), a door */
   /* the labels of 76b and before, and their word (example_words_76c.md 1.2) */
   const OLD = { 'Start the blank SOP': 'Create', 'Make the SOP': 'Create', 'Bring it in': 'Create', 'Make the new revision': 'Create revision',
     'Add the first step': 'Add step', 'Add a note': 'Add note', 'Add a note here': 'Add note', 'Add a section at the end': 'Add section', 'Add a row': 'Add row',

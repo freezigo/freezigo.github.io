@@ -13,7 +13,7 @@ const APP_CARDS = (function () {
 
   function show() {
     view = ENGINE.sopCards({ tables: state.tables, files: state.files || [], me: me().name });
-    today = ENGINE.todayCounts({ tables: state.tables, me: me() });
+    today = ENGINE.todayCounts({ tables: state.tables, me: me(), now: APP.nowIso() });   /* build 77: now, for Declined (the last 7 days) */
     if (ui.todayOpen && !today.some(x => x.kind === ui.todayOpen)) { ui.todayOpen = null; }
     console.log('[engine → ui] sopCards: ' + view.totals.built + ' cards, ' + view.totals.listed + ' listed, ' + view.totals.retired + ' retired; today: ' +
       (today.length ? today.map(x => x.label + ' ' + x.count).join(', ') : 'nothing'));

@@ -69,7 +69,8 @@ const ENGINE_LINE = (function () {
   }
 
   /* sopLine(input) → the words of the SOP line (plan 4.6, rule 6: a fact once):
-     { main_id, label, facts, door, ro, changes, details, actions, menu }.
+     { main_id, label, facts, door, ro, changes, details, actions, menu, requests, asks }; build 77: input.requests (waiting), input.asks (not
+     sent) and input.ask (a main SOP that takes requests).
      input = { sop, rev, copy (ENGINE_COPIES.copyInfo or null), rights (ENGINE_RIGHTS.rightsOf, ENGINE_ONLINE.viewRights, or null in the
      test seam), release (the SOP view's release or null), draft_mode, floor_rev, main_changes, online, editing, who }.
      label: a copy's "Samrat 13.11.26" (null for a main SOP); facts: the words after the ID or label; door: the fact that opens the
@@ -86,7 +87,11 @@ const ENGINE_LINE = (function () {
     const isCp = !!copy;
     const mainId = isCp ? copy.of : sop.sop_id;
     const owner = isCp ? ownerOfCopy(sop, copy.saved_by) : null;
-    const out = { main_id: mainId, label: null, facts: [], door: null, ro: null, changes: null, details: [], actions: [], menu: [] };
+    /* build 77 (spec/example_requests_77.md part 8): the requests waiting (the orange door to the Requests tab) and the values asked and not
+       sent (Final change) on a main SOP */
+    const nReq = isCp ? 0 : Number(input.requests) || 0, nAsk = isCp ? 0 : Number(input.asks) || 0;
+    const out = { main_id: mainId, label: null, facts: [], door: null, ro: null, changes: null, details: [], actions: [], menu: [],
+      requests: nReq ? nReq + (nReq === 1 ? ' request' : ' requests') : null, asks: nAsk };
     if (isCp) {
       out.label = owner ? copyLabel(owner, copy.saved_at) : String(copy.name);
       out.facts.push(view ? (same(owner, input.who) ? 'your copy' : (owner ? owner + '\'s copy' : 'copy'))
@@ -124,6 +129,7 @@ const ENGINE_LINE = (function () {
       if ((copy.since || []).length) { d.push('Since this copy was saved: ' + copy.since.map(x => x.line).join('; ') + '.'); }
     } else if (rev && kind === 'good') {
       d.push('The main SOP changes through a copy: Edit in my copy makes or opens your copy; Make this the good version on the copy\'s About tab brings it back.');
+      if (input.ask) { d.push('Request a change: right-click a row; Final change, then Send.'); }
     }
     if (rev && !isCp && !rt && CLOSED.indexOf(rev.status) >= 0) { d.push(rev.rev + ' is ' + rev.status + ': make a new revision on the About tab to change it.'); }
     if (kind === 'other copy') { d.push('Only ' + (rt.owner || owner) + ' changes this copy. To work on it: ☰ All tabs, Another copy.'); }
@@ -135,6 +141,7 @@ const ENGINE_LINE = (function () {
     const changes = !rt || kind === 'own copy' || kind === 'copy';
     if (rev) {
       if (changes) { out.actions.push('undo'); }
+      if (nAsk) { out.actions.push('final-change'); }
       out.actions.push('compare');
       if (isCp) { out.actions.push('back-to-main'); } else if (kind === 'good') { out.actions.push('edit-my-copy'); }
       if (!view) { out.menu.push('another-copy'); }

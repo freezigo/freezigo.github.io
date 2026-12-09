@@ -63,7 +63,7 @@ const RENDER_SECTION = (function () {
     let h = '<div class="card" id="sec-card"><h2><button class="sec-name" id="sec-name" aria-expanded="' + (op ? 'true' : 'false') + '" title="Section details">Section ' + esc(s.section) + ' ' + esc(s.name) + ' ' + (op ? '▾' : '▸') + '</button>' +
       ' <span class="muted">' + esc(s.steps_count) + ' steps' + (s.first_step ? ', ' + esc(s.first_step) + ' to ' + esc(s.last_step) : '') + (s.sub_steps ? ' (' + esc(s.sub_steps) + ' sub-step' + (s.sub_steps > 1 ? 's' : '') + ' not counted)' : '') + '</span></h2>';
     h += s.name_gu ? '<div class="gu">' + esc(s.name_gu) + '</div>' : noGu('', 'No Gujarati section name: the floor copy shows English only');
-    h += '<div class="sec-box" id="sec-box"' + (op ? '' : ' hidden') + '>' + secDetails(s, !!(o && o.more)) + '</div>';
+    h += '<div class="sec-box" id="sec-box" data-section="' + esc(s.section) + '"' + (op ? '' : ' hidden') + '>' + secDetails(s, !!(o && o.more)) + '</div>';
     if (s.vn_open) { h += '<p><a href="#" class="vn-door" data-section="' + esc(s.section) + '">' + esc(s.vn_open) + (s.vn_open === 1 ? ' value needed' : ' values needed') + ' ▸</a></p>'; }
     if (!locked) {
       h += '<div class="row-btns sec-btns club-bar">' + addWrap(null, '<button class="btn-add" data-section="' + esc(s.section) + '" data-after="" data-kind="step">Step at the start of section ' + esc(s.section) + '</button>') +
@@ -103,7 +103,7 @@ const RENDER_SECTION = (function () {
         '<td class="c-step">' + esc(st.step_no) + '</td><td class="c-action">' + lines(st.action) + gu(st.action_gu) + '</td>' +
         '<td class="c-marks">' + marks(st) + '</td><td class="c-target">' + target + '</td><td class="move">' + (locked ? '' :
         '<button class="btn-move" data-key="' + k + '" data-dir="up" title="Move up">▲</button><button class="btn-move" data-key="' + k + '" data-dir="down" title="Move down">▼</button>') + '</td></tr>';
-      if (open) { h += '<tr class="card-row" data-key="' + k + '"><td colspan="7">' + stepCard(st, vnById, locked, { more: f.cardMore }) + '</td></tr>'; }
+      if (open) { h += '<tr class="card-row" data-key="' + k + '"><td colspan="7">' + stepCard(st, vnById, locked, { more: f.cardMore, ask: f.ask }) + '</td></tr>'; }
     }
     return h + '</table>';
   }
@@ -175,7 +175,9 @@ const RENDER_SECTION = (function () {
       .concat(st.link_text ? [['Process SOP', RENDER_PROC.cardRow(st)]] : []).concat([['Key · Seq', esc(st.key) + ' · ' + esc(st.seq)]]);
     /* the rows in their own order; an empty one, in an open copy, waits hidden in its place (Values Needed, Defects and Key · Seq are not
        typed on the card: none when empty) */
-    const canFill = r => !locked && ['Values Needed on this step', 'Defects found at this step', 'Key · Seq'].indexOf(r[0]) < 0;
+    /* build 77 (guess 38): on a main SOP that takes requests (f.ask) the rows that take one wait behind "+ n empty fields" too */
+    const canFill = r => (!locked && ['Values Needed on this step', 'Defects found at this step', 'Key · Seq'].indexOf(r[0]) < 0) ||
+      (locked && !!f.ask && ENGINE_REQUESTS.askFields('step', r[0]).length > 0);
     const empty = rows.filter(r => r[1] === null && canFill(r));
     const isMore = r => LEVEL2.indexOf(r[0]) < 0;
     const moreN = rows.filter(r => isMore(r) && r[1] !== null).length;

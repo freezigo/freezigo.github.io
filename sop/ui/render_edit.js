@@ -83,7 +83,8 @@ const RENDER_EDIT = (function () {
   /* build 76: the card has no Hold row (its sentence is the H1 mark's title), so the Type row says the hold number's line too */
   const ROW_NOTE = { Hold: 'Step type Hold makes the step a hold; the Builder gives its number (H1, H2) in order.',
     Type: 'Class and Signed by follow the Step type. Step type Hold makes the step a hold; the Builder gives its number (H1, H2) in order.' };
-  function fieldForm(step, fields, fieldDefs, sets, gauges, row, picks) {
+  /* build 77 (spec/example_requests_77.md part 3.1): opts.ask = the request editor on a main SOP: Request and Cancel, no Edit step */
+  function fieldForm(step, fields, fieldDefs, sets, gauges, row, picks, opts) {
     let h = '<div class="field-editor" id="field-editor" data-key="' + esc(step.key) + '" data-row="' + esc(row) + '"><form id="field-form" onsubmit="return false" data-typing="steps">';
     for (const name of fields) {
       const d = def(fieldDefs, name);
@@ -92,7 +93,10 @@ const RENDER_EDIT = (function () {
       h += '<div class="ff">' + label + input(step, name, d, sets, gauges, picks) + typingLine(name) + noteOf(name) + '<div class="refusal" data-for="' + name + '"></div></div>';
     }
     if (ROW_NOTE[row]) { h += '<div class="note">' + esc(ROW_NOTE[row]) + '</div>'; }
-    h += '<div class="ff-buttons"><button id="btn-fd-save" type="button">Save</button> <button id="btn-fd-cancel" type="button">Cancel</button> ' +
+    h += opts && opts.ask ? '<div class="ff-buttons"><button id="btn-rq-ask" type="button" class="primary">Request</button> <button id="btn-fd-cancel" type="button">Cancel</button>' +
+      '<div class="note">Enter adds the change to Final change; nothing is sent yet. Esc cancels. In a box of several lines Enter starts a new line.</div>' +
+      '<div class="refusal" data-for="form"></div></div>'
+      : '<div class="ff-buttons"><button id="btn-fd-save" type="button">Save</button> <button id="btn-fd-cancel" type="button">Cancel</button> ' +
       '<button id="btn-fd-full" type="button">Edit step</button><div class="note">Enter saves, Esc cancels. In a box of several lines Enter starts a new line.</div>' +
       '<div class="refusal" data-for="form"></div></div>';
     return h + '</form></div>';

@@ -118,7 +118,7 @@ const APP = (function () {
     const beforeMax = state.tables && state.tables.history ? state.tables.history.reduce((m, h) => Math.max(m, Number(h.hist_id) || 0), 0) : 0;
     /* build 50: a save the name at the top may not make is never written (the screens do not offer one) */
     if (state.rightsMode !== 'open' && state.tables && tables.history) {
-      const no = ENGINE_RIGHTS.checkSave(state.tables, tables.history.filter(h => h.hist_id > beforeMax), ctx.who);
+      const no = ENGINE_RIGHTS.checkSave(state.tables, tables.history.filter(h => h.hist_id > beforeMax), ctx.who, Object.assign({}, state.tables, tables));   /* build 77: the tables after it (the requests it accepts) */
       if (no) { throw new Error('ui writeTables: ' + no.map(x => x.message).join(' · ')); }
     }
     /* test seam (tests/save_log.cjs): every save handed to a check, as it goes (tools/edit_check.js runs each in the database) */
@@ -205,6 +205,8 @@ const APP = (function () {
     view.lock_text = (view.rights && !view.rights.can_change ? view.rights.lock_text : null) || (view.rev ? ENGINE_RELEASE.lockText(view.rev) : null);
     view.read_only = !!(view.rights && view.rights.read_only);
     view.me = state.editor;
+    /* build 77 (spec/example_requests_77.md part 2): a main SOP whose revision is not Released takes requests from whoever may change SOPs */
+    view.ask = !!(view.rights && view.rights.kind === 'good' && view.ask_open && view.ask_open.ok && !state.viewOnly);
     if (state.sop_id !== sopId) { state.compareAgainst = null; state.flow = null; if (typeof APP_NOTES !== 'undefined') { APP_NOTES.visit(); } }
     view.notes_open = ENGINE_CHART.notesOpen({ tables: state.tables, sop_id: sopId });
     state.sop_id = sopId; state.view = view; state.section = null; state.page = 'sop';
@@ -212,7 +214,8 @@ const APP = (function () {
     /* build 71 (spec/example_job4_71.md): the words of the SOP line, the copies of a main SOP, whether a header row opens its form, and
        what the person opened last ("+ details", "+ more fields") */
     view.line = ENGINE_LINE.sopLine({ sop: view.sop, rev: view.rev, copy: view.copy, rights: view.rights, release: view.release, draft_mode: view.draft_mode,
-      floor_rev: view.floor_rev, main_changes: view.main_changes, online: state.online, editing: state.online && !state.viewOnly, who: state.editor });
+      floor_rev: view.floor_rev, main_changes: view.main_changes, online: state.online, editing: state.online && !state.viewOnly, who: state.editor,
+      requests: view.requests ? view.requests.waiting : 0, asks: typeof APP_REQUESTS !== 'undefined' ? APP_REQUESTS.count() : 0, ask: view.ask });   /* build 77 */
     view.copy_rows = view.copy ? [] : ENGINE_LINE.copyRows(state.tables, sopId, state.editor);
     view.hdr_edit = !!view.rev && !view.lock_text && !state.viewOnly;
     view.details_open = APP_LINE.kept('details'); view.hdr_open = APP_LINE.kept('hdr');
@@ -220,6 +223,7 @@ const APP = (function () {
     if ($('crumb-rest')) { $('crumb-rest').innerHTML = RENDER.crumbRest(view.line); }
     APP_SYNC.wireTags(main());
     APP_LINE.wire();
+    if (typeof APP_REQUESTS !== 'undefined') { APP_REQUESTS.wireLine(); }   /* build 77: Final change and the requests door */
     await showTab(tab || 'sections');   /* build 74: an SOP opens on Steps */
   }
 
@@ -306,6 +310,7 @@ const APP = (function () {
         APP_SYNC.wireCard(body);
         APP_LISTS.wire(body);
         APP_LINE.wireHeader(body);   /* build 71: + more fields, the copies door, a double-click on a row */
+        APP_REQUESTS.marks(body);   /* build 77: the orange marks */
         break;
       case 'floor':
         body.innerHTML = T.floorTab(view, state.floorWords);
@@ -357,6 +362,7 @@ const APP = (function () {
         }
         wireStepLinks(body);
         if (state.givenNote) { body.insertAdjacentHTML('afterbegin', state.givenNote); state.givenNote = null; APP_ACTIONS.wireGotoSteps(body); }
+        APP_REQUESTS.marks(body);   /* build 77: the orange marks */
         break;
       case 'safety': body.innerHTML = T.safetyTab(view); APP_LISTS.wire(body); break;
       case 'materials': body.innerHTML = T.materialsTab(view); APP_LISTS.wire(body); break;
@@ -421,6 +427,7 @@ const APP = (function () {
         break;
       }
       case 'texts': APP_TEXTS.tab(body); break;
+      case 'requests': await APP_REQUESTS.tab(body); break;   /* build 77 (spec/example_requests_77.md part 6) */
       case 'routing': body.innerHTML = T.routingTab(view); break;
       case 'revisions': body.innerHTML = T.revisionsTab(view); break;
       case 'history': {
@@ -462,7 +469,7 @@ const APP = (function () {
     const vnById = {};
     for (const v of state.view.vn.rows) { vnById[v.vn_id] = v; }
     const openKey2 = view.steps.some(x => x.key === state.secOpen[sop.sop_id]) ? state.secOpen[sop.sop_id] : null;
-    $('section-view').innerHTML = RENDER_SECTION.sectionView(view, vnById, openKey2, { secOpen: !!state.secDetails[sop.sop_id], secMore: !!state.secMore[sop.sop_id], cardMore: state.cardMore });
+    $('section-view').innerHTML = RENDER_SECTION.sectionView(view, vnById, openKey2, { secOpen: !!state.secDetails[sop.sop_id], secMore: !!state.secMore[sop.sop_id], cardMore: state.cardMore, ask: !!state.view.ask });
     for (const b of main().querySelectorAll('.section-btn')) { b.classList.toggle('active', Number(b.dataset.section) === section); }
     /* a click on a row (not on its tick, a button or a link) opens its card under it; a second click closes it; the ticks stay */
     for (const tr of $('section-view').querySelectorAll('tr.step-row')) {
@@ -515,10 +522,11 @@ const APP = (function () {
       b.onclick = function () { guard('ui moveStep', function () { return APP_ACTIONS.moveStep(b.dataset.key, b.dataset.dir); }); };
     }
     /* a right-click on a row of a step card edits only that row (example_flow.md part 20, build 35) */
-    APP_FIELD.wire($('section-view'), { lockText: view.sop.lock_text, cardOf: k => view.steps.find(s => s.key === k) || null, openFull: k => APP_ACTIONS.showEdit(k),
+    APP_FIELD.wire($('section-view'), { lockText: view.sop.lock_text, ask: !!state.view.ask, cardOf: k => view.steps.find(s => s.key === k) || null, openFull: k => APP_ACTIONS.showEdit(k),
       done: async function (r, ctx, k, row) { await writeTables(r.tables, ctx); await refreshSection(null); APP_FIELD.reveal(k, row); } });
     /* build 58: the red and blue marks on the step cards of a copy (spec/example_edit_online.md part 10) */
     APP_MARKS.draw($('section-view'), state.tables, sop.sop_id);
+    APP_REQUESTS.marks($('section-view'));   /* build 77: the orange marks of the requests */
   }
 
   /* openDeleteStep(key): the Delete form (ui/render_flow_forms.js, build 40) under the step's card on Steps; Delete through the Reason

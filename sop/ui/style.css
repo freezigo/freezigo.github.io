@@ -695,3 +695,31 @@ tr.step-row.lit > td { background: #fff3b0 !important; transition: background 0.
 .btn-gu-section { }
 /* 8 Edit has the type size of the other buttons of its row (FOUND NOT FIXED 3 Dec, 3) */
 .row-btns .btn-edit { font-size: revert; margin-left: 0; }
+/* build 77 (spec/example_requests_77.md parts 3 to 6): the requests. Orange = a change asked or waiting (as the notes' orange of build 66) */
+.ask-mark { display: inline-block; margin-left: 4px; padding: 0 4px; border-radius: 3px; background: #ea580c; color: #fff; font-size: 12px; font-weight: bold; cursor: help; }
+.req-door { color: #fb923c; font-weight: bold; }
+.final-change-btn { border-color: #ea580c; color: #fdba74; }
+.card-req { display: inline-block; margin: 4px 0 0 6px; padding: 0 6px; border-radius: 4px; background: #ea580c; color: #fff; font-size: 12px; }
+.final-change { margin: 8px 0; padding: 8px 12px; border: 1px solid #ea580c; border-radius: 6px; background: var(--panel); }
+.final-change h3 { margin: 2px 0 8px; font-size: 15px; }
+.fc-grid td, .req-grid td { vertical-align: top; }
+.fc-group td { color: var(--muted); font-size: 12px; font-weight: bold; padding-top: 8px; }
+.fc-old s { color: var(--muted); }
+.fc-new { color: var(--green); }
+.fc-row.off td { opacity: 0.6; }
+.fc-sign { margin: 8px 0 4px; }
+.fc-buttons { display: flex; align-items: center; gap: 14px; margin-top: 6px; }
+.final-change .f { display: flex; margin: 6px 0; }
+.final-change .f label { width: 50px; font-weight: bold; padding-top: 4px; }
+.final-change .note { color: var(--muted); font-size: 12px; margin-top: 2px; }
+/* Send: the big round red button (plan 4.2b, Vishal 27 Nov: "a bit big, round, red") */
+.send-round { width: 76px; height: 76px; border-radius: 50%; border: 2px solid #b91c1c; background: #dc2626; color: #fff; font-size: 17px; font-weight: bold; }
+.send-round:hover { background: #ef4444; border-color: #ef4444; }
+.req-tab .req-send { margin: 8px 0; padding: 6px 10px; }
+.req-head { margin-bottom: 4px; }
+.req-acts { margin-top: 6px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.req-row.stale td { opacity: 0.85; }
+.stale-tag { color: var(--amber); border-color: var(--amber); }
+.rq-give .rq-step { margin-bottom: 4px; }
+.rq-give .unit { color: var(--muted); }
+.rq-editor .note { color: var(--muted); font-size: 12px; margin-top: 2px; }

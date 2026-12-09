@@ -45,10 +45,12 @@ const ONLINE = (function () {
   }
 
   /* every row of a table, 1,000 at a time (the most one answer gives) */
-  async function selectAll(table) {
+  async function selectAll(table, optional) {
     const out = [];
     for (let from = 0; ; from += 1000) {
       const r = await get().from(table).select('*').range(from, from + 999);
+      /* build 77: a table this contract added (TYPES.added), on a database of an older layout (the page only reads): no rows */
+      if (r.error && optional) { console.log('[online] ' + table + ': ' + r.error.message + ' (a database of an older layout: no rows)'); return []; }
       if (r.error) { fail('loadAll', table + ': ' + r.error.message); }
       const rows = r.data || [];
       for (const x of rows) { out.push(x); }
@@ -71,7 +73,8 @@ const ONLINE = (function () {
   async function loadTables(loose) {
     const order = {};
     for (const r of await selectAll('sop_row_order')) { order[r.tbl] = r.keys; }
-    const rows = await Promise.all(CONFIG.tables.map(n => selectAll(ENGINE_ONLINE.dbTable(n))));
+    const later = n => !!loose && !!TYPES.added && Object.prototype.hasOwnProperty.call(TYPES.added, n);
+    const rows = await Promise.all(CONFIG.tables.map(n => selectAll(ENGINE_ONLINE.dbTable(n), later(n))));
     const tables = {};
     CONFIG.tables.forEach(function (n, i) { tables[n] = ENGINE_ONLINE.inOrder(n, ENGINE_ONLINE.fromOnline(n, rows[i], loose), order[n]); });
     return { tables: tables };

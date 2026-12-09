@@ -54,6 +54,8 @@ const ENGINE_UNDO = (function () {
     if (tb === 'sops' || tb === 'sop_revisions') { return { what: 'the header or a sign-off' }; }
     if (tb === 'chart_notes') { return { what: 'a note' }; }
     if (tb === 'values_needed') { return { what: 'a Values Needed row' }; }
+    /* build 77 (spec/example_requests_77.md part 8, guess 50): a Send, an Accept or a Decline is not taken back by Undo */
+    if (tb === 'requests') { return { what: 'a request: a request is taken back by Decline, an accepted change by a new request' }; }
     return { what: 'a change of the ' + String(tb).replace(/_/g, ' ') + ' list' };
   }
 

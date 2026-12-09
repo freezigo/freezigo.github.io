@@ -1,0 +1,126 @@
+/* SOP Builder: the requests on a main SOP as HTML (build 77, spec/example_requests_77.md parts 3 to 6): the request editor of a section's
+   or the About tab's row (askForm; a step card's row uses RENDER_EDIT.fieldForm with opts.ask), Give the value as a request (giveAskForm),
+   the list Final change (finalPanel), the Requests tab (tab) and the orange mark (mark). HTML from data only; the words come from the
+   engine (ENGINE_REQUESTS). Classic script (global RENDER_REQUESTS); loaded after ui/render.js and ui/render_edit.js. */
+const RENDER_REQUESTS = (function () {
+  const esc = RENDER.esc;
+  const cell = v => (v === null || v === undefined || v === '' ? '<span class="muted">(empty)</span>' : esc(v));
+  const val = v => (v === null || v === undefined ? '' : (Array.isArray(v) ? v.join(' | ') : (v === true ? 'Y' : (v === false ? 'N' : String(v)))));
+  const NOTE_ASK = 'Enter adds the change to Final change; nothing is sent yet. Esc cancels.';
+  const LABEL = { needs_note: 'Needs', ends_with: 'Ends with', est_min: 'Est min', skilled: 'Skilled', helper: 'Helper', restart_step: 'Restart', max_wait: 'Max wait', manpower: 'Manpower' };
+  const labelOf = (table, f) => (table === 'sections' ? LABEL[f] || f : ENGINE_LISTS.LABEL[f] || f);
+
+  /* the box of one field: a list for a set or Y/N, a number box, a box of lines for a long text, else one line; the example in the empty box */
+  function input(table, f, d, v, ex) {
+    const id = 'rq-' + f, ph = ' placeholder="' + esc('Example: ' + ex) + '"';
+    if (d.type === 'bool') {
+      const y = v === true || v === 'Y';
+      return '<select id="' + id + '" name="' + f + '"><option value="N"' + (y ? '' : ' selected') + '>N</option><option value="Y"' + (y ? ' selected' : '') + '>Y</option></select>';
+    }
+    if (d.type === 'set') {
+      return '<select id="' + id + '" name="' + f + '">' + (SETS[d.set] || []).map(o => '<option' + (o === v ? ' selected' : '') + '>' + esc(o) + '</option>').join('') + '</select>';
+    }
+    if (d.type === 'int' || d.type === 'number') { return '<input id="' + id + '" name="' + f + '" size="8" inputmode="decimal" value="' + esc(val(v)) + '"' + ph + '>'; }
+    if (val(v).length > 60 || val(v).indexOf('\n') >= 0) { return '<textarea id="' + id + '" name="' + f + '" rows="3"' + ph + '>' + esc(val(v)) + '</textarea>'; }
+    return '<input id="' + id + '" name="' + f + '" size="60" value="' + esc(val(v)) + '"' + ph + '>';
+  }
+  /* askForm(table, fields, values, row): the editor of a section details row (table sections) or an About row (sops, sop_revisions) on a
+     main SOP: values = the value asked and not sent, else the SOP's, by field; Request and Cancel */
+  function askForm(table, fields, values, row) {
+    const defs = TYPES.tables[table].fields;
+    let h = '<div class="field-editor rq-editor" id="rq-editor" data-table="' + esc(table) + '" data-row="' + esc(row) + '"><form id="rq-form" onsubmit="return false">';
+    for (const f of fields) {
+      const d = defs.find(x => x.name === f);
+      if (!d) { throw new Error('ui askForm: the contract has no field ' + table + '.' + f); }
+      const n = ENGINE_FORMS.formNote(table, f);
+      h += '<div class="ff">' + (fields.length > 1 ? '<label for="rq-' + f + '">' + esc(labelOf(table, f)) + '</label>' : '') + input(table, f, d, values[f], n.example) +
+        '<div class="note">' + esc(n.note) + ' <span class="ex">Example: ' + esc(n.example) + '</span></div><div class="refusal" data-for="' + f + '"></div></div>';
+    }
+    h += '<div class="ff-buttons"><button id="btn-rq-ask" type="button" class="primary">Request</button> <button id="btn-rq-cancel" type="button">Cancel</button>' +
+      '<div class="note">' + NOTE_ASK + '</div><div class="refusal" data-for="form"></div></div>';
+    return h + '</form></div>';
+  }
+
+  /* giveAskForm(vn, step, asked): Give the value as a request (spec part 3.3): the step line and its Gujarati line (none for a row of no
+     step), the step's OK photo (data: thumbs), Value with the unit after the box, Request, Next ▸, Cancel */
+  function giveAskForm(vn, step, asked, thumbs) {
+    const unit = vn.unit && String(vn.unit).trim().toLowerCase() !== 'text' ? ' <span class="unit">' + esc(vn.unit) + '</span>' : '';
+    const line = step ? '<div class="rq-step"><b>' + esc(step.step_no) + '</b> ' + RENDER.lines(step.action) + (step.action_gu ? '<div class="gu">' + RENDER.lines(step.action_gu) + '</div>' : '') + '</div>' : '';
+    const n = ENGINE_FORMS.formNote('values_needed', 'value');
+    return '<div class="give-form rq-give">' + line + (thumbs || '') +
+      '<div class="f"><label for="g-value">Value</label><div class="v"><input id="g-value" size="40" value="' + esc(val(asked)) + '" placeholder="' + esc('Example: ' + n.example) + '">' + unit +
+      '<div class="note">' + esc(vn.value_needed) + '</div><div class="refusal" data-for="value"></div></div></div>' +
+      '<div class="ff-buttons"><button id="btn-give-ask" type="button" class="primary">Request</button> <button id="btn-give-next" type="button">Next ▸</button> ' +
+      '<button id="btn-give-cancel" type="button">Cancel</button><div class="note">Enter adds the value to Final change and opens the next open row; nothing is sent yet. Esc cancels.</div>' +
+      '<div class="refusal" data-for="form"></div></div></div>';
+  }
+
+  /* finalPanel(list, o): the list Final change under the SOP line (spec part 5.1). list = ENGINE_REQUESTS.finalList; o = { sop_id, rev,
+     ticked: { i: bool }, why (asked: the Revision is not in draft mode), whyText, sign (the sign line) } */
+  function finalPanel(list, o) {
+    let h = '<div class="card final-change" id="final-change"><h3>Final change: ' + esc(o.sop_id) + ' ' + esc(o.rev) + '</h3>';
+    if (!list.rows.length) { return h + '<p class="muted">Nothing asked.</p><p><button id="btn-fc-cancel" type="button">Close</button></p></div>'; }
+    h += '<table class="grid fc-grid"><tr><th></th><th>Where</th><th>Field</th><th>Previous</th><th>New</th><th></th></tr>';
+    let group = null;
+    list.rows.forEach(function (r, i) {
+      if (r.group !== group) { group = r.group; h += '<tr class="fc-group"><td colspan="6">' + esc(group) + '</td></tr>'; }
+      const off = r.same || r.gone;
+      const on = !off && (o.ticked[i] === undefined ? true : !!o.ticked[i]);
+      const why = r.gone ? 'not in ' + esc(o.rev) + ' now' : (r.same ? 'same as the SOP now' : '');
+      h += '<tr class="fc-row' + (off ? ' off' : '') + '" data-i="' + i + '"><td><input type="checkbox" class="fc-tick" data-i="' + i + '"' + (on ? ' checked' : '') + (off ? ' disabled' : '') + ' aria-label="Send this change"></td>' +
+        '<td><b>' + esc(r.place) + '</b>' + (r.words && r.place !== 'About' ? ' <span class="muted">' + esc(r.words) + '</span>' : '') + '</td><td>' + esc(r.label) + '</td>' +
+        '<td class="fc-old"><s>' + cell(r.old) + '</s></td><td class="fc-new">' + cell(r.new) + (why ? ' <span class="tag">' + why + '</span>' : '') + '</td>' +
+        '<td><button class="fc-del" type="button" data-i="' + i + '" title="Take this change out of the list">✕</button></td></tr>';
+    });
+    h += '</table>';
+    if (o.why) {
+      h += '<div class="f"><label for="fc-why">Why</label><div class="v"><input id="fc-why" size="60" value="' + esc(o.whyText || '') + '" placeholder="Example: Datum from Divyal\'s check">' +
+        '<div class="note">One line for the Send: the reason of every change it makes.</div><div class="refusal" data-for="reason"></div></div></div>';
+    }
+    h += '<p class="fc-sign muted" id="fc-sign">' + esc(o.sign) + '</p>' +
+      '<div class="fc-buttons"><button id="btn-fc-cancel" type="button">Cancel</button> <button id="btn-fc-send" type="button" class="send-round" title="Send the ticked changes">Send</button>' +
+      '<div class="refusal" data-for="form"></div></div></div>';
+    return h;
+  }
+
+  /* tab(v): the Requests tab (spec part 6). v = ENGINE_REQUESTS.requestsView plus { sop_id, rev, ticked: { req_id: bool }, accOpen } */
+  function tab(v) {
+    let h = '<div class="req-tab"><h2>Requests: ' + esc(v.sop_id) + ' ' + esc(v.rev || '') + (v.can_accept && v.waiting_count ? ' <button id="btn-req-accept-all" type="button" class="primary">Accept all</button>' : '') + '</h2>';
+    h += '<div class="refusal" id="req-refusal" data-for="form"></div>';
+    h += '<h3>Waiting (' + esc(v.waiting_count) + ')</h3>';
+    if (!v.waiting.length) { h += '<p class="muted">No request waiting.</p>'; }
+    for (const s of v.waiting) {
+      h += '<div class="card req-send" data-batch="' + esc(s.batch) + '"><div class="req-head"><b>Request ' + esc(s.batch) + '</b> · ' + esc(s.by) + ' · ' + esc(s.when) + (s.why ? ' · ' + esc(s.why) : '') + '</div>';
+      h += '<table class="grid req-grid">' + s.rows.map(function (r) {
+        const on = !r.stale && (v.ticked[r.req_id] === undefined ? true : !!v.ticked[r.req_id]);
+        return '<tr class="req-row' + (r.stale ? ' stale' : '') + '" data-req="' + esc(r.req_id) + '">' + (v.can_accept ? '<td><input type="checkbox" class="req-tick" data-req="' + esc(r.req_id) + '"' + (on ? ' checked' : '') + ' aria-label="Accept or decline this request"></td>' : '') +
+          '<td><b>' + esc(r.place) + '</b>' + (r.words && r.place !== 'About' ? ' <span class="muted">' + esc(r.words) + '</span>' : '') + '</td><td>' + esc(r.label) + '</td>' +
+          '<td class="fc-old"><s>' + cell(r.old) + '</s></td><td class="fc-new">' + cell(r.new) + '</td>' +
+          '<td>' + (r.stale ? '<span class="tag stale-tag">changed since it was asked (now ' + (r.now_value === null ? '(empty)' : esc(r.now_value)) + '): decline it or ask again</span>' : '') + '</td></tr>';
+      }).join('') + '</table>';
+      if (v.can_accept) {
+        h += '<div class="req-acts"><button class="btn-req-accept primary" type="button" data-batch="' + esc(s.batch) + '">Accept</button> ' +
+          '<button class="btn-req-decline" type="button" data-batch="' + esc(s.batch) + '">Decline</button> <input class="req-why" data-batch="' + esc(s.batch) + '" size="44" placeholder="Why it is declined: one line" aria-label="Why it is declined">' +
+          '<div class="refusal" data-for="reason" data-batch="' + esc(s.batch) + '"></div></div>';
+      }
+      h += '</div>';
+    }
+    if (v.declined.length) {
+      h += '<h3>Declined (' + esc(v.declined.length) + ')</h3><table class="grid req-grid">' + v.declined.map(r => '<tr class="req-declined"><td><b>' + esc(r.place) + '</b></td><td>' + esc(r.label) + '</td>' +
+        '<td class="fc-old">' + cell(r.old) + '</td><td>→ ' + cell(r.new) + '</td><td class="muted">declined by ' + esc(r.by) + ' · ' + esc(r.when) + ' · ' + esc(r.reason || '') + '</td></tr>').join('') + '</table>';
+    }
+    if (v.accepted.length) {
+      h += '<p><button class="plus" id="btn-req-accepted" aria-expanded="' + (v.accOpen ? 'true' : 'false') + '">' + (v.accOpen ? '− ' : '+ ') + esc(v.accepted.length) + ' accepted' + (v.accOpen ? '' : ' ▸') + '</button></p>' +
+        '<table class="grid req-grid" id="req-accepted"' + (v.accOpen ? '' : ' hidden') + '>' + v.accepted.map(r => '<tr class="req-accepted"><td><b>' + esc(r.place) + '</b></td><td>' + esc(r.label) + '</td>' +
+          '<td class="fc-old">' + cell(r.old) + '</td><td>→ ' + cell(r.new) + '</td><td class="muted">accepted by ' + esc(r.by) + ' · ' + esc(r.when) + '</td></tr>').join('') + '</table>';
+    }
+    return h + '</div>';
+  }
+
+  /* mark(lines): the small orange → after a row that has a change asked or waiting; its words under the pointer */
+  function mark(lines) {
+    return '<span class="ask-mark" title="' + esc(lines.join('\n')) + '" aria-label="' + esc(lines.join('; ')) + '">→</span>';
+  }
+
+  return { askForm, giveAskForm, finalPanel, tab, mark };
+})();
