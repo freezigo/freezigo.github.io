@@ -734,5 +734,9 @@ tr.step-row.lit > td { background: #fff3b0 !important; transition: background 0.
 .fc-blocked { font-size: 12px; }
 .fc-lock { margin: 4px 0 8px; }
 .fc-later { margin: 6px 0 2px; font-size: 12px; }
+/* build 78b (spec/example_base_78b.md): a change both made (red, unticked at first); what only the main SOP changed (grey) */
+.fc-row.st-both td { color: #fca5a5; }
+.fc-both { font-size: 12px; }
+.fc-main-only { margin: 6px 0 2px; font-size: 12px; }
 .sync-fold-line { margin: 6px 0; }
 .sync-fold { border-color: #ea580c; color: #fb923c; font-weight: bold; background: transparent; }

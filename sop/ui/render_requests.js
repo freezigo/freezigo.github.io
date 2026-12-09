@@ -94,18 +94,23 @@ const RENDER_REQUESTS = (function () {
   function batchPanel(b, o) {
     let h = '<div class="card final-change batch-change" id="final-change"><h3>Final change: ' + esc(b.copy_id) + ' → ' + esc(b.main_id) + ' ' + esc(b.rev || '') + '</h3>';
     if (!b.open.ok) { h += '<p class="refusal fc-lock" id="fc-lock">' + esc(b.open.line) + '</p>'; }
-    const later = b.later.length ? '<p class="muted fc-later" id="fc-later">Not sent by a batch yet: ' + esc(b.later.join(' · ')) + ' · later build</p>' : '';
+    const later = (b.later.length ? '<p class="muted fc-later" id="fc-later">Not sent by a batch yet: ' + esc(b.later.join(' · ')) + ' · later build</p>' : '') +
+      /* build 78b: what only the main SOP changed since the copy was saved is not the copy's to send */
+      (b.main_only ? '<p class="muted fc-main-only" id="fc-main-only">Changed only in ' + esc(b.main_id) + ' since this copy was saved: ' + esc(b.main_only) +
+        (b.main_only === 1 ? ' change' : ' changes') + ', not sent. Use or Decline them on the About tab.</p>' : '');
     if (!b.rows.length) { return h + '<p class="muted">Nothing differs from ' + esc(b.main_id) + ' ' + esc(b.rev || '') + '.</p>' + later + '<p><button id="btn-fc-cancel" type="button">Close</button></p></div>'; }
     h += '<table class="grid fc-grid"><tr><th></th><th>Where</th><th>Change</th><th>Previous</th><th>New</th><th></th></tr>';
     for (const g of b.groups) {
       const rows = b.rows.filter(r => r.gid === g.gid);
-      const can = b.open.ok && (g.state === 'send' || g.state === 'declined');
-      const on = can && (o.ticked[g.gid] === undefined ? true : !!o.ticked[g.gid]);
+      const can = b.open.ok && (g.state === 'send' || g.state === 'declined' || g.state === 'both');
+      /* build 78b: a change both made starts unticked */
+      const on = can && (o.ticked[g.gid] === undefined ? g.state !== 'both' : !!o.ticked[g.gid]);
       rows.forEach(function (r, k) {
         let tag = '';
         if (r.state === 'waiting') { tag = '<span class="tag fc-waiting">waiting, request ' + esc(r.req) + '</span>'; }
         if (r.state === 'declined') { tag = '<span class="tag fc-declined">declined by ' + esc(r.declined.by) + ' · ' + esc(r.declined.when) + (r.declined.reason ? ' · ' + esc(r.declined.reason) : '') + '</span>'; }
         if (r.state === 'blocked') { tag = '<span class="refusal fc-blocked">' + esc(r.why) + '</span>'; }
+        if (r.state === 'both') { tag = '<span class="refusal fc-both">changed in ' + esc(b.main_id) + ' too' + (r.kind === 'Field' ? ' · when the copy was saved: ' + cell(r.base) : '') + '</span>'; }
         h += '<tr class="fc-row st-' + esc(g.state) + (can ? '' : ' off') + (k > 0 ? ' fc-in-group' : '') + '" data-gid="' + esc(g.gid) + '">' +
           '<td>' + (k === 0 ? '<input type="checkbox" class="fc-tick fc-gtick" data-gid="' + esc(g.gid) + '"' + (on ? ' checked' : '') + (can ? '' : ' disabled') +
             ' aria-label="' + (rows.length > 1 ? 'Send this group of ' + rows.length + ' changes' : 'Send this change') + '">' : '') + '</td>' +

@@ -14,6 +14,7 @@ const ENGINE_BATCH = (function () {
   const R = (typeof ENGINE_RELEASE !== 'undefined') ? ENGINE_RELEASE : require('./release.js');
   const NU = (typeof ENGINE_NUMBER !== 'undefined') ? ENGINE_NUMBER : require('./number.js');
   const TYPESX = (typeof TYPES !== 'undefined') ? TYPES : require('../schema/types.js');
+  const SY = (typeof ENGINE_SYNC !== 'undefined') ? ENGINE_SYNC : require('./sync.js');
   function fail(place, msg) { throw new Error('engine.' + place + ': ' + msg); }
   const empty = T.empty;
   const txt = E.asText;
@@ -130,6 +131,48 @@ const ENGINE_BATCH = (function () {
     return m ? m[1] : null;
   }
 
+  /* ---- build 78b (spec/example_base_78b.md): the base of a copy, the main SOP's values when the copy was saved ---- */
+  const norm = v => (v === null || v === undefined || String(v) === '' ? null : String(v));
+  const MOVED = /^\S+ (after \S+|first of section \d+)$/;
+  /* baseOf(tables, cp, main, rev) → null (no Save a copy row in History: compared with the main SOP now, as 78) or { field: { "table|row_id|
+     field": base text }, added: { key: true }, sections: { row_id: true }, moved: { key: true }, copy_moved: { key: true } }: the main SOP's
+     saves after the copy was saved (engine/sync.js mainChanges), oldest first; a field's base is the value before the first of them; a save
+     the copy used (applied) moves the base to its new value; one the copy declined (skipped) or has not decided leaves it */
+  function baseOf(t, cp, main, rev) {
+    const from = SY.savedAt(t.history, cp.sop_id);
+    if (from === null) { return null; }
+    const done = SY.decisionsOf(t.history, cp.sop_id);
+    const out = { field: {}, added: {}, sections: {}, moved: {}, copy_moved: {} };
+    for (const ch of SY.mainChanges(t.history, main.sop_id, from)) {
+      const used = !!done[ch.change_id] && done[ch.change_id].state === 'applied';
+      for (const h of ch.rows) {
+        if (h.table !== 'sops' && h.rev !== rev) { continue; }
+        if (h.field === 'row') {
+          const v = String(h.new_value || '');
+          if (h.table === 'steps' && /^added: /.test(v)) { out.added[h.row_id] = !used; }
+          if (h.table === 'steps' && MOVED.test(v)) { out.moved[h.row_id] = !used; }
+          if (h.table === 'sections' && /^added: /.test(v)) { out.sections[h.row_id] = !used; }
+          continue;
+        }
+        const k = h.table + '|' + h.row_id + '|' + h.field;
+        if (!Object.prototype.hasOwnProperty.call(out.field, k)) { out.field[k] = norm(h.old_value); }
+        if (used) { out.field[k] = norm(h.new_value); }
+      }
+    }
+    for (const h of t.history || []) {
+      if (h.sop_id === cp.sop_id && h.hist_id > from && h.table === 'steps' && h.field === 'row' && MOVED.test(String(h.new_value || ''))) { out.copy_moved[h.row_id] = true; }
+    }
+    return out;
+  }
+  /* threeWay(bs, key, a, b) → 'main' (only the main SOP changed since the copy was saved: not a row), 'both' (both changed), null (the copy's
+     own change, or no base); a = the main SOP's value now, b = the copy's, which differ */
+  function threeWay(bs, key, a, b) {
+    if (!bs || !Object.prototype.hasOwnProperty.call(bs.field, key)) { return null; }
+    const base = bs.field[key];
+    if (norm(b) === base) { return 'main'; }
+    return norm(a) !== base ? 'both' : null;
+  }
+
   /* ---- union of rows that tick together (part 2.3) ---- */
   function unionFind(n) {
     const p = []; for (let i = 0; i < n; i++) { p.push(i); }
@@ -138,16 +181,18 @@ const ENGINE_BATCH = (function () {
     return { find: find, join: join };
   }
 
-  /* copyBatch(tables, copyId) → { copy_id, main_id, rev, open, rows, groups, count, later }: Final change of a copy (spec part 2). A row: { gid,
+  /* copyBatch(tables, copyId) → { copy_id, main_id, rev, open, rows, groups, count, later, main_only }: Final change of a copy (spec part 2;
+     build 78b: three ways, spec/example_base_78b.md: a difference that only the main SOP made since the copy was saved is no row, counted in
+     main_only; one both made is state 'both', unticked at first, with base). A row: { gid,
      kind, table, id, field, place, label, old, new, old_value, new_value, state (send, waiting, declined, blocked), req, declined, why, after,
-     section }; groups: { gid, rows, state }; count = the rows to send (send and declined, not blocked); later = what a batch does not carry yet */
+     section, base }; groups: { gid, rows, state }; count = the rows that can go (send, declined and both, not blocked); later = what a batch does not carry yet */
   function copyBatch(tables, copyId) {
     const t = tables;
     const cp = SEL.sopOf(t, copyId);
     if (empty(cp.copy_of)) { fail('copyBatch', cp.sop_id + ' is not a copy'); }
     const main = SEL.sopOf(t, cp.copy_of);
     const rev = main.current_rev, crev = cp.current_rev;
-    const out = { copy_id: cp.sop_id, main_id: main.sop_id, rev: rev, open: { ok: true, line: null }, rows: [], groups: [], count: 0, later: [] };
+    const out = { copy_id: cp.sop_id, main_id: main.sop_id, rev: rev, open: { ok: true, line: null }, rows: [], groups: [], count: 0, later: [], main_only: 0 };
     if (empty(rev)) { out.open = { ok: false, line: main.sop_id + ' has no revision yet.' }; return out; }
     const lock = R.lockText(SEL.revisionOf(t, main.sop_id, rev));
     if (lock) { out.open = { ok: false, line: lock }; }
@@ -160,15 +205,24 @@ const ENGINE_BATCH = (function () {
     const mainRetired = (t.retired_keys || []).filter(r => r.sop_id === main.sop_id), cRetired = (t.retired_keys || []).filter(r => r.sop_id === cp.sop_id);
     const rows = [];
     const push = (r, order) => { r.o = order; rows.push(r); };
+    /* build 78b: a Field row three ways (part 2 of spec/example_base_78b.md) */
+    const bs = baseOf(t, cp, main, rev);
+    let mainOnly = 0;
+    const pushField = function (key, r, order) {
+      const w = threeWay(bs, key, r.old, r.new);
+      if (w === 'main') { mainOnly++; return; }
+      if (w === 'both') { r.state = 'both'; r.base = bs.field[key]; }
+      push(r, order);
+    };
     /* About */
     const mRev = SEL.revisionOf(t, main.sop_id, rev), cRev = SEL.revisionOf(t, cp.sop_id, crev);
     ABOUT_SOP.forEach(function (f, i) {
       const a = txt(main[f]), b = txt(cp[f]);
-      if (a !== b) { push({ gid: 'f|sops|' + main.sop_id + '|' + f, kind: 'Field', table: 'sops', id: main.sop_id, field: f, place: 'About', label: LI.LABEL[f] || f, old: a, new: b, old_value: a, new_value: b }, [0, 0, 0, i]); }
+      if (a !== b) { pushField('sops|' + main.sop_id + '|' + f, { gid: 'f|sops|' + main.sop_id + '|' + f, kind: 'Field', table: 'sops', id: main.sop_id, field: f, place: 'About', label: LI.LABEL[f] || f, old: a, new: b, old_value: a, new_value: b }, [0, 0, 0, i]); }
     });
     ABOUT_REV.forEach(function (f, i) {
       const a = txt(mRev[f]), b = txt(cRev[f]);
-      if (a !== b) { push({ gid: 'f|sop_revisions|' + main.sop_id + '|' + f, kind: 'Field', table: 'sop_revisions', id: main.sop_id, field: f, place: 'About', label: LI.LABEL[f] || f, old: a, new: b, old_value: a, new_value: b }, [0, 0, 0, 100 + i]); }
+      if (a !== b) { pushField('sop_revisions|' + main.sop_id + ' ' + rev + '|' + f, { gid: 'f|sop_revisions|' + main.sop_id + '|' + f, kind: 'Field', table: 'sop_revisions', id: main.sop_id, field: f, place: 'About', label: LI.LABEL[f] || f, old: a, new: b, old_value: a, new_value: b }, [0, 0, 0, 100 + i]); }
     });
     /* sections, by number */
     const numbers = mSecs.map(s => s.section).concat(cSecs.map(s => s.section)).filter((n, i, a) => a.indexOf(n) === i).sort((a, b) => a - b);
@@ -178,17 +232,21 @@ const ENGINE_BATCH = (function () {
       if (ms && cs) {
         BATCH_SECTION.forEach(function (f, i) {
           const a = txt(ms[f]), b = txt(cs[f]);
-          if (a !== b) { push({ gid: 'f|sections|' + n + '|' + f, kind: 'Field', table: 'sections', id: String(n), field: f, place: 'Section ' + n, label: SEC_LABEL[f] || f, old: a, new: b, old_value: a, new_value: b, section: n }, [1, n, 0, i]); }
+          if (a !== b) { pushField('sections|' + main.sop_id + ' ' + rev + ' ' + n + '|' + f, { gid: 'f|sections|' + n + '|' + f, kind: 'Field', table: 'sections', id: String(n), field: f, place: 'Section ' + n, label: SEC_LABEL[f] || f, old: a, new: b, old_value: a, new_value: b, section: n }, [1, n, 0, i]); }
         });
       } else if (cs) {
         push({ gid: 'section|' + n, kind: 'Section added', table: 'sections', id: String(n), field: 'row', place: 'Section ' + n, label: 'New section', old: null, new: txt(cs.name),
           old_value: null, new_value: JSON.stringify({ fields: sectionFields(cs) }), section: n }, [1, n, 0, 0]);
+      } else if (bs && bs.sections[main.sop_id + ' ' + rev + ' ' + n]) {
+        mainOnly++;   /* build 78b: a section the main SOP added after the copy was saved */
       } else {
         later.push('Section ' + n + ' retired');
       }
       /* the copy's steps of the section, in the copy's order */
       const cSec = cSteps.filter(s => s.section === n), mSec = mSteps.filter(s => s.section === n);
-      const common = { main: mSec.filter(s => cByKey[s.key] && cByKey[s.key].section === n).map(s => s.key), mine: cSec.filter(s => mByKey[s.key] && mByKey[s.key].section === n).map(s => s.key) };
+      /* build 78b: a step the main SOP moved after the copy was saved is left out of the common order (not the copy's move) */
+      const mMoved = k => !!bs && !!bs.moved[k];
+      const common = { main: mSec.filter(s => cByKey[s.key] && cByKey[s.key].section === n && !mMoved(s.key)).map(s => s.key), mine: cSec.filter(s => mByKey[s.key] && mByKey[s.key].section === n && !mMoved(s.key)).map(s => s.key) };
       const moved = movedOf(common.main, common.mine);
       for (const s of cSec) {
         const o = [1, n, 1, s.seq];
@@ -208,8 +266,16 @@ const ENGINE_BATCH = (function () {
         }
         BATCH_STEP.forEach(function (f, i) {
           const a = txt(m[f]), b = txt(s[f]);
-          if (a !== b) { push({ gid: 'f|steps|' + s.key + '|' + f, kind: 'Field', table: 'steps', id: s.key, field: f, place: s.step_no, label: E.LABEL[f] || f, old: a, new: b, old_value: a, new_value: b, section: n }, o.concat([i])); }
+          if (a !== b) { pushField('steps|' + s.key + '|' + f, { gid: 'f|steps|' + s.key + '|' + f, kind: 'Field', table: 'steps', id: s.key, field: f, place: s.step_no, label: E.LABEL[f] || f, old: a, new: b, old_value: a, new_value: b, section: n }, o.concat([i])); }
         });
+        if (mMoved(s.key)) {
+          /* build 78b: moved in the main SOP since the copy was saved: the copy's own move too (its History) is a row of both; else main only */
+          if (placeText(mSteps, s.key) === placeText(cSteps, s.key)) { continue; }
+          if (!bs.copy_moved[s.key]) { mainOnly++; continue; }
+          push({ gid: 'step|' + s.key, kind: 'Step moved', table: 'steps', id: s.key, field: 'place', place: s.step_no, label: 'Move', old: whereOf(mSteps, m), new: where,
+            old_value: placeText(mSteps, s.key), new_value: placeText(cSteps, s.key), after: pred ? pred.key : null, section: n, state: 'both', base: null }, o.concat([99]));
+          continue;
+        }
         if (m.section !== n || moved.indexOf(s.key) >= 0 || isSub(m.step_no) !== isSub(s.step_no)) {
           push({ gid: 'step|' + s.key, kind: 'Step moved', table: 'steps', id: s.key, field: 'place', place: s.step_no, label: 'Move', old: whereOf(mSteps, m), new: where,
             old_value: placeText(mSteps, s.key), new_value: placeText(cSteps, s.key), after: pred ? pred.key : null, section: n }, o.concat([99]));
@@ -218,6 +284,7 @@ const ENGINE_BATCH = (function () {
       /* the main's steps of the section that the copy has not: retired in the copy, where the main has them */
       for (const m of mSec) {
         if (cByKey[m.key]) { continue; }
+        if (bs && (bs.added[m.key] || (!cs && bs.sections[main.sop_id + ' ' + rev + ' ' + n]))) { mainOnly++; continue; }   /* build 78b: added in the main SOP after the copy was saved */
         let before = null;
         for (const x of mSec.slice(0, mSec.indexOf(m)).reverse()) { if (cByKey[x.key] && cByKey[x.key].section === n) { before = cByKey[x.key]; break; } }
         const o = [1, n, 1, (before ? before.seq : 0) + 0.5, m.seq];
@@ -245,6 +312,7 @@ const ENGINE_BATCH = (function () {
     const proc = rows.filter(r => r.process).length;
     if (proc) { later.push('Process SOP steps (' + proc + ')'); }
     out.later = later;
+    out.main_only = mainOnly;
     /* order, then the groups: a club with the clubbed step's rows, a split with the step it came from, a step placed after a step added,
        split or moved, a section added with its steps, a retired step with its retired sub-steps, the steps of a section the copy has not */
     rows.sort(function (a, b) { for (let i = 0; i < Math.max(a.o.length, b.o.length); i++) { const x = a.o[i] === undefined ? -1 : a.o[i], y = b.o[i] === undefined ? -1 : b.o[i]; if (x !== y) { return x - y; } } return 0; });
@@ -266,13 +334,14 @@ const ENGINE_BATCH = (function () {
     const reqs = (t.requests || []).filter(q => q.sop_id === main.sop_id && q.rev === rev);
     for (const r of rows) {
       if (r.state === 'blocked') { continue; }
+      const mine = r.state;   /* build 78b: 'both' stays unless a request waits */
       const same = reqs.filter(q => (r.kind === 'Field' ? q.kind === 'Field' && q.target_table === r.table && String(q.target_id) === r.id && q.field === r.field &&
         (q.new_value === undefined ? null : q.new_value) === r.new_value : q.kind === r.kind && String(q.target_id) === r.id));
       const open = same.filter(q => q.status === 'Open').sort((a, b) => b.req_id - a.req_id)[0];
       if (open) { r.state = 'waiting'; r.req = open.batch; continue; }
       const dec = same.filter(q => q.status === 'Declined' || q.status === 'Accepted').sort((a, b) => String(b.decided_at).localeCompare(String(a.decided_at)) || (b.req_id - a.req_id))[0];
-      if (dec && dec.status === 'Declined') { r.state = 'declined'; r.declined = { by: dec.decided_by, when: whenOf(dec.decided_at), reason: dec.decline_reason }; continue; }
-      r.state = 'send';
+      if (dec && dec.status === 'Declined') { r.declined = { by: dec.decided_by, when: whenOf(dec.decided_at), reason: dec.decline_reason }; r.state = mine === 'both' ? 'both' : 'declined'; continue; }
+      r.state = mine === 'both' ? 'both' : 'send';
     }
     const groups = [];
     for (const r of rows) {
@@ -281,13 +350,13 @@ const ENGINE_BATCH = (function () {
       g.rows++; g.states.push(r.state);
     }
     for (const g of groups) {
-      g.state = g.states.indexOf('blocked') >= 0 ? 'blocked' : (g.states.every(s => s === 'waiting') ? 'waiting' : (g.states.indexOf('declined') >= 0 ? 'declined' : 'send'));
+      g.state = g.states.indexOf('blocked') >= 0 ? 'blocked' : (g.states.every(s => s === 'waiting') ? 'waiting' : (g.states.indexOf('both') >= 0 ? 'both' : (g.states.indexOf('declined') >= 0 ? 'declined' : 'send')));
       delete g.states;
     }
     for (const r of rows) { delete r.o; delete r.g; delete r.i; }
     out.rows = rows;
     out.groups = groups;
-    out.count = rows.filter(r => (r.state === 'send' || r.state === 'declined') && groups.find(g => g.gid === r.gid).state !== 'blocked').length;
+    out.count = rows.filter(r => (r.state === 'send' || r.state === 'declined' || r.state === 'both') && groups.find(g => g.gid === r.gid).state !== 'blocked').length;
     return out;
   }
 
@@ -308,7 +377,7 @@ const ENGINE_BATCH = (function () {
       if (grp.state === 'blocked') { return refuse(b.rows.find(r => r.gid === g && r.state === 'blocked').why); }
       if (grp.state === 'waiting') { const r = b.rows.find(x => x.gid === g); return refuse(r.place + ' ' + r.label + ' waits already (request ' + r.req + ').'); }
     }
-    const send = b.rows.filter(r => ticked.indexOf(r.gid) >= 0 && (r.state === 'send' || r.state === 'declined'));
+    const send = b.rows.filter(r => ticked.indexOf(r.gid) >= 0 && (r.state === 'send' || r.state === 'declined' || r.state === 'both'));
     const why = empty(ctx.why) ? null : String(ctx.why).trim();
     const reason = 'Request ' + ids.batch + ' by ' + ctx.who + (why ? ': ' + why : '');
     let id = ids.req_id, h = ctx.next_hist_id;

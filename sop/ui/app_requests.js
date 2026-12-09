@@ -305,7 +305,8 @@ const APP_REQUESTS = (function () {
   }
   async function sendBatch(b) {
     const cp = state.view.sop.sop_id, panel = $('final-change');
-    const gids = b.groups.filter(g => (g.state === 'send' || g.state === 'declined') && (ui.bTicked[g.gid] === undefined ? true : !!ui.bTicked[g.gid])).map(g => g.gid);
+    /* build 78b: a group both changed goes only when ticked by hand */
+    const gids = b.groups.filter(g => (g.state === 'send' || g.state === 'declined' || g.state === 'both') && (ui.bTicked[g.gid] === undefined ? g.state !== 'both' : !!ui.bTicked[g.gid])).map(g => g.gid);
     const why = $('fc-why') ? $('fc-why').value.trim() : null;
     if ($('fc-why') && !why) { RENDER_EDIT.showRefusals(panel, [{ field: 'reason', message: 'Why is empty: one line for the Send.' }]); return; }
     const ctx = { who: state.editor, now: APP.nowIso(), next_hist_id: await STORE.nextId('history', 'hist_id'), why: why, reason: null };
