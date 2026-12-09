@@ -2,8 +2,8 @@
    written into code elsewhere. Classic script (global CONFIG). */
 const CONFIG = {
   app_name: 'SOP Builder',
-  builder_build: '78b',        // raise by one on every delivery (build 74b was the plan's name, a label: no code compares it)
-  floor_build: 0,              // Floor App, from S3
+  builder_build: '79',        // raise by one on every delivery (build 74b was the plan's name, a label: no code compares it)
+  floor_build: 1,              // Floor App (app/floor/), its own count: build 1 = SOP App build 79 (S3)
   contract: '1.9',
   contract_reads: ['1.3', '1.4', '1.5', '1.6', '1.7', '1.8', '1.9'], // an older file reads as 1.9 (the new fields empty, manpower_people left out: TYPES.removed; no requests.json: no requests, TYPES.added); every write says 1.9
   data_dir: 'data',            // JSON tables, under the SOP App folder
