@@ -441,9 +441,11 @@
     try { await rpc('floor_sign_out', { p_token: g.token }); } catch (e) { /* the token ends in 7 days */ }
     S.sign = null; S.screen = 'step'; draw(); return sync();
   }
+  /* F6 after Finish: the names and ✓ ✗ only (79d, FLOOR RULES "No work time on the floor": no minutes on any floor screen; the times stay
+     recorded on every tap and in the summary, shown later only to a person with See time) */
   function drawFinish() {
-    const m = S.summary;
-    return '<div class="done" data-act="home"><div class="big">' + m.minutes + ' min</div>' + (m.paused ? '<div>⏸ ' + m.paused + ' min</div>' : '') + '<div>' + m.people.map(p => esc(nameOf(p))).join(' · ') + '</div><div style="margin-top:12px">✓ ' + m.ok + ' · ✗ ' + m.notok + '</div></div>';
+    const m = E.flDoneView(S.summary);
+    return '<div class="done" data-act="home"><div class="big">✓</div><div>' + m.people.map(p => esc(nameOf(p))).join(' · ') + '</div><div style="margin-top:12px">✓ ' + m.ok + ' · ✗ ' + m.notok + '</div></div>';
   }
   function drawSettings() {
     const L = [['gu', 'ગુજરાતી'], ['en', 'English'], ['hi', 'हिंदी']];

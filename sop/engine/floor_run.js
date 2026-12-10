@@ -229,6 +229,28 @@ const ENGINE_FLOOR_RUN = (function () {
       notok: records.filter(r => r.result === 'NOT OK' || r.sign_result === 'NOT OK').length, skipped: records.filter(r => r.result === 'SKIPPED').length, people: who };
   }
 
+  /* flDoneView(summary) → { people, ok, notok }: what F6 shows after Finish (79d, FLOOR RULES "No work time on the floor"): the names and the
+     ✓ and ✗ counts; the minutes stay in the summary and in the database, only hidden */
+  function flDoneView(summary) {
+    if (!summary) { throw new Error('engine.flDoneView: the summary is missing'); }
+    return { people: (summary.people || []).slice(), ok: summary.ok, notok: summary.notok };
+  }
+  /* flTimeShown(text, planLines) → the time words, numbers and clock times on a screen's text (79d): the SOP's own lines (a step may say
+     "30 min": the plan) are taken out first; a reading unit per minute (L/min) is no time; each find once, in the order found */
+  const TIME_RE = /(\d+(?:\.\d+)?\s*(?:minutes|minute|mins|min|seconds|second|secs|sec|hours|hour|hrs|hr)(?![A-Za-z/]))|(\b\d{1,2}:\d{2}(?::\d{2})?\b)|([⏱⏲⌚🕐-🕧])|(મિનિટ|કલાક|સેકન્ડ)/gu;
+  function flTimeShown(text, planLines) {
+    if (typeof text !== 'string') { throw new Error('engine.flTimeShown: the screen text is missing'); }
+    let t = text;
+    (planLines || []).filter(x => typeof x === 'string' && x.trim()).sort((a, b) => b.length - a.length).forEach(function (l) { t = t.split(l).join(' '); });
+    const out = [];
+    let m; TIME_RE.lastIndex = 0;
+    while ((m = TIME_RE.exec(t)) !== null) {
+      if (m[1] && /\/\s*$/.test(t.slice(0, m.index))) { continue; }
+      const f = m[0].trim(); if (out.indexOf(f) < 0) { out.push(f); }
+    }
+    return out;
+  }
+
   /* flSuper(workOrders, holds, calls) → the supervisor's list (79b): the repair-limit stops first, then the holds that wait (oldest first),
      then the bells (oldest first) (guess 125); each with the serial */
   function flSuper(workOrders, holds, calls) {
@@ -371,6 +393,6 @@ const ENGINE_FLOOR_RUN = (function () {
   }
 
   return { flNeeds, flCards, flSteps, flView, flNext, flSkip, flAsks, flRepeat, flRepairs, flSetups, flJudge, flWarnIcons, flDefects, flSummary, flSuper, flCanSign,
-    flLine, flDefectName, flQueue, flCanUndo, flWhyIcon, flPhotoFiles, flPhotoNames, flStepPhoto, flDefectPhoto, flPhotoAsk, flPhotoKeep, flStepPictures, flDrawings, PAUSE_REASONS };
+    flLine, flDefectName, flDoneView, flTimeShown, flQueue, flCanUndo, flWhyIcon, flPhotoFiles, flPhotoNames, flStepPhoto, flDefectPhoto, flPhotoAsk, flPhotoKeep, flStepPictures, flDrawings, PAUSE_REASONS };
 })();
 if (typeof module !== 'undefined') module.exports = ENGINE_FLOOR_RUN;
