@@ -1,0 +1,246 @@
+/* Work orders (S5, the Production Manager; SOP App build 80, spec/example_pm_80.md): the WIP board and the Work orders list with
+   + New work order. Online only: the login of the Freezigo app (ONLINE.session), the SOP name and roles (ONLINE.me). Every write is a
+   database call (public.sop_pm_release, sop_pm_cancel, sop_pm_stop); the board is public.sop_pm_board (minutes only with See time).
+   The pieces are in engine/pm.js (ENGINE_PM). Classic script. */
+(function () {
+  'use strict';
+  const E = ENGINE_PM;
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const S = { me: null, board: null, tab: 'board', open: null, form: null, sops: [], msg: '', timer: null };
+  const ERP = () => (CONFIG.online && CONFIG.online.erp_url) || '../';
+
+  function banner(text) {
+    const b = $('error-banner');
+    if (!text) { b.hidden = true; b.textContent = ''; return; }
+    b.hidden = false; b.textContent = text + ' Try again. If it comes back, send this line to Vishal.';
+  }
+  function topbar() {
+    const me = S.me;
+    const role = !me ? '' : (S.board && S.board.can_release ? 'Production Manager' : 'reads only');
+    $('topbar').innerHTML = '<span class="crumbs"><a class="erp-back" href="' + esc(ERP()) + '">Freezigo</a> › <a href="../">SOPs</a> › <span>Work orders</span></span>' +
+      '<span class="bar-right">' + (me ? '<span class="who">' + esc(me.name) + '</span> <span class="muted" id="pm-role">· ' + esc(role) + '</span> ' : '') +
+      '<span class="app">' + esc(CONFIG.app_name) + '</span> <span class="build">Build ' + esc(CONFIG.builder_build) + '</span></span>';
+  }
+  function today() {
+    const p = new Intl.DateTimeFormat('en-CA', { timeZone: CONFIG.timezone || 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    return p;
+  }
+  async function rpc(fn, args) {
+    const r = await ONLINE.clientOf().rpc(fn, args || {});
+    if (r.error) { const e = new Error(String(r.error.message || r.error).replace(/^.*?(Not (released|cancelled|stopped|shown):)/, '$1')); e.db = true; throw e; }
+    return r.data;
+  }
+  async function rows(table, cols, eq) {
+    let q = ONLINE.clientOf().from(table).select(cols);
+    for (const k in (eq || {})) { q = q.eq(k, eq[k]); }
+    const r = await q.range(0, 999);
+    if (r.error) { throw new Error(table + ': ' + r.error.message); }
+    return r.data || [];
+  }
+  async function loadBoard() {
+    S.board = await rpc('sop_pm_board');
+    topbar();
+  }
+
+  /* ---- the WIP board ---- */
+  function tileHtml(t) {
+    const people = (t.people || []).filter(p => p !== t.lead);
+    return '<button class="pm-tile ' + esc(t.state) + (S.open === t.wo_id ? ' open' : '') + '" data-wo="' + esc(t.wo_id) + '">' +
+      '<div class="serial">' + esc(t.serial || '(no serial)') + (t.test ? '<span class="pm-tag">test</span>' : '') + '</div>' +
+      '<div class="sub">' + esc(t.line) + '</div>' +
+      (t.section ? '<div class="sub">' + esc(t.section + ' ' + (t.section_name || '')) + (t.lead ? ' · ' + esc(t.lead) : '') + (people.length ? ' + ' + esc(people.join(', ')) : '') + '</div>' : '') +
+      '<div class="what">' + (t.icon ? '<span class="icon">' + esc(t.icon) + '</span>' : '') + esc(t.what) + '</div>' +
+      (t.time ? '<div class="time">' + esc(t.time) + '</div>' : '') + '</button>';
+  }
+  function detailHtml(o) {
+    const see = !!S.board.see_time;
+    const rowsT = E.pmTable(o, see);
+    const head = see ? ['Section', 'Plan: Est min', 'Actual min', 'Status', 'Lead', 'People', 'Labour min'] : ['Section', 'Status', 'Lead', 'People'];
+    const cell = v => '<td>' + esc(v === null || v === undefined ? '' : v) + '</td>';
+    return '<div class="pm-detail card" id="pm-detail"><b>' + esc(o.serial || '') + '</b> <span class="muted">' + esc(o.sop_id + ' ' + o.rev + ' · ' + o.wo_id +
+      (o.parent_order ? ' · order ' + o.parent_order : '') + ' · released ' + (o.released_day || '') + ' by ' + (o.released_by || '')) + '</span>' +
+      '<table class="grid"><tr>' + head.map(h => '<th>' + esc(h) + '</th>').join('') + '</tr>' +
+      rowsT.map(r => '<tr>' + cell(r.section + ' ' + r.name) + (see ? cell(r.est_min === null ? 'needed' : r.est_min) + cell(r.actual_min) : '') + cell(r.status) + cell(r.lead) + cell(r.people) +
+        (see ? cell(r.labour_min) : '') + '</tr>').join('') + '</table></div>';
+  }
+  function boardHtml() {
+    const tiles = E.pmTiles(S.board);
+    const n = E.pmCounts(tiles);
+    const open = S.open && (S.board.orders || []).find(o => o.wo_id === S.open);
+    return '<div class="pm-counts"><span id="pm-counts">' + esc(n.line) + '</span><button id="pm-reload" title="Read again (every 30 s by itself)">↻</button></div>' +
+      (tiles.length ? '<div class="pm-tiles" id="pm-tiles">' + tiles.map(tileHtml).join('') + '</div>' : '<p class="muted">No work order on the floor. ' +
+        (S.board.can_release ? 'Release one on the Work orders tab.' : '') + '</p>') + (open ? detailHtml(open) : '');
+  }
+
+  /* ---- the Work orders tab ---- */
+  function stateOf(o) {
+    if (o.status === 'Done') { return 'Done'; }
+    if (!(o.runs || []).length) { return 'Not started'; }
+    const t = E.pmTiles({ see_time: false, orders: [o] })[0];
+    return t.state === 'running' ? 'Running' : t.state === 'paused' ? 'Paused' : t.state === 'hold' ? 'On hold' : 'Between sections';
+  }
+  function listHtml() {
+    const can = !!S.board.can_release;
+    const groups = ['Not started', 'Running', 'Paused', 'On hold', 'Between sections', 'Done'];
+    const by = {};
+    for (const o of S.board.orders || []) { (by[stateOf(o)] = by[stateOf(o)] || []).push(o); }
+    let h = (can ? '<p><button class="pm-go" id="pm-new">+ New work order</button></p>' : '') + (S.form ? formHtml() : '') +
+      (S.msg ? '<div class="pm-done-line" id="pm-msg">' + esc(S.msg) + '</div>' : '') + '<div class="pm-list" id="pm-list">';
+    for (const g of groups) {
+      const list = by[g] || [];
+      if (!list.length) { continue; }
+      if (g === 'Done') { h += '<details><summary>+ done orders (' + list.length + ')</summary>'; } else { h += '<h3>' + esc(g) + ' (' + list.length + ')</h3>'; }
+      h += '<table class="grid">' + list.map(o => {
+        const act = !can ? '' : g === 'Not started' ? '<span class="why"><input placeholder="Why cancel? Example: released twice by mistake" data-why="' + esc(o.wo_id) + '"><button class="pm-red" data-cancel="' + esc(o.wo_id) + '">Cancel ' + esc(o.wo_id) + '</button></span>'
+          : g === 'Done' ? '' : '<span class="why"><input placeholder="Why stop? Example: tank damaged in handling" data-why="' + esc(o.wo_id) + '"><button class="pm-red" data-stop="' + esc(o.wo_id) + '">Stop ' + esc(o.wo_id) + '</button></span>';
+        return '<tr data-row="' + esc(o.wo_id) + '"><td><b>' + esc(o.wo_id) + '</b>' + (o.test ? '<span class="pm-tag">test</span>' : '') + '</td><td>' + esc(o.serial || '') + '</td><td>' + esc(o.sop_id + ' ' + o.rev) +
+          '</td><td>' + esc(o.parent_order || '') + '</td><td class="muted">released ' + esc(o.released_day || '') + '</td><td>' + act + '</td></tr>';
+      }).join('') + '</table>' + (g === 'Done' ? '</details>' : '');
+    }
+    const closed = S.board.closed || [];
+    if (closed.length) {
+      h += '<details id="pm-closed"><summary>+ cancelled and stopped (' + closed.length + ')</summary><table class="grid">' + closed.map(o => '<tr><td><b>' + esc(o.wo_id) + '</b></td><td>' +
+        esc(o.serial || '') + '</td><td>' + esc(o.sop_id + ' ' + o.rev) + '</td><td>' + esc(o.status) + '</td><td>' + esc(o.closed_why || '') + '</td><td class="muted">' + esc((o.closed_by || '') + ' · ' + (o.closed_day || '')) + '</td></tr>').join('') + '</table></details>';
+    }
+    if (!(S.board.orders || []).length && !closed.length) { h += '<p class="muted">No work order yet.</p>'; }
+    return h + '</div>';
+  }
+  function formHtml() {
+    const f = S.form;
+    const sops = S.sops;
+    const sop = sops.find(s => s.sop_id === f.sop_id);
+    const opts = '<option value="">Pick an SOP</option>' + sops.map(s => '<option value="' + esc(s.sop_id) + '"' + (s.sop_id === f.sop_id ? ' selected' : '') + '>' + esc(s.sop_id + ' · ' + s.current_rev + ' · ' + (s.title || '')) + '</option>').join('');
+    const used = (S.board.serials || {})[f.sop_id] || [];
+    const lines = f.sop_id ? E.pmCheckSerials(f.serials, f.fmt, used) : ['Pick an SOP.'];
+    f.lines = lines;
+    return '<div class="card pm-form" id="pm-form"><b>New work order</b>' +
+      '<div class="row"><label for="pm-sop">SOP</label><select id="pm-sop">' + opts + '</select>' +
+      '<div class="note">Only SOPs whose revision is Released show here. Example: BMC-L1-TANK-01 · Rev 02.</div></div>' +
+      '<div class="row"><label for="pm-n">How many</label><input id="pm-n" type="number" min="1" max="20" value="' + esc(f.n) + '" style="width:80px">' +
+      '<div class="note">One work order per unit, 1 to 20. Example: 3 tanks to build = 3.</div></div>' +
+      '<div class="row"><label>Serials</label><div class="serials" id="pm-serials">' + f.serials.map((s, i) => '<input data-serial="' + i + '" value="' + esc(s) + '" placeholder="' + esc(f.fmt ? f.fmt.text : 'Type the serial') + '">').join('') + '</div>' +
+      '<div class="note">' + (f.fmt ? 'Filled with the next numbers in the SOP\'s format ' + esc(f.fmt.text) + ' (step ' + esc(f.fmt_step || '') + '): the running number never restarts; MMYY is this month. Change a box if the unit has another number. Example: B1K008SST1226.'
+        : 'This SOP gives no serial format: type each serial. Example: TEST-0101.') + '</div></div>' +
+      '<div class="row"><label for="pm-parent">Parent order</label><input id="pm-parent" value="' + esc(f.parent) + '" style="width:220px">' +
+      '<div class="note">The order these units are for. Empty if none. Example: PO-2026-011.</div></div>' +
+      '<div class="row"><label for="pm-note">Note</label><input id="pm-note" value="' + esc(f.note) + '" style="width:420px">' +
+      '<div class="note">For the floor and the reports. Empty if none. Example: Rush order for the Pune site.</div></div>' +
+      (lines.length ? '<div class="refusal" id="pm-refusal">' + lines.map(esc).join('<br>') + '</div>' : '') +
+      '<p><button class="pm-plain" id="pm-cancel-form">Cancel</button> <button class="pm-go" id="pm-release"' + (lines.length ? ' disabled' : '') + '>Release ' + f.serials.length + ' work order' + (f.serials.length === 1 ? '' : 's') + '</button></p>' +
+      (sop && sop.test ? '<div class="note">An SOP with TEST in its ID gives test work orders (WO-T…), never a real number.</div>' : '') + '</div>';
+  }
+  async function pickSop(id) {
+    const f = S.form;
+    f.sop_id = id; f.fmt = null; f.fmt_step = '';
+    const sop = S.sops.find(s => s.sop_id === id);
+    if (sop) {
+      const steps = (await rows('sop_steps', '*', { sop_id: id, rev: sop.current_rev })).sort((a, b) => a.seq - b.seq);
+      for (const st of steps) { const fm = E.pmSerialFormat(st.check || ''); if (fm) { f.fmt = fm; f.fmt_step = st.step_no; break; } }
+    }
+    fill();
+  }
+  function fill() {
+    const f = S.form;
+    const used = (S.board.serials || {})[f.sop_id] || [];
+    f.serials = f.sop_id ? E.pmNextSerials(f.fmt, used, f.n, today()) : Array.from({ length: f.n }, () => '');
+  }
+  async function openForm() {
+    const sops = await rows('sop_sops', 'sop_id, title, product, current_rev, status');
+    const revs = await rows('sop_sop_revisions', 'sop_id, rev, status');
+    S.sops = sops.filter(s => revs.some(r => r.sop_id === s.sop_id && r.rev === s.current_rev && r.status === 'Released'))
+      .map(s => Object.assign(s, { test: /test/i.test(s.sop_id) })).sort((a, b) => a.sop_id < b.sop_id ? -1 : 1);
+    S.form = { sop_id: '', n: 1, serials: [''], parent: '', note: '', fmt: null };
+    S.msg = '';
+    if (S.sops.length === 1) { await pickSop(S.sops[0].sop_id); }
+  }
+
+  /* ---- drawing and the clicks ---- */
+  function draw() {
+    if (!S.board) { return; }
+    const keep = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.serial;
+    $('pm').innerHTML = '<div class="pm-tabs"><button data-tab="board"' + (S.tab === 'board' ? ' class="active"' : '') + '>WIP board</button><button data-tab="list"' +
+      (S.tab === 'list' ? ' class="active"' : '') + '>Work orders</button></div><div id="pm-body">' + (S.tab === 'board' ? boardHtml() : listHtml()) + '</div>';
+    if (keep !== undefined) { const el = document.querySelector('[data-serial="' + keep + '"]'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }
+  }
+  function refusalOnly() {
+    const el = $('pm-form');
+    if (!el) { return draw(); }
+    const used = (S.board.serials || {})[S.form.sop_id] || [];
+    const lines = S.form.sop_id ? E.pmCheckSerials(S.form.serials, S.form.fmt, used) : ['Pick an SOP.'];
+    S.form.lines = lines;
+    let r = $('pm-refusal');
+    if (lines.length) {
+      if (!r) { r = document.createElement('div'); r.className = 'refusal'; r.id = 'pm-refusal'; $('pm-release').parentNode.before(r); }
+      r.innerHTML = lines.map(esc).join('<br>');
+    } else if (r) { r.remove(); }
+    $('pm-release').disabled = lines.length > 0;
+  }
+  async function act(fn) {
+    try { banner(''); await fn(); } catch (e) { if (e.db) { alertLine(e.message); } else { banner('Not done: ' + e.message + '.'); console.log('[pm] ' + (e.stack || e)); } }
+  }
+  function alertLine(text) {
+    S.msg = '';
+    draw();
+    const at = $('pm-refusal') || $('pm-list');
+    const d = document.createElement('div');
+    d.className = 'refusal'; d.id = 'pm-db-refusal'; d.textContent = text;
+    if (at) { at.before(d); } else { $('pm-body').prepend(d); }
+  }
+  document.addEventListener('click', function (ev) {
+    const t = ev.target.closest('button, summary');
+    if (!t || !t.closest('#pm')) { return; }
+    if (t.dataset.tab) { S.tab = t.dataset.tab; return draw(); }
+    if (t.id === 'pm-reload') { return act(async () => { await loadBoard(); draw(); }); }
+    if (t.dataset.wo) { S.open = S.open === t.dataset.wo ? null : t.dataset.wo; return draw(); }
+    if (t.id === 'pm-new') { return act(async () => { await openForm(); draw(); }); }
+    if (t.id === 'pm-cancel-form') { S.form = null; return draw(); }
+    if (t.id === 'pm-release') {
+      return act(async () => {
+        const f = S.form;
+        if (f.lines && f.lines.length) { return; }
+        const r = await rpc('sop_pm_release', { p_sop: f.sop_id, p_serials: f.serials, p_parent: f.parent || null, p_note: f.note || null });
+        S.form = null;
+        S.msg = 'Released ' + r.wo_ids.map((w, i) => w + ' (' + r.serials[i] + ')').join(', ') + '. The leads see them on their phones.';
+        await loadBoard(); draw();
+      });
+    }
+    const why = wo => { const i = document.querySelector('input[data-why="' + wo + '"]'); return i ? i.value.trim() : ''; };
+    if (t.dataset.cancel) {
+      const wo = t.dataset.cancel;
+      return act(async () => { await rpc('sop_pm_cancel', { p_wo: wo, p_why: why(wo) }); S.msg = 'Cancelled ' + wo + '. Its serial stays with it.'; await loadBoard(); draw(); });
+    }
+    if (t.dataset.stop) {
+      const wo = t.dataset.stop;
+      return act(async () => { const r = await rpc('sop_pm_stop', { p_wo: wo, p_why: why(wo) }); S.msg = 'Stopped ' + wo + (r.runs_stopped ? ' and its open section' : '') + '. It leaves the phones; its serial stays with it.'; await loadBoard(); draw(); });
+    }
+  });
+  document.addEventListener('input', function (ev) {
+    const el = ev.target;
+    if (!S.form || !el.closest('#pm-form')) { return; }
+    if (el.dataset.serial !== undefined) { S.form.serials[Number(el.dataset.serial)] = el.value; return refusalOnly(); }
+    if (el.id === 'pm-parent') { S.form.parent = el.value; return; }
+    if (el.id === 'pm-note') { S.form.note = el.value; return; }
+  });
+  document.addEventListener('change', function (ev) {
+    const el = ev.target;
+    if (!S.form || !el.closest('#pm-form')) { return; }
+    if (el.id === 'pm-sop') { return act(async () => { await pickSop(el.value); draw(); }); }
+    if (el.id === 'pm-n') { S.form.n = Math.max(1, Math.min(20, Math.round(Number(el.value) || 1))); fill(); return draw(); }
+  });
+
+  async function start() {
+    topbar();
+    try {
+      const sess = await ONLINE.session();
+      if (!sess) { $('pm').innerHTML = '<div class="card"><b>Log in to the Freezigo app first.</b><p><a href="' + esc(ERP()) + '">Open the Freezigo app</a></p></div>'; return; }
+      S.me = await ONLINE.me(sess);
+      if (!S.me.sop) { topbar(); $('pm').innerHTML = '<div class="card"><b>' + esc(S.me.name) + ' is not one of the SOP people.</b><p>Samrat adds the SOP people.</p></div>'; return; }
+      await loadBoard();
+      draw();
+      S.timer = setInterval(() => { if (S.tab === 'board') { loadBoard().then(draw).catch(e => banner('The board was not read again: ' + e.message + '.')); } }, 30000);
+    } catch (e) { banner('The work orders were not read: ' + e.message + '.'); console.log('[pm] ' + (e.stack || e)); }
+  }
+  window.PM_PAGE = { state: S, reload: () => loadBoard().then(draw) };
+  start();
+})();

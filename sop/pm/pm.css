@@ -1,0 +1,41 @@
+/* Work orders (build 80): the Builder's dark look (../ui/style.css) and the tiles of the WIP board */
+#topbar { display: flex; align-items: center; gap: 8px; }
+#pm { padding: 10px 16px 40px; max-width: 1400px; }
+.pm-tabs { display: flex; gap: 6px; margin: 4px 0 12px; }
+.pm-tabs button { background: var(--raised); color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 6px 14px; font-size: 15px; cursor: pointer; }
+.pm-tabs button.active { background: var(--accent-bg); border-color: var(--accent); color: #fff; }
+.pm-counts { color: var(--muted); margin: 4px 0 10px; display: flex; gap: 10px; align-items: center; }
+.pm-counts button { background: none; border: 1px solid var(--line); color: var(--text); border-radius: 4px; cursor: pointer; padding: 2px 8px; }
+.pm-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.pm-tile { background: var(--panel); border: 1px solid var(--line); border-left: 6px solid var(--line); border-radius: 6px; padding: 9px 11px; cursor: pointer; text-align: left; color: var(--text); font: inherit; }
+.pm-tile:hover, .pm-tile.open { border-color: var(--accent); }
+.pm-tile.hold, .pm-tile.stuck { border-left-color: var(--red); }
+.pm-tile.paused { border-left-color: var(--amber); }
+.pm-tile.running { border-left-color: var(--green); }
+.pm-tile.waiting { border-left-color: var(--muted); }
+.pm-tile.done { border-left-color: var(--line); opacity: .7; }
+.pm-tile .serial { font-size: 19px; font-weight: bold; letter-spacing: .5px; }
+.pm-tile .sub { color: var(--muted); font-size: 13px; }
+.pm-tile .what { margin-top: 4px; }
+.pm-tile .icon { margin-right: 5px; }
+.pm-tile.hold .what, .pm-tile.stuck .what { color: var(--red); }
+.pm-tile.paused .what { color: var(--amber); }
+.pm-tile.running .what { color: var(--green); }
+.pm-tile .time { color: var(--muted); font-size: 13px; margin-top: 2px; }
+.pm-tag { font-size: 11px; border: 1px solid var(--amber); color: var(--amber); border-radius: 3px; padding: 0 4px; margin-left: 6px; vertical-align: middle; }
+.pm-detail { margin: 12px 0; }
+.pm-form { max-width: 760px; }
+.pm-form .row { margin: 10px 0; }
+.pm-form label { display: block; font-weight: bold; margin-bottom: 3px; }
+.pm-form input, .pm-form select { background: var(--raised); color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 5px 8px; font-size: 15px; }
+.pm-form .serials { display: flex; flex-wrap: wrap; gap: 6px; }
+.pm-form .serials input { width: 170px; font-family: Consolas, monospace; }
+.pm-form .note { color: var(--muted); font-size: 12px; margin-top: 3px; }
+.pm-go { background: var(--accent); color: #fff; border: 0; border-radius: 4px; padding: 7px 16px; font-size: 15px; cursor: pointer; }
+.pm-go[disabled] { background: var(--raised); color: var(--muted); cursor: not-allowed; }
+.pm-plain { background: var(--raised); color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 4px 10px; cursor: pointer; font-size: 14px; }
+.pm-red { background: none; color: var(--red); border: 1px solid var(--red); border-radius: 4px; padding: 4px 10px; cursor: pointer; font-size: 14px; }
+.pm-done-line { color: var(--green); margin: 8px 0; }
+.pm-list h3 { margin: 16px 0 6px; font-size: 15px; color: var(--muted); }
+.pm-list .why { display: inline-flex; gap: 6px; margin-left: 8px; }
+.pm-list .why input { background: var(--raised); color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 3px 6px; width: 260px; }

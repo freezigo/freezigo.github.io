@@ -300,7 +300,10 @@ when made) and synced_at (server clock when stored; null while offline).
   check gives it), product, status (set wo_status), parent_order,
   erp_order_id (null in v1), released_by, released_at, started_at,
   finished_at, current_section (int), consumed_serials (list of text),
-  note.
+  note. Floor contract 1.7 (build 80, S5): closed_why, closed_by,
+  closed_at (a work order Cancelled before it started, or Stopped after,
+  by the Production Manager with a reason; the serial stays with it).
+  The machine version is app\schema\types_floor.js.
 - section_runs (run_id): wo_id, section, attempt (int: 1, then 2 after a
   restart or a repeat test), lead (username), status (set run_status),
   started_at, finished_at, restart_step (text), setup_from_wo (text:

@@ -285,7 +285,9 @@ const ONLINE = (function () {
     return { tables: CONFIG.tables.length, rows: rows, files: files.length };
   }
 
-  return { useClient, session, onSignedOut, me, loadTables, loadAll, dbContract, listOnline, putOnline, tableHash, master, maxNo, save,
+  /* build 80: the client itself, for the Work orders page (app/pm/pm.js: its four calls and its reads) */
+  function clientOf() { return get(); }
+  return { useClient, clientOf, session, onSignedOut, me, loadTables, loadAll, dbContract, listOnline, putOnline, tableHash, master, maxNo, save,
     masterRow, putFile, switchTo, sameAsFolder, putNewFiles, saveAsFolder };
 })();
 if (typeof module !== 'undefined') module.exports = ONLINE;

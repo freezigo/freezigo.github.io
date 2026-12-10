@@ -9,6 +9,9 @@
    sign_result (the hold's result signed by a Supervisor or QC person; defect_code holds the code of a NOT OK sign), the result SKIPPED;
    section_runs round_keys (the steps done again in this attempt), stop_why, released_at, released_by, last_repeat; floor_calls why,
    run_id, answered_by; pauses is made (sop_pauses) with status_before.
+   1.7 (build 80, S5; spec/example_pm_80.md; the standing order of 7 Dec 2026, Vishal's Change of row 211): work_orders closed_why,
+   closed_by, closed_at (a work order Cancelled before it started or Stopped after, with the reason), added at the end by the step
+   20261210160000_sop_pm_80; section_runs.stop_why takes work_order (the run stopped with its work order).
    Every floor row carries recorded_at (device clock when made) and
    synced_at (server clock when stored; null while offline).
    Classic script in the browser (global TYPES_FLOOR); module in Node. */
@@ -45,7 +48,11 @@ const TYPES_FLOOR = (function () {
     f('note', 'text', false, 'Note.', ''),
     f('test', 'bool', true, 'true for a test work order (data step fl2): never a real unit.', 'false'),
     f('plan', 'json', true, 'The revision\'s sections, steps, safety items, tools and defect codes, locked at release.', '{"sections": [], "steps": []}')
-  ].concat(STAMP) };
+  ].concat(STAMP).concat([
+    f('closed_why', 'text', false, 'Why the Production Manager Cancelled or Stopped it.', 'Tank damaged in handling', { since: '1.7' }),
+    f('closed_by', 'text', false, 'Who Cancelled or Stopped it (the SOP person\'s name).', 'Samrat', { since: '1.7' }),
+    f('closed_at', 'datetime', false, 'When it was Cancelled or Stopped.', '', { since: '1.7' })
+  ]) };
 
   tables.section_runs = { key: ['run_id'], fields: [
     f('run_id', 'text', true, 'Device id + running number.', 'P01-000123'),
@@ -60,7 +67,7 @@ const TYPES_FLOOR = (function () {
     f('setup_from_wo', 'text', false, 'Work order whose machine set-up was used when section 4 is skipped.', 'WO-0001')
   ].concat(STAMP, [
     f('round_keys', 'list_text', false, 'Keys done again in this attempt (after a failed test). Empty on attempt 1.', '["TANK01-2200", "TANK01-2420"]', { since: '1.6' }),
-    f('stop_why', 'text', false, 'Why the run Stopped: repair_limit.', 'repair_limit', { since: '1.6' }),
+    f('stop_why', 'text', false, 'Why the run Stopped: repair_limit, or work_order (the Production Manager stopped the work order, 1.7).', 'repair_limit', { since: '1.6' }),
     f('released_at', 'datetime', false, 'When the supervisor answered the repair-limit call: the section may start again.', '', { since: '1.6' }),
     f('released_by', 'uuid', false, 'Who answered it: ' + PERSON, '', { since: '1.6' }),
     f('last_repeat', 'text', false, 'Id of the last repeat row taken (a row sent twice is taken once).', 'P01-000140', { since: '1.6' })
@@ -156,6 +163,6 @@ const TYPES_FLOOR = (function () {
     f('fixed_in_rev', 'text', false, 'Revision that fixed them.', '')
   ] };
 
-  return { version: '1.6', tables: tables };
+  return { version: '1.7', tables: tables };
 })();
 if (typeof module !== 'undefined') module.exports = TYPES_FLOOR;
