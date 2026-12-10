@@ -392,7 +392,21 @@ const ENGINE_FLOOR_RUN = (function () {
     return { have: have, missing: missing };
   }
 
-  return { flNeeds, flCards, flSteps, flView, flNext, flSkip, flAsks, flRepeat, flRepairs, flSetups, flJudge, flWarnIcons, flDefects, flSummary, flSuper, flCanSign,
+  /* build 80b (Change row 130): flRestartNext(runs, woId, section) → the step a new run starts at after a repair-limit stop (restart_next of
+     the newest such stop of this work order and section, worked out by the database), else null; flRunSteps(list, run) → the steps of a
+     run from its restart step on (every step when it has none, or names a step not in the list) */
+  function flRestartNext(runs, woId, section) {
+    const st = (runs || []).filter(r => r.wo_id === woId && Number(r.section) === Number(section) && r.status === 'Stopped' && r.stop_why === 'repair_limit')
+      .sort((a, b) => String(a.started_at || '') < String(b.started_at || '') ? -1 : 1);
+    const last = st[st.length - 1];
+    return last && last.restart_next ? String(last.restart_next) : null;
+  }
+  function flRunSteps(list, run) {
+    const rs = run && run.restart_step ? String(run.restart_step) : '';
+    const at = rs ? list.findIndex(s => String(s.step_no) === rs) : -1;
+    return at > 0 ? list.slice(at) : list;
+  }
+  return { flRestartNext, flRunSteps, flNeeds, flCards, flSteps, flView, flNext, flSkip, flAsks, flRepeat, flRepairs, flSetups, flJudge, flWarnIcons, flDefects, flSummary, flSuper, flCanSign,
     flLine, flDefectName, flDoneView, flTimeShown, flQueue, flCanUndo, flWhyIcon, flPhotoFiles, flPhotoNames, flStepPhoto, flDefectPhoto, flPhotoAsk, flPhotoKeep, flStepPictures, flDrawings, PAUSE_REASONS };
 })();
 if (typeof module !== 'undefined') module.exports = ENGINE_FLOOR_RUN;

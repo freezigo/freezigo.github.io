@@ -147,7 +147,7 @@
     const Q = E.flQueue(S.queue);
     for (const q of Q.sent.concat(Q.send).sort((a, b) => a.n - b.n)) {   /* a refused row is no record (79b, FLOOR_TRY_10DEC finding 1); a sent one is until My jobs has it */
       if (q.kind === 'start' && !runs.some(r => r.run_id === q.id)) {
-        runs.push({ run_id: q.id, wo_id: q.wo_id, section: q.section, lead: me, status: 'Running', started_at: q.at, local: true });
+        runs.push({ run_id: q.id, wo_id: q.wo_id, section: q.section, lead: me, status: 'Running', started_at: q.at, local: true, restart_step: E.flRestartNext(runs, q.wo_id, q.section) || undefined });   /* 80b */
         [me].concat(q.helpers || []).forEach(p => crew.push({ run_id: q.id, person_id: p, joined_at: q.at, left_at: null }));
       } else if (q.kind === 'step' && !records.some(r => r.rec_id === q.id)) {
         const r = runs.find(x => x.run_id === q.run_id);
@@ -187,7 +187,7 @@
     }
     runs.forEach(function (r) {
       const wo = woOf(r.wo_id);
-      const n = wo ? E.flView(E.flSteps(wo.plan.steps, r.section), records.filter(x => x.run_id === r.run_id), r).filter(Boolean).length : records.filter(x => x.run_id === r.run_id).length;
+      const n = wo ? E.flView(E.flRunSteps(E.flSteps(wo.plan.steps, r.section), r), records.filter(x => x.run_id === r.run_id), r).filter(Boolean).length : records.filter(x => x.run_id === r.run_id).length;
       if (r.local || records.some(x => x.local && x.run_id === r.run_id) || n > (r.done || 0)) { r.done = n; }
     });
     return { J: J, runs: runs, records: records, crew: crew, pauses: pauses, holds: holds, calls: calls };
@@ -300,7 +300,7 @@
   function current() {
     const v = view(), wo = woOf(S.wo);
     const run = v.runs.find(r => r.run_id === S.run);
-    const list = E.flSteps(wo.plan.steps, S.section);
+    const list = E.flRunSteps(E.flSteps(wo.plan.steps, S.section), run);   /* 80b: from the run's restart step */
     const recs = v.records.filter(r => r.run_id === S.run);
     return { v: v, wo: wo, run: run, list: list, recs: recs, next: E.flNext(list, recs, run) };
   }
