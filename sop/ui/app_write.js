@@ -2,7 +2,8 @@
    section on Steps. Type a step and press Enter: it is added at the end of the section and the box stays for the next line. Tab moves to
    the Gujarati line of the same step. A line that starts with "-" is a sub-step of the step above. Lines pasted at once are shown
    numbered for one look, then Save or Cancel. The engine (ENGINE.writeSteps, engine/write.js) decides; this file wires and draws.
-   Every save goes through the Reason pop-up as Add step does (in draft mode it saves at once). Classic script (global APP_WRITE);
+   Build 78d2: "i." begins a clubbed row; Enter writes the next part label. Every save goes through the Reason pop-up as Add step does
+   (in draft mode it saves at once). Classic script (global APP_WRITE);
    loaded after ui/app_steps.js. */
 const APP_WRITE = (function () {
   const state = APP.state;
@@ -39,7 +40,7 @@ const APP_WRITE = (function () {
     say('');
     $('write-preview').innerHTML = '<p class="muted">' + p.added.length + ' new steps. Look, then Save.</p><table class="grid write-list">' +
       p.added.map(a => { const st = p.tables.steps.find(s => s.key === a.key && s.sop_id === sopId() && s.rev === rev());
-        return '<tr><td class="c-step">' + esc(a.step_no) + '</td><td>' + esc(st.action) + (st.action_gu ? '<div class="gu">' + esc(st.action_gu) + '</div>' : '') + '</td></tr>'; }).join('') +
+        return '<tr><td class="c-step">' + esc(a.step_no) + '</td><td>' + RENDER.lines(st.action) + (st.action_gu ? '<div class="gu">' + RENDER.lines(st.action_gu) + '</div>' : '') + '</td></tr>'; }).join('') +
       '</table><button id="btn-write-save" type="button">Save</button> <button id="btn-write-cancel" type="button">Cancel</button>';
     $('write-lines').value = text.split('\t').join('    ');
     $('btn-write-save').onclick = () => guard('ui writeSteps', () => save(section, text));
@@ -50,15 +51,26 @@ const APP_WRITE = (function () {
   function wire(section) {
     const box = $('write-lines');
     if (!box) { return; }
+    /* build 78d2 (part 1): inside a clubbed row Enter writes the next part label ("ii. "); Enter on a label with no words ends the row;
+       one row saves at once, two or more rows are shown first (ENGINE_WRITE.enterKey) */
+    const grow = () => { box.rows = Math.min(8, Math.max(1, box.value.split('\n').length)); };
     const enter = e => {
       if (e.key !== 'Enter' || e.isComposing || e.shiftKey || e.ctrlKey || e.metaKey) { return; }
       e.preventDefault();
       if ($('btn-write-save')) { $('btn-write-save').click(); return; }
+      const k = ENGINE_WRITE.enterKey(box.value);
+      if (k.act === 'line') { box.value = k.text; grow(); box.focus(); box.selectionStart = box.selectionEnd = box.value.length; say(''); return; }
+      box.value = k.text; grow();
       const text = textOf();
-      if (/\n/.test(text.trim())) { showPreview(section, text); return; }
+      const p = ENGINE_WRITE.parseLines(text, true);
+      if (p.lines.length > 1) { showPreview(section, text); return; }
       guard('ui writeSteps', () => save(section, text));
     };
-    box.onkeydown = enter;
+    box.onkeydown = e => {
+      /* build 78d2 (C5): ↑ in the empty box goes back to the last row of the list */
+      if (e.key === 'ArrowUp' && !box.value && typeof APP_KEYS !== 'undefined' && APP_KEYS.selectLast()) { e.preventDefault(); return; }
+      enter(e);
+    };
     $('write-gu').onkeydown = enter;
     box.onpaste = function (e) {
       const t = e.clipboardData ? e.clipboardData.getData('text') : '';

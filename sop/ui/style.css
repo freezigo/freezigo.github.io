@@ -686,6 +686,9 @@ body:not(.all-notes) .field-editor .ff:has(> input:placeholder-shown, > textarea
 .saved-line { position: fixed; bottom: 18px; right: 18px; z-index: 50; pointer-events: none; background: #1e7a34; color: #fff; padding: 6px 12px; border-radius: 6px; font-size: 14px;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25); }
 .saved-line[hidden] { display: none; }
+/* build 78d2 (C5): the row the arrow keys selected */
+tr.step-row.sel > td:first-child { box-shadow: inset 4px 0 0 var(--accent, #2563eb); }
+tr.step-row.sel > td { background: var(--accent-bg); }
 tr.step-row.lit > td { background: #fff3b0 !important; transition: background 0.3s; }
 /* 6 the error banner: plain words, + details */
 #error-banner .err-more { margin-left: 8px; font-size: 12px; background: transparent; color: #fff; border: 1px solid #fff; border-radius: 4px; cursor: pointer; }
@@ -751,3 +754,7 @@ tr.step-row.lit > td { background: #fff3b0 !important; transition: background 0.
 .write-box:focus-within .write-note { display: block; }
 .write-list { margin: 6px 0; width: auto; min-width: 50%; }
 .write-list td.c-step { width: 64px; white-space: nowrap; }
+
+/* build 78d2 (D1, D2): the two levels of the step form and the section form */
+form.lv-short .f[data-level="2"], form.lv-short:not(.is-reading) .f[data-level="r"] { display: none; }
+.f-all .btn-all-fields { margin: 2px 0 4px; }

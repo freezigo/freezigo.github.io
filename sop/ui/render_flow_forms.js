@@ -29,18 +29,24 @@ const RENDER_FLOW_FORMS = (function () {
   }
   function sectionForm(sec, fieldDefs, locked) {
     const def = n => fieldDefs.find(f => f.name === n);
-    let h = '<div class="card edit-card section-form" id="section-form"><h3>Section ' + esc(sec.section) + (locked ? ' · read only' : '') + '</h3><form id="sec-form" onsubmit="return false">';
+    /* build 78d2 (D2, spec/example_write_78d2.md part 3): Name, Gujarati name, Skilled, Helper, Est min and Needs SOPs first; the rest
+       behind "+ more fields", in the same order; a read-only form shows every field */
+    const lv = FORMS().formLevels('sections', sec, TYPED);
+    const all = locked || !!RENDER_EDIT.levels.secAll;
+    let h = '<div class="card edit-card section-form" id="section-form"><h3>Section ' + esc(sec.section) + (locked ? ' · read only' : '') + '</h3><form id="sec-form" onsubmit="return false" class="' + (all ? 'lv-all' : 'lv-short') + '">';
     for (const name of TYPED) {
       if (!def(name)) { throw new Error('ui sectionForm: the contract has no field "' + name + '"'); }
       /* Needs SOPs: a search list under it (build 30, example_process_sop.md part 5): type part of an ID or title, click to add */
       const find = name === 'needs_sops' && !locked ? '<div class="find-box"><input id="sf-find" size="30" autocomplete="off" spellcheck="false" placeholder="find an SOP: type part of its ID or title">' +
         '<div class="find-list" id="sf-find-list"></div></div>' : '';
       const n = FORMS().formNote('sections', name);
-      h += '<div class="f"><label for="sf-' + name + '">' + esc(LABEL[name]) + '</label><div class="v">' + input(sec, name, def(name)) + find +
+      h += '<div class="f" data-level="' + (lv.first.indexOf(name) >= 0 ? '1' : '2') + '"><label for="sf-' + name + '">' + esc(LABEL[name]) + '</label><div class="v">' + input(sec, name, def(name)) + find +
         '<div class="note">' + esc(n.note) + (find ? ' Type part of an SOP ID or title in the box under it, then click the SOP to add it.' : '') +
         ' <span class="ex">Example: ' + esc(n.example) + (/[.!?)]$/.test(n.example) ? '' : '.') + '</span></div><div class="refusal" data-for="' + name + '"></div></div></div>';
     }
     if (!locked) {
+      h += '<div class="f f-all"><label></label><div class="v"><button type="button" class="plus btn-all-fields" data-more="' + lv.more.length + '" data-filled="' + lv.filled + '">' +
+        (all ? '− fewer fields' : '+ more fields (' + lv.more.length + (lv.filled ? ', ' + lv.filled + ' filled' : '') + ')') + '</button></div></div>';
       h += '<div class="f"><label></label><div class="v"><button id="btn-sec-save" type="button">Save</button> <button id="btn-sec-cancel" type="button">Cancel</button><div class="refusal" data-for="form"></div></div></div>';
     } else { h += '<div class="f"><label></label><div class="v"><button id="btn-sec-cancel" type="button">Close</button></div></div>'; }
     return h + '</form></div>';

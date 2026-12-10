@@ -108,13 +108,13 @@ const RENDER_SECTION = (function () {
     return h + '</table>' + (locked ? '' : writeBox(s));
   }
 
-  /* build 78d Write fast (spec/example_write_78d.md part 4): the box at the end of the section, wired by ui/app_write.js. The note shows
+  /* build 78d Write fast (spec/example_write_78d.md part 4; 78d2: the "i." line in the note): the box at the end of the section, wired by ui/app_write.js. The note shows
      while a box has the cursor (76b D6); the example is the grey text inside the empty box */
   function writeBox(s) {
     return '<div class="write-box" id="write-box" data-section="' + esc(s.section) + '"><label for="write-lines">New step at the end of section ' + esc(s.section) + '</label>' +
       '<div class="write-row"><textarea id="write-lines" rows="1" placeholder="Example: Wipe the tank top with a cloth"></textarea>' +
       '<input id="write-gu" class="gu-in" placeholder="Gujarati line. Example: ટાંકીનો ઉપરનો ભાગ સાફ કરો"></div>' +
-      '<div class="note write-note">One line is one step: Enter adds it, the box stays for the next. Tab moves to the Gujarati line. Start a line with - for a sub-step of the step above. Paste many lines to add them all at once.</div>' +
+      '<div class="note write-note">One line is one step: Enter adds it, the box stays for the next. Tab moves to the Gujarati line. Start a line with - for a sub-step of the step above, with i. for a clubbed row (Enter writes ii. for the next part; Enter on an empty part ends the row). Paste many lines to add them all at once. ↑ goes back to the steps.</div>' +
       '<div class="refusal" id="write-refusal"></div><div id="write-preview"></div></div>';
   }
 

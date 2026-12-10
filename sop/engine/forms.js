@@ -249,6 +249,26 @@ const ENGINE_FORMS = (function () {
     return 'a word of the list first';
   }
 
-  return { formTitle, formNote, noteFaults, pickLists, typingChecks, savedLine, plainError, labelFault, SIX, REF_FIELDS, WORDS };
+  /* ---- build 78d2 (spec/example_write_78d2.md part 3; claude/ui_builder_changes.md D1, D2): the step form and the section form in two
+     levels. formLevels(table, row, typed) → { first, more, filled }: first = the fields shown when the form opens, in the form's order;
+     more = the rest, behind "+ all fields"; filled = how many of more hold a value (None, N, Not applicable and an empty list are none) ---- */
+  const LEVEL_ONE = { steps: ['step_type', 'action', 'action_gu'], sections: ['name', 'name_gu', 'skilled', 'helper', 'est_min', 'needs_sops'] };
+  const READING_ONE = ['min', 'max', 'unit'];
+  function hasValue(v) {
+    if (v === null || v === undefined || v === false) { return false; }
+    if (Array.isArray(v)) { return v.length > 0; }
+    const t = String(v).trim();
+    return t !== '' && !/^(none\.?|n|not applicable)$/i.test(t);
+  }
+  function formLevels(table, row, typed) {
+    if (!LEVEL_ONE[table]) { fail('formLevels', 'no two levels for the table "' + table + '"'); }
+    const r = row || {};
+    const want = LEVEL_ONE[table].concat(table === 'steps' && r.step_type === 'Reading' ? READING_ONE : []);
+    const first = want.filter(n => typed.indexOf(n) >= 0);
+    const more = typed.filter(n => first.indexOf(n) < 0);
+    return { first: first, more: more, filled: more.filter(n => hasValue(r[n])).length };
+  }
+
+  return { formLevels, formTitle, formNote, noteFaults, pickLists, typingChecks, savedLine, plainError, labelFault, SIX, REF_FIELDS, WORDS };
 })();
 if (typeof module !== 'undefined') module.exports = ENGINE_FORMS;

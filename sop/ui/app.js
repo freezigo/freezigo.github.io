@@ -544,6 +544,7 @@ const APP = (function () {
     APP_REQUESTS.marks($('section-view'));   /* build 77: the orange marks of the requests */
     APP_LIVE.marks($('section-view'));   /* build 77b: the marks of the live edits, the old value on the card row */
     APP_WRITE.wire(section);   /* build 78d: Write fast, the box at the end of the section */
+    if (typeof APP_KEYS !== 'undefined') { APP_KEYS.paint(); }   /* build 78d2 (C5): the selected row */
   }
 
   /* openDeleteStep(key): the Delete form (ui/render_flow_forms.js, build 40) under the step's card on Steps; Delete through the Reason
@@ -574,6 +575,8 @@ const APP = (function () {
     const sop = state.view.sop;
     const ticked = Array.from($('section-view').querySelectorAll('.club-tick')).filter(x => x.checked).map(x => x.dataset.key);
     const next = state.secOpen[sop.sop_id] === key ? null : key;
+    state.secSel = state.secSel || {};
+    state.secSel[sop.sop_id] = key;   /* build 78d2 (C5): a click selects the row as ↓ ↑ do */
     console.log('[ui] step card ' + (next ? 'open ' + next : 'closed'));
     await showSection(state.section, next);
     for (const k of ticked) { const b = $('section-view').querySelector('.club-tick[data-key="' + k + '"]'); if (b) { b.checked = true; } }
@@ -745,6 +748,18 @@ const APP = (function () {
     const lines = ENGINE_FORMS.typingChecks(t.name, t.value, nos, secs);
     box.innerHTML = lines.map(l => '<span' + (l.red ? ' class="red"' : '') + '>' + RENDER.esc(l.text) + '</span>').join(' · ');
     box.classList.toggle('red', lines.some(l => l.red));
+  });
+  /* build 78d2 (D1, D2): "+ all fields" on the step form and "+ more fields" on the section form; a step form's Type Reading shows Min,
+     Max and Unit at the first level */
+  document.addEventListener('click', function (e) {
+    const b = e.target && e.target.closest ? e.target.closest('.btn-all-fields') : null;
+    if (b) { RENDER_EDIT.toggleAll(b); }
+  });
+  document.addEventListener('change', function (e) {
+    const t = e.target;
+    if (!t || t.name !== 'f-step_type') { return; }
+    const form = t.closest('form');
+    if (form) { form.classList.toggle('is-reading', t.value === 'Reading'); }
   });
   /* build 76b (M): "/" puts the cursor in the search box, unless the cursor is in a box already */
   document.addEventListener('keydown', function (e) {

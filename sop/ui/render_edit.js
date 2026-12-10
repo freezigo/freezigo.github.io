@@ -59,19 +59,54 @@ const RENDER_EDIT = (function () {
     return '<input id="' + id + '" name="' + name + '" value="' + esc(val(v)) + '"' + (d.type === 'number' || d.type === 'int' ? ' size="8"' : ' size="40"') + holder(name) + '>';
   }
 
+
+  /* ---- build 78d2 (D1, D2): the two levels of a form ---- */
+  const READING = ['min', 'max', 'unit'];
+  const levels = { all: false };   /* the person's choice while the page is open: every field shown */
+  function formClass(step) { return (levels.all ? 'lv-all' : 'lv-short') + (step && step.step_type === 'Reading' ? ' is-reading' : ''); }
+  /* allButton(lv): "+ all fields (18 more, 4 filled)" or "− fewer fields" */
+  function allButton(lv) {
+    const n = lv.more.length;
+    return '<div class="f f-all"><label></label><div class="v"><button type="button" class="plus btn-all-fields" data-more="' + n + '" data-filled="' + lv.filled + '">' +
+      allWords(levels.all, n, lv.filled) + '</button></div></div>';
+  }
+  function allWords(open, n, filled) { return open ? '− fewer fields' : '+ all fields (' + n + ' more' + (filled ? ', ' + filled + ' filled' : '') + ')'; }
+  /* toggleAll(button): the form shows every field, or the first level again */
+  function toggleAll(b) {
+    const form = b.closest('form');
+    const open = form.classList.contains('lv-short');
+    form.classList.toggle('lv-short', !open); form.classList.toggle('lv-all', open);
+    if (form.id === 'edit-form') { levels.all = open; } else { levels.secAll = open; }
+    b.textContent = form.id === 'edit-form' ? allWords(open, Number(b.dataset.more), Number(b.dataset.filled)) : (open ? '− fewer fields' : '+ more fields (' + b.dataset.more + (Number(b.dataset.filled) ? ', ' + b.dataset.filled + ' filled' : '') + ')');
+    console.log('[ui] form fields: ' + (open ? 'all' : 'first level'));
+  }
+  /* openFor(form, field): a refusal or a link to a field of the second level opens every field */
+  function openFor(form, field) {
+    const row = form.querySelector('.refusal[data-for="' + field + '"]');
+    const f = row ? row.closest('.f') : null;
+    if (!f || !form.classList.contains('lv-short')) { return; }
+    const lvl = f.dataset.level;
+    if (lvl === '2' || (lvl === 'r' && !form.classList.contains('is-reading'))) { const b = form.querySelector('.btn-all-fields'); if (b) { toggleAll(b); } }
+  }
+
   /* editForm(step, fieldDefs, sets, gauges, added, picks): fieldDefs = TYPES.tables.steps.fields; added = { key_rule, kind, renumbered } for a new
      row; picks = ENGINE_FORMS.pickLists of the step (build 76b). The title says what it is ("Step 9.5", "Step 3.8 · HOLD H1", "New step 9.8");
      the fields that cannot be typed (Key, Seq, Section, Hold, Class, Signed by) are on the card, not here (2.1, 2.2) */
   function editForm(step, fieldDefs, sets, gauges, added, picks) {
     let h = '<div class="card edit-card step-form" id="edit-' + esc(step.key) + '" data-key="' + esc(step.key) + '"><h3>' + esc(FORMS().formTitle(step, added || null)) + '</h3>' +
       (added && added.renumbered && added.renumbered.length ? '<p class="note">On save these steps get a new number: ' + added.renumbered.map(m => esc(m.old) + ' becomes ' + esc(m.new)).join(', ') + '. Keys do not change.</p>' : '') +
-      '<form id="edit-form" onsubmit="return false" data-typing="steps">';
+      '<form id="edit-form" onsubmit="return false" data-typing="steps" class="' + formClass(step) + '">';
+    /* build 78d2 (D1, spec/example_write_78d2.md part 3): two levels. Type, Action and Gujarati first (Min, Max and Unit too for a Reading);
+       the rest behind "+ all fields", in the same order; the choice stays while the page is open (levels.all) */
+    const lv = FORMS().formLevels('steps', step, TYPED);
     for (const name of TYPED) {
       const d = def(fieldDefs, name);
       if (!d) { throw new Error('ui editForm: the contract has no field "' + name + '"'); }
-      h += '<div class="f"><label for="f-' + name + '">' + esc(labelOf(name)) + '</label><div class="v">' + input(step, name, d, sets, gauges, picks) + typingLine(name) +
+      const level = lv.first.indexOf(name) >= 0 && READING.indexOf(name) < 0 ? '1' : READING.indexOf(name) >= 0 ? 'r' : '2';
+      h += '<div class="f" data-level="' + level + '"><label for="f-' + name + '">' + esc(labelOf(name)) + '</label><div class="v">' + input(step, name, d, sets, gauges, picks) + typingLine(name) +
         noteOf(name) + '<div class="refusal" data-for="' + name + '"></div></div></div>';
     }
+    h += allButton(lv);
     h += '<div class="f"><label></label><div class="v"><button id="btn-save" type="button">Save</button> <button id="btn-cancel" type="button">Cancel</button>' +
       '<div class="note">Save checks the form, then asks the reason for the change.' + (added ? ' Ctrl+Enter saves and opens the next new step.' : '') + '</div><div class="refusal" data-for="form"></div></div></div>';
     return h + '</form></div>';
@@ -132,10 +167,11 @@ const RENDER_EDIT = (function () {
   function showRefusals(form, refusals) {
     for (const el of form.querySelectorAll('.refusal')) { el.textContent = ''; }
     for (const r of refusals) {
+      openFor(form, r.field);   /* build 78d2: a refusal on a field of the second level shows every field */
       const el = form.querySelector('.refusal[data-for="' + r.field + '"]') || form.querySelector('.refusal[data-for="form"]');
       el.textContent = (el.textContent ? el.textContent + ' · ' : '') + r.message;
     }
   }
 
-  return { editForm, readForm, fieldForm, readFields, fillForm, showRefusals, TYPED };
+  return { editForm, readForm, fieldForm, readFields, fillForm, showRefusals, toggleAll, levels, TYPED };
 })();
