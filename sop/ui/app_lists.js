@@ -45,14 +45,14 @@ const APP_LISTS = (function () {
     const v = state.view;
     return table === 'gauges' ? v.gauges : v[table];
   }
-  function openRow(table, key) {
+  function openRow(table, key, preset) {
     if (busy()) { throw new Error('ui list: finish or cancel the open form first'); }
     const spec = ENGINE_LISTS.LISTS[table];
     const row = key === null ? null : rowsOf(table).find(r => String(r[spec.id]) === String(key));
     if (key !== null && !row) { throw new Error('ui list: no row ' + key + ' in ' + table); }
     const next = row ? null : nextOf(table);
     const slot = document.querySelector('.row-slot[data-table="' + table + '"]');
-    slot.innerHTML = RENDER_LISTS.rowForm(table, row, next);
+    slot.innerHTML = RENDER_LISTS.rowForm(table, row, next, row ? null : preset);
     const form = $('rw-form');
     $('btn-rw-cancel').onclick = () => { slot.innerHTML = ''; };
     $('btn-rw-save').onclick = () => guard('ui saveRow', function () {

@@ -61,7 +61,7 @@ const RENDER_LISTS = (function () {
   }
 
   /* rowForm(table, row): row null = a new row; next = its number (shown) */
-  function rowForm(table, row, next) {
+  function rowForm(table, row, next, preset) {
     const spec = L().LISTS[table], defs = TYPES.tables[table].fields;
     /* build 76b (spec/example_forms_76b.md part 4): the title says what it is, with its number ("Material M-3", "New material M-4"); the
        number is not typed, so it has no row */
@@ -73,7 +73,8 @@ const RENDER_LISTS = (function () {
     for (const n of spec.typed) {
       const d = defs.find(f => f.name === n);
       if (n === 'gauge_id' && row) { continue; }
-      h += typedRow(table, 'rw-', d, row ? row[n] : null, d.type === 'set' ? SETS[d.set] : null);
+      /* build 78d3: a new row may come with values filled (Add to Glossary: the term and Used in) */
+      h += typedRow(table, 'rw-', d, row ? row[n] : (preset && preset[n] !== undefined ? preset[n] : null), d.type === 'set' ? SETS[d.set] : null);
     }
     const what = table === 'gauges' || table === 'glossary' || table === 'defects' ? ({ gauges: 'Gauges', glossary: 'The Glossary', defects: 'The Defects list' })[table] + ' is shared by every SOP. Save asks the reason for the change.' : 'Save checks the form, then asks the reason for the change.';
     return h + buttons('btn-rw-save', 'btn-rw-cancel', what) + '</form></div>';

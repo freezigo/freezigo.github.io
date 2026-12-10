@@ -758,3 +758,7 @@ tr.step-row.lit > td { background: #fff3b0 !important; transition: background 0.
 /* build 78d2 (D1, D2): the two levels of the step form and the section form */
 form.lv-short .f[data-level="2"], form.lv-short:not(.is-reading) .f[data-level="r"] { display: none; }
 .f-all .btn-all-fields { margin: 2px 0 4px; }
+/* build 78d3 (F2, F4): the Gujarati draft line on Steps, the look before Save, the words not in the Glossary */
+.gu-path .sb-n.nogu { color: var(--amber); border: 1px solid var(--amber); border-radius: 9px; padding: 0 6px; }
+.gu-look .gu, .gu-skipped td { font-size: 0.95em; }
+.gl-gaps .grid td { vertical-align: top; }

@@ -26,6 +26,7 @@ const ENGINE = (function () {
   const AB = (typeof ENGINE_ABOUT !== 'undefined') ? ENGINE_ABOUT : require('./about.js');
   const VM = (typeof ENGINE_VN_MERGE !== 'undefined') ? ENGINE_VN_MERGE : require('./vn_merge.js');
   const WR = (typeof ENGINE_WRITE !== 'undefined') ? ENGINE_WRITE : require('./write.js');   /* build 78d */
+  const GU = (typeof ENGINE_GUJARATI !== 'undefined') ? ENGINE_GUJARATI : require('./gujarati.js');   /* build 78d3 */
   const RQ = (typeof ENGINE_REQUESTS !== 'undefined') ? ENGINE_REQUESTS : require('./requests.js');
   const LV = (typeof ENGINE_LIVE !== 'undefined') ? ENGINE_LIVE : require('./live.js');
   /* build 45: how many main changes wait for a copy (example_copy_sync.md part 5.2); 0 for a good version. Build 72: through
@@ -411,6 +412,49 @@ const ENGINE = (function () {
     return { refusals: null, added: added, new_history: hist, tables: tables };
   }
 
+  /* build 78d3 (spec/example_gu_78d3.md part 1; claude/ui_builder_changes.md F2): the Gujarati draft path.
+     exportGujarati({ tables, sop_id, rev, made }) → { file, name, count }: the English lines with no Gujarati line, by Key, as one file */
+  function exportGujarati(input) {
+    need(input, ['tables', 'sop_id', 'rev', 'made'], 'exportGujarati');
+    const t = input.tables;
+    const sop = SEL.sopOf(t, input.sop_id);
+    SEL.revisionOf(t, input.sop_id, input.rev);
+    const file = GU.guExportFile(sop, input.rev, SEL.stepsOf(t, input.sop_id, input.rev), t.glossary || [], input.made);
+    return { file: file, name: sop.short + '-' + String(input.rev).replace(/\s+/g, '') + '-Gujarati-to-draft.json', count: file.lines.length };
+  }
+  /* importGujarati({ tables, sop_id, rev, text, ctx }) → { refusals } or { refusals: null, filled, skipped, new_history, tables }: the drafted
+     file read back by Key; only empty Gujarati lines are filled, each with "(draft)"; one History row each; written as an edit (afterChange) */
+  function importGujarati(input) {
+    need(input, ['tables', 'sop_id', 'rev', 'text', 'ctx'], 'importGujarati');
+    const t = input.tables;
+    const sop = SEL.sopOf(t, input.sop_id);
+    const revision = SEL.revisionOf(t, input.sop_id, input.rev);
+    const sopSteps = SEL.stepsOf(t, input.sop_id, input.rev);
+    const f = GU.guFills(sopSteps, input.text, input.sop_id);
+    if (f.refusals.length) { return { refusals: f.refusals }; }
+    if (!f.fills.length) {
+      return { refusals: [{ field: 'file', message: 'Nothing to fill: ' + (f.skipped.length ? f.skipped.length + (f.skipped.length === 1 ? ' line' : ' lines') + ' skipped (' + f.skipped[0].why + (f.skipped.length > 1 ? ' …' : '') + ').' : 'the file has no lines.') }] };
+    }
+    if (T.empty(input.ctx.reason)) { return { refusals: [{ field: 'reason', message: 'Reason for change is empty' }] }; }
+    const byKey = {};
+    let hist = [];
+    for (const x of f.fills) {
+      const s = sopSteps.find(st => st.key === x.key);
+      const next = Object.assign({}, s, { action_gu: x.action_gu });
+      hist = E.historyRows({ table: 'steps', row_id: s.key, sop_id: s.sop_id, rev: s.rev, old: s, new: next, fields: ['action_gu'], ctx: input.ctx, after: hist });
+      byKey[s.key] = next;
+    }
+    const out = afterChange(t, sop, revision, sopSteps.map(s => byKey[s.key] || s), hist, input.ctx);
+    if (out.refusals) { return out; }
+    return Object.assign(out, { filled: f.fills, skipped: f.skipped });
+  }
+  /* glossaryGapsOf({ tables, sop_id, rev }) → [{ word, count, steps }] (build 78d3, F4): the words of the SOP the Glossary lacks */
+  function glossaryGapsOf(input) {
+    need(input, ['tables', 'sop_id', 'rev'], 'glossaryGapsOf');
+    SEL.sopOf(input.tables, input.sop_id);
+    return GU.glossaryGaps(SEL.stepsOf(input.tables, input.sop_id, input.rev), input.tables.glossary || []);
+  }
+
   /* clubSteps({ tables, sop_id, rev, keys, ctx }) → { refusals } or the tables to write (steps, retired_keys, history, sop_revisions, sops) */
   function clubSteps(input) {
     need(input, ['tables', 'sop_id', 'rev', 'keys', 'ctx'], 'clubSteps');
@@ -701,7 +745,7 @@ const ENGINE = (function () {
     };
   }
 
-  return { sopList: sopList, sopCards: sopCards, todayCounts: todayCounts, setCardPhoto: setCardPhoto, sopView: sopView, sectionView: sectionView, saveStep: saveStep, addStep: addStep, saveNewStep: saveNewStep, writeSteps: writeSteps,
+  return { sopList: sopList, sopCards: sopCards, todayCounts: todayCounts, setCardPhoto: setCardPhoto, sopView: sopView, sectionView: sectionView, saveStep: saveStep, addStep: addStep, saveNewStep: saveNewStep, writeSteps: writeSteps, exportGujarati: exportGujarati, importGujarati: importGujarati, glossaryGapsOf: glossaryGapsOf,
     clubSteps: clubSteps, splitStep: splitStep, moveStep: moveStep, checkGujarati: checkGujarati, checkGujaratiSection: checkGujaratiSection, photoRef: photoRef, insertProcess: insertProcess, reviseLinked: reviseLinked, giveValue: giveValue, mergeValues: mergeValues, newRevision: newRevision, compare: compare,
     signRevision: signRevision, logWalk: logWalk, releaseRevision: releaseRevision, floorView: floorView, textsOf: textsOf,
     saveCopy: saveCopy, compareCopy: compareCopy, promoteCopy: promoteCopy, deleteCopy: deleteCopy, applyBatchSteps: applyBatchSteps, COPY_LOCK: COPY_LOCK };

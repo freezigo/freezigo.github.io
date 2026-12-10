@@ -255,7 +255,18 @@ const RENDER = (function () {
         (s.stop_steps ? ' <span class="sb-n stop" title="' + esc(s.stop_steps) + (s.stop_steps === 1 ? ' step stops' : ' steps stop') + ' the release">' + esc(s.stop_steps) + ' stop</span>' : '') +
         (s.gu_missing ? ' <span class="sb-n nogu" title="' + esc(s.gu_missing) + (s.gu_missing === 1 ? ' step' : ' steps') + ' with no Gujarati line">' + esc(s.gu_missing) + ' no Gujarati</span>' : '') + '</button> ';
     }
-    return h + '</p><div id="section-view"></div>';
+    return h + '</p>' + guPath(view) + '<div id="section-view"></div>';
+  }
+  /* guPath(view): build 78d3 (spec/example_gu_78d3.md part 3; F2): the steps with no Gujarati line, Save for a draft, Open the draft
+     (not on a locked SOP); nothing when every step has a line (say a fact once, nothing for a count of zero) */
+  function guPath(view) {
+    const n = view.sections.reduce((m, s) => m + (s.gu_missing || 0), 0);
+    if (!n) { return ''; }
+    return '<p class="gu-path" id="gu-path"><span class="sb-n nogu">' + esc(n) + (n === 1 ? ' step' : ' steps') + ' with no Gujarati line</span> ' +
+      '<button id="btn-gu-export" type="button" title="A file of these English lines by Key, for a chat to draft the Gujarati with the Glossary words">Save for a draft</button>' +
+      (view.sop.lock_text ? '' : ' <button id="btn-gu-import" type="button" title="The drafted file: fills only empty Gujarati lines, each with (draft) until Divyal checks it">Open the draft</button>' +
+        '<input type="file" id="gu-file" accept=".json,application/json" hidden>') +
+      '</p><div id="gu-saved"></div><div class="refusal" id="gu-refusal"></div><div id="gu-preview"></div>';
   }
 
   return { esc, show, lines, list, yn, plusWords, kvTable, grid, topBar, topBarOnline, crumbRest, loginFirst, noAccess, sopList, sopPage, tabsLine, undoButton, tabLabel, headerTab, copyForm, sectionsTab, TABS };

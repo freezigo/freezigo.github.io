@@ -342,6 +342,7 @@ const APP = (function () {
       case 'flow': await APP_FLOW.showFlow(); break;
       case 'sections': {
         body.innerHTML = RENDER.sectionsTab(view);
+        APP_GU.wireSteps(body);   /* build 78d3 (F2) */
         for (const b of body.querySelectorAll('.section-btn')) {
           b.onclick = function () { guard('ui showSection', function () { return showSection(Number(b.dataset.section)); }); };
         }
@@ -381,7 +382,9 @@ const APP = (function () {
       case 'safety': body.innerHTML = T.safetyTab(view); APP_LISTS.wire(body); break;
       case 'materials': body.innerHTML = T.materialsTab(view); APP_LISTS.wire(body); break;
       case 'glossary':
-        body.innerHTML = T.glossaryTab(view, state.glossaryFind);
+        /* build 78d3 (F4): the words of this SOP the Glossary lacks */
+        body.innerHTML = T.glossaryTab(view, state.glossaryFind, view.rev ? ENGINE.glossaryGapsOf({ tables: state.tables, sop_id: view.sop.sop_id, rev: view.rev.rev }) : [], !!state.glGapsOpen);
+        APP_GU.wireGlossary(body);
         $('gl-find').oninput = function (e) { state.glossaryFind = e.target.value; guard('ui glossaryTab', function () { return showTab('glossary'); }); };
         $('gl-find').focus(); $('gl-find').setSelectionRange(state.glossaryFind.length, state.glossaryFind.length);
         APP_LISTS.wire(body);

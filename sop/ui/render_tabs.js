@@ -115,11 +115,24 @@ const RENDER_TABS = (function () {
       RENDER_LISTS.listGrid('materials', [['Sr', 'sr'], ['Status', 'status'], ['Material', 'material'], ['Qty', 'qty'], ['Note', 'note'], ['Used at', 'used_at']], view.materials, open(view)) +
       '<h3>Tools and machines (T-1)</h3>' + RENDER_LISTS.listGrid('tools', [['No.', 'no'], ['Type', 'type'], ['Name', 'name'], ['Used at', 'used_at']], view.tools, open(view));
   }
-  function glossaryTab(view, filter) {
+  /* glossaryGaps(view, gaps, open): build 78d3 (spec/example_gu_78d3.md part 4; F4): the words of this SOP the Glossary lacks, folded behind one
+     plus line, each with Add to Glossary; nothing when there are none */
+  function glossaryGaps(view, gaps, open) {
+    if (!gaps || !gaps.length) { return ''; }
+    const name = ENGINE_TEXT.sopName(view.sop.copy_of || view.sop.sop_id);
+    const steps = g => g.steps.slice(0, 6).join(', ') + (g.steps.length > 6 ? ' and ' + (g.steps.length - 6) + ' more' : '');
+    return '<p><button class="plus" id="btn-gl-gaps" type="button">' + esc(gaps.length) + (gaps.length === 1 ? ' word' : ' words') + ' of ' + esc(name) + ' not in the Glossary ' + (open ? '▾' : '▸') + '</button></p>' +
+      '<div class="card gl-gaps" id="gl-gaps"' + (open ? '' : ' hidden') + '><p class="muted">Words of Action, Check and If fail that are not a Glossary term or a plain word. Add each term the floor must know; a plain word needs nothing.</p>' +
+      '<table class="grid gaps"><tr><th>Word</th><th>Used</th><th>Steps</th><th></th></tr>' +
+      gaps.map(g => '<tr class="gap-row" data-word="' + esc(g.word) + '"><td>' + esc(g.word) + '</td><td>' + esc(g.count) + (g.count === 1 ? ' time' : ' times') + '</td><td>' + esc(steps(g)) + '</td><td>' +
+        (view.rev ? '<button class="btn-gl-add" type="button" data-word="' + esc(g.word) + '">Add to Glossary</button>' : '') + '</td></tr>').join('') + '</table></div>';
+  }
+  function glossaryTab(view, filter, gaps, gapsOpen) {
     const q = (filter || '').toLowerCase();
     const rows = view.glossary.filter(g => !q || [g.term, g.meaning, g.gujarati, g.used_in].some(x => x && String(x).toLowerCase().indexOf(q) >= 0));
     /* shared by every SOP; the Builder's Glossary is the master (build 33): Add a row, Edit and Remove any time */
     return '<h2>Glossary <span class="muted">' + esc(view.glossary.length) + ' terms, shared by every SOP</span></h2>' +
+      glossaryGaps(view, gaps, gapsOpen) +
       '<p><label>Find <input id="gl-find" value="' + esc(filter || '') + '"></label></p>' +
       RENDER_LISTS.listGrid('glossary', [['No.', 'no'], ['Term', 'term'], ['Meaning', 'meaning'], ['BOM name', 'bom_name'], ['Store label', 'store_label'], ['Gujarati', 'gujarati'], ['Hindi', 'hindi'], ['Used in', 'used_in']], rows, !!view.rev);
   }
