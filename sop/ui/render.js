@@ -216,7 +216,8 @@ const RENDER = (function () {
       '<div id="hdr-more"' + (view.hdr_open ? '' : ' hidden') + '>' + table(more, 'hdr-more') + '</div>';
     if (view.rev) {
       /* build 50: no New revision while who changes what is checked (example_rights.md part 4); build 78: a copy's changes go with Final change */
-      h += view.copy || view.rights ? '' : '<div class="card new-rev"><b>New revision</b> <span class="muted">copies every step and section of ' + esc(rev.rev) + ' into a new Draft revision; ' + esc(rev.rev) + ' stays as it is' +
+      /* build 78b2 (spec/example_rev_78b2.md part 1): and for Samrat or Raj on a main SOP on the floor (view.next_rev_ok) */
+      h += view.copy || (view.rights && !view.next_rev_ok) ? '' : '<div class="card new-rev"><b>New revision</b> <span class="muted">copies every step and section of ' + esc(rev.rev) + ' into a new Draft revision; ' + esc(rev.rev) + ' stays as it is' +
         (rev.status === 'Released' ? ' and stays on the floor until the new revision is released' : '') + '. In the new draft no change asks a reason: the revision note is the reason.</span>' +
         '<div class="f"><label for="nr-note">Revision note</label><div class="v"><input id="nr-note" size="60">' +
         '<div class="note">What changes in the new revision and why; written to the revision history. Example: Datum of 9.5 given by Divyal.</div><div class="refusal" data-for="note"></div></div></div>' +

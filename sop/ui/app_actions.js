@@ -146,6 +146,20 @@ const APP_ACTIONS = (function () {
   async function newRevision() {
     const sop = state.view.sop;
     const ctx = { who: state.editor, now: nowIso(), next_hist_id: await STORE.nextId('history', 'hist_id'), next_rh_id: await STORE.nextId('revision_history', 'rh_id'), reason: '' };
+    /* build 78b2 (spec/example_rev_78b2.md part 3): on a main SOP on the floor, Samrat or Raj: the waiting requests move to the new revision */
+    if (state.view.next_rev_ok) {
+      const note = $('nr-note').value;
+      if (!String(note || '').trim()) { RENDER_EDIT.showRefusals($('tab-body').querySelector('.new-rev'), [{ field: 'note', message: 'Revision note is empty: say what changed and why' }]); return; }
+      const me = state.online && state.me ? state.me : { name: state.editor, roles: [] };
+      console.log('[ui → engine] nextRevision ' + sop.sop_id + ' from ' + sop.current_rev);
+      const n = ENGINE_REQUESTS_MAIN.nextRevision({ tables: state.tables, sop_id: sop.sop_id, ctx: ctx, me: me, online: !!state.online, note: note });
+      if (n.refusals) { RENDER_EDIT.showRefusals($('tab-body').querySelector('.new-rev'), n.refusals.map(x => ({ field: x.field === 'note' ? 'note' : 'form', message: x.message }))); return; }
+      console.log('[engine → ui] nextRevision: ' + n.rev + ', ' + n.moved + ' requests moved, ' + n.new_history.length + ' History rows');
+      await writeTables(n.tables, ctx);
+      state.compareAgainst = null;
+      await showSop(sop.sop_id, 'compare');
+      return;
+    }
     console.log('[ui → engine] newRevision ' + sop.sop_id + ' from ' + sop.current_rev);
     const r = ENGINE.newRevision({ tables: state.tables, sop_id: sop.sop_id, ctx: ctx, note: $('nr-note').value });
     if (r.refusals) {

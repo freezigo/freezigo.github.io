@@ -194,8 +194,15 @@ const ENGINE_BATCH = (function () {
     const rev = main.current_rev, crev = cp.current_rev;
     const out = { copy_id: cp.sop_id, main_id: main.sop_id, rev: rev, open: { ok: true, line: null }, rows: [], groups: [], count: 0, later: [], main_only: 0 };
     if (empty(rev)) { out.open = { ok: false, line: main.sop_id + ' has no revision yet.' }; return out; }
-    const lock = R.lockText(SEL.revisionOf(t, main.sop_id, rev));
-    if (lock) { out.open = { ok: false, line: lock }; }
+    const mainRev = SEL.revisionOf(t, main.sop_id, rev);
+    /* build 78b2 (spec/example_rev_78b2.md part 2): a Released main SOP takes the batch as Open requests; the Accept makes the next revision */
+    if (mainRev.status === 'Released') {
+      const nx = R.nextRev(rev);
+      out.open = { ok: true, line: rev + ' is on the floor (Released): what Samrat or Raj accepts goes into ' + nx + ', a new Draft. ' + rev + ' stays on the floor until ' + nx + ' is released.' };
+    } else {
+      const lock = R.lockText(mainRev);
+      if (lock) { out.open = { ok: false, line: lock }; }
+    }
     if (empty(crev)) { return out; }
     const mSteps = SEL.stepsOf(t, main.sop_id, rev).slice().sort(bySeq), cSteps = SEL.stepsOf(t, cp.sop_id, crev).slice().sort(bySeq);
     const mByKey = {}, cByKey = {};

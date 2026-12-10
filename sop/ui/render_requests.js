@@ -94,6 +94,7 @@ const RENDER_REQUESTS = (function () {
   function batchPanel(b, o) {
     let h = '<div class="card final-change batch-change" id="final-change"><h3>Final change: ' + esc(b.copy_id) + ' → ' + esc(b.main_id) + ' ' + esc(b.rev || '') + '</h3>';
     if (!b.open.ok) { h += '<p class="refusal fc-lock" id="fc-lock">' + esc(b.open.line) + '</p>'; }
+    else if (b.open.line) { h += '<p class="muted fc-floor" id="fc-floor">' + esc(b.open.line) + '</p>'; }   /* build 78b2: a main SOP on the floor */
     const later = (b.later.length ? '<p class="muted fc-later" id="fc-later">Not sent by a batch yet: ' + esc(b.later.join(' · ')) + ' · later build</p>' : '') +
       /* build 78b: what only the main SOP changed since the copy was saved is not the copy's to send */
       (b.main_only ? '<p class="muted fc-main-only" id="fc-main-only">Changed only in ' + esc(b.main_id) + ' since this copy was saved: ' + esc(b.main_only) +
@@ -135,6 +136,8 @@ const RENDER_REQUESTS = (function () {
   function tab(v) {
     let h = '<div class="req-tab"><h2>Requests: ' + esc(v.sop_id) + ' ' + esc(v.rev || '') + (v.can_accept && (v.waiting_count || v.live_count) ? ' <button id="btn-req-accept-all" type="button" class="primary">Accept all</button>' : '') + '</h2>';
     h += '<div class="refusal" id="req-refusal" data-for="form"></div>';
+    /* build 78b2 (spec/example_rev_78b2.md part 3): on a main SOP on the floor, Accept makes the next revision */
+    if (v.floor_line && v.can_accept) { h += '<p class="muted req-floor" id="req-floor">' + esc(v.floor_line) + '</p>'; }
     /* build 77b (spec/example_live_77b.md part 7): the live edits to accept, above Waiting, on a revision on the floor */
     if (v.live && (v.live.length || v.live_ok)) { h += RENDER_LIVE.liveGroup(v); }
     h += '<h3>Waiting (' + esc(v.waiting_count) + ')</h3>';

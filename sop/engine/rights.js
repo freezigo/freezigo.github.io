@@ -118,11 +118,29 @@ const ENGINE_RIGHTS = (function () {
         if (m) { freed[m[2]] = true; }
       } else if (/^added: copy /.test(v)) { freed[r.sop_id] = true; }
     }
+    /* build 78b2 (spec/example_rev_78b2.md part 3): the next revision of a main SOP whose current revision is Released, made by Samrat or Raj
+       (the database checks the approve role and that it is a plain copy of the Released revision) */
+    const removed = {};
+    for (const r of rows) {
+      if (r.table === 'sops' && r.field === 'row' && /^removed: copy /.test(String(r.new_value || ''))) { removed[String(r.new_value).replace(/^removed: copy /, '')] = true; }
+    }
+    const approver = ['samrat', 'raj'].indexOf(norm(String(who || '').trim().split(/\s+/)[0])) >= 0;
+    for (const r of rows) {
+      const m = r.table === 'sop_revisions' && r.field === 'row' ? /^added: (Rev \d+) from (Rev \d+)$/.exec(String(r.new_value || '')) : null;
+      const sop = m ? sopOf(r.sop_id) : null;
+      if (sop && !isCopy(sop) && sop.current_rev === m[2] && approver) {
+        const rv = (tables.sop_revisions || []).find(x => x.sop_id === sop.sop_id && x.rev === m[2]);
+        if (rv && rv.status === 'Released') { freed[sop.sop_id] = true; }
+      }
+    }
+    /* build 78b2 (part 1): Delete this copy names the main SOP's retired Key of each step of the copy's own */
+    const delOk = r => r.table === 'retired_keys' && r.field === 'row' && empty(r.old_value) &&
+      (function () { const m2 = /^retired: made in copy (.+); the copy was deleted$/.exec(String(r.new_value || '')); return !!m2 && !!removed[m2[1]]; })();
     const out = [];
     const say = line => { const message = 'Not saved: ' + line; if (!out.some(x => x.message === message)) { out.push({ field: 'form', message: message }); } };
     for (const r of rows) {
       const id = r.sop_id;
-      if (empty(id) || freed[id] || SHARED.indexOf(r.table) >= 0) { continue; }
+      if (empty(id) || freed[id] || SHARED.indexOf(r.table) >= 0 || delOk(r)) { continue; }
       const sop = sopOf(id);
       if (!sop || empty(sop.current_rev)) { continue; }   /* a new SOP: its first revision */
       if (isCopy(sop)) {

@@ -84,6 +84,37 @@ const ENGINE_REQUESTS = (function () {
     return lock ? { ok: false, line: lock } : { ok: true, line: null };
   }
 
+  /* build 78b2 (spec/example_rev_78b2.md part 3): nextRevOpen(tables, sopId, approver) → { ok, line, rev, next, live }: the next revision of a
+     main SOP is made by Samrat or Raj when its current revision is Released (on the floor) and no live edit of it waits to be confirmed */
+  function nextRevOpen(tables, sopId, approver) {
+    const sop = SEL.sopOf(tables, sopId);
+    if (!empty(sop.copy_of)) { return { ok: false, line: 'A copy has no new revision: send its changes with Final change.', rev: sop.current_rev || null, next: null, live: 0 }; }
+    if (empty(sop.current_rev)) { return { ok: false, line: sop.sop_id + ' has no revision yet.', rev: null, next: null, live: 0 }; }
+    const rv = SEL.revisionOf(tables, sop.sop_id, sop.current_rev);
+    const next = R.nextRev(rv.rev);
+    const live = (tables.requests || []).filter(q => q.sop_id === sop.sop_id && q.rev === rv.rev && q.status === 'Live').length;
+    const out = line => ({ ok: !line, line: line || null, rev: rv.rev, next: next, live: live });
+    if (rv.status === 'Superseded') { return out(rv.rev + ' is Superseded: a newer revision is the current one.'); }
+    if (rv.status === 'Draft') { return out(rv.rev + ' is a Draft: it takes changes as it is.'); }
+    if (rv.status !== 'Released') { return out(rv.rev + ' is ' + rv.status + ', not on the floor: it takes changes as it is.'); }
+    if (!approver) { return out('Only Samrat or Raj makes the next revision of ' + sop.sop_id + '.'); }
+    if (live) { return out(rv.rev + ' has ' + live + ' live edit' + (live === 1 ? '' : 's') + ' to confirm first (Requests tab).'); }
+    return out(null);
+  }
+  /* revisionNote(requests) → the revision note of an Accept that makes the next revision (guess 145): "Accepted request 5 (Divyal): <why>";
+     two Sends: "Accepted requests 5, 6 (Divyal, Raj)", in Send order, each name once */
+  function revisionNote(requests) {
+    const list = (requests || []).slice().sort((a, b) => Number(a.batch) - Number(b.batch));
+    const batches = list.map(q => Number(q.batch)).filter((b, i, a) => a.indexOf(b) === i);
+    const names = list.map(q => String(q.asked_by || '').trim()).filter((n, i, a) => n && a.indexOf(n) === i);
+    if (!batches.length) { fail('revisionNote', 'no request given'); }
+    if (batches.length === 1) {
+      const why = list.map(q => q.why).find(w => !empty(w));
+      return 'Accepted request ' + batches[0] + ' (' + names.join(', ') + ')' + (why ? ': ' + String(why).trim() : '');
+    }
+    return 'Accepted requests ' + batches.join(', ') + ' (' + names.join(', ') + ')';
+  }
+
   /* the row a request names in the SOP's current revision, or null */
   function rowOf(tables, sop, table, id) {
     const rev = sop.current_rev;
@@ -282,8 +313,12 @@ const ENGINE_REQUESTS = (function () {
     const decided = (status, extra) => mine.filter(q => q.status === status && extra(q)).sort((a, b) => String(b.decided_at).localeCompare(String(a.decided_at)) || (b.req_id - a.req_id))
       .map(q => Object.assign(view(q, false), { by: q.decided_by, when: whenOf(q.decided_at) }, status === 'Declined' ? { reason: q.decline_reason } : {}));
     const strip = list => list.map(x => { delete x.stale; delete x.now_value; return x; });
+    /* build 78b2 (spec/example_rev_78b2.md part 3): on a Released main SOP, Accept makes the next revision first */
+    const rv = empty(sop.copy_of) && !empty(sop.current_rev) ? SEL.revisionOf(tables, sop.sop_id, sop.current_rev) : null;
+    const nextRev = rv && rv.status === 'Released' ? R.nextRev(rv.rev) : null;
+    const floorLine = nextRev ? rv.rev + ' is on the floor. Accept makes ' + nextRev + ', a new Draft, with the rows you accept; ' + rv.rev + ' stays on the floor until ' + nextRev + ' is released.' : null;
     return { waiting: open.sends, live: live.sends, declined: strip(decided('Declined', q => recent(q.decided_at, now))), accepted: strip(decided('Accepted', () => true)),
-      can_accept: !!canAccept, waiting_count: open.count, live_count: live.count };
+      can_accept: !!canAccept, waiting_count: open.count, live_count: live.count, floor_line: floorLine, next_rev: nextRev };
   }
 
   /* acceptPlan(tables, reqIds, approver) → { refusals } or { refusals: null, groups }: the ticked requests checked (an approver; Open; the
@@ -420,7 +455,7 @@ const ENGINE_REQUESTS = (function () {
     return out;
   }
 
-  return { askFields, approverOf, askOpen, askRow, finalList, reasonOf, requestRows, requestsView, acceptPlan, decideRows, askMarks, requestCounts, todayRequests,
+  return { askFields, approverOf, askOpen, nextRevOpen, revisionNote, askRow, finalList, reasonOf, requestRows, requestsView, acceptPlan, decideRows, askMarks, requestCounts, todayRequests,
     FIELDS_OF, STEP_ROWS, SECTION_ROWS, ABOUT_ROWS };
 })();
 if (typeof module !== 'undefined') module.exports = ENGINE_REQUESTS;

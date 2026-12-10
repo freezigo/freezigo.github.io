@@ -210,6 +210,10 @@ const APP = (function () {
     /* build 77b (spec/example_live_77b.md part 1): a main SOP whose revision is on the floor takes live edits from whoever may change SOPs */
     view.live = !!(view.rights && view.rights.kind === 'good' && view.live_open && view.live_open.ok && !state.viewOnly);
     view.live_line = view.live ? ENGINE_LIVE.liveLockText(view.rev) : null;
+    /* build 78b2 (spec/example_rev_78b2.md part 1, guess 144): Samrat or Raj makes the next revision of a main SOP on the floor (Released) */
+    const meNow = state.online && state.me ? state.me : { name: state.editor, roles: [] };
+    view.next_rev = view.rev && view.rights && view.rights.kind === 'good' && !state.viewOnly ? ENGINE_REQUESTS.nextRevOpen(state.tables, sopId, ENGINE_REQUESTS.approverOf(meNow, !!state.online)) : null;
+    view.next_rev_ok = !!(view.next_rev && view.next_rev.ok);
     if (state.sop_id !== sopId) { state.compareAgainst = null; state.flow = null; if (typeof APP_NOTES !== 'undefined') { APP_NOTES.visit(); } }
     view.notes_open = ENGINE_CHART.notesOpen({ tables: state.tables, sop_id: sopId });
     state.sop_id = sopId; state.view = view; state.section = null; state.page = 'sop';

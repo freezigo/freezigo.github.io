@@ -112,6 +112,33 @@ const ENGINE_REQUESTS_MAIN = (function () {
       tables: { requests: SEL.mergeRows(t.requests || [], d.requests, ['req_id']), history: t.history.concat(d.history) } };
   }
 
+  /* nextRevision({ tables, sop_id, ctx, me, online, note }) → { refusals } or { refusals: null, rev, moved, new_history, tables }: build 78b2
+     (spec/example_rev_78b2.md part 3): Samrat or Raj makes the next revision of a main SOP whose current revision is Released (RQ.nextRevOpen):
+     what New revision writes (engine/main.js newRevision, ctx.next_rh_id needed), and every Open request of the Released revision moved to the
+     new one (its rev only), a History row each. note empty: the note of the Open requests (RQ.revisionNote) */
+  function nextRevision(input) {
+    need(input, ['tables', 'sop_id', 'ctx', 'me', 'online'], 'nextRevision');
+    const t = input.tables, ctx = input.ctx;
+    const open = RQ.nextRevOpen(t, input.sop_id, RQ.approverOf(input.me, input.online));
+    if (!open.ok) { return { refusals: [{ field: 'form', message: open.line }] }; }
+    const waiting = (t.requests || []).filter(q => q.sop_id === input.sop_id && q.rev === open.rev && q.status === 'Open').sort((a, b) => a.req_id - b.req_id);
+    let note = input.note === undefined || input.note === null ? '' : String(input.note).trim();
+    if (!note && waiting.length) { note = RQ.revisionNote(waiting); }
+    const r = MAIN().newRevision({ tables: t, sop_id: input.sop_id, ctx: ctx, note: note });
+    if (r.refusals) { return { refusals: r.refusals }; }
+    let h = lastId(r.new_history, ctx.next_hist_id);
+    const moved = [], hist = [];
+    for (const q of waiting) {
+      moved.push(Object.assign({}, q, { rev: r.rev }));
+      hist.push({ hist_id: h++, at: ctx.now, who: ctx.who, sop_id: q.sop_id, rev: r.rev, table: 'requests', row_id: String(q.req_id), field: 'rev', old_value: open.rev,
+        new_value: r.rev, reason: note });
+    }
+    const tables = Object.assign({}, r.tables);
+    tables.history = r.tables.history.concat(hist);
+    if (moved.length) { tables.requests = SEL.mergeRows(t.requests || [], moved, ['req_id']); }
+    return { refusals: null, rev: r.rev, moved: moved.length, new_history: r.new_history.concat(hist), tables: tables };
+  }
+
   /* copyFinal({ tables, copy_id }) → Final change of a copy (build 78, spec/example_batch_78.md part 2): ENGINE_BATCH.copyBatch */
   function copyFinal(input) {
     need(input, ['tables', 'copy_id'], 'copyFinal');
@@ -129,12 +156,18 @@ const ENGINE_REQUESTS_MAIN = (function () {
     const tables = { requests: (t.requests || []).concat(b.requests), history: t.history.concat(b.history) };
     if (b.values_needed) { tables.values_needed = b.values_needed; }
     if (!RQ.approverOf(input.me, input.online)) { return { refusals: null, sent: b.requests.length, accepted: false, main_id: mainId, new_history: b.history, tables: tables }; }
+    /* build 78b2 (spec/example_rev_78b2.md part 2, guess 141): on a Released main SOP Samrat's or Raj's own Send waits; the page then makes
+       the next revision (nextRevision) and accepts it there */
+    const mainSop = SEL.sopOf(t, mainId), mainRev = mainSop.current_rev ? SEL.revisionOf(t, mainId, mainSop.current_rev) : null;
+    if (mainRev && mainRev.status === 'Released') {
+      return { refusals: null, sent: b.requests.length, accepted: false, next_rev: true, req_ids: b.requests.map(q => q.req_id), main_id: mainId, new_history: b.history, tables: tables };
+    }
     const a = acceptRequests({ tables: Object.assign({}, t, tables), req_ids: b.requests.map(q => q.req_id),
       ctx: { who: ctx.who, now: ctx.now, next_hist_id: lastId(b.history, ctx.next_hist_id), reason: null }, me: input.me, online: input.online });
     if (a.refusals) { return { refusals: a.refusals }; }
     return { refusals: null, sent: b.requests.length, accepted: true, main_id: mainId, new_history: b.history.concat(a.new_history), tables: Object.assign({}, tables, a.tables) };
   }
 
-  return { askChange, finalChange, requestsTab, sendRequests, acceptRequests, declineRequests, copyFinal, sendBatch };
+  return { nextRevision, askChange, finalChange, requestsTab, sendRequests, acceptRequests, declineRequests, copyFinal, sendBatch };
 })();
 if (typeof module !== 'undefined') module.exports = ENGINE_REQUESTS_MAIN;

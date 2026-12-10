@@ -318,6 +318,8 @@ const APP_REQUESTS = (function () {
     await APP.writeTables(r.tables, ctx);
     for (const g of gids) { delete ui.bTicked[g]; }
     ui.why = '';
+    /* build 78b2 (part 2): Samrat's or Raj's own Send on a main SOP on the floor: the next revision, then the Accept there */
+    if (r.next_rev) { await accept(r.req_ids, r.main_id); if (state.view && state.view.sop && state.view.sop.sop_id !== cp) { await APP.showSop(cp, state.tab); } return; }
     await APP.showSop(cp, state.tab);   /* the bottom right says "Sent 7 requests" (77's saved line); the SOP line, "7 requests ▸" */
   }
 
@@ -351,8 +353,23 @@ const APP_REQUESTS = (function () {
     if (el) { el.textContent = lines.map(x => x.message).join(' · '); }
     log('refused: ' + lines.map(x => x.message).join(' · '));
   }
-  async function accept(ids) {
-    const sop = state.view.sop;
+  /* build 78b2 (spec/example_rev_78b2.md part 3): on a main SOP on the floor (Released) the Accept makes the next revision first (one save),
+     the waiting requests moved to it; false when refused (the line shown) */
+  async function nextFirst(sopId) {
+    const sop = state.tables.sops.find(s => s.sop_id === sopId);
+    const rv = sop && sop.current_rev ? state.tables.sop_revisions.find(r => r.sop_id === sopId && r.rev === sop.current_rev) : null;
+    if (!rv || rv.status !== 'Released') { return true; }
+    const ctx = { who: state.editor, now: APP.nowIso(), next_hist_id: await STORE.nextId('history', 'hist_id'), next_rh_id: await STORE.nextId('revision_history', 'rh_id'), reason: null };
+    console.log('[ui → engine] nextRevision ' + sopId + ' from ' + rv.rev);
+    const n = RM().nextRevision({ tables: state.tables, sop_id: sopId, ctx: ctx, me: me(), online: !!state.online, note: null });
+    if (n.refusals) { refuse(n.refusals); return false; }
+    console.log('[engine → ui] nextRevision: ' + n.rev + ', ' + n.moved + ' requests moved');
+    await APP.writeTables(n.tables, ctx);
+    return true;
+  }
+  async function accept(ids, sopIdGiven) {
+    const sop = sopIdGiven ? { sop_id: sopIdGiven } : state.view.sop;
+    if (!(await nextFirst(sop.sop_id))) { return; }
     const ctx = { who: state.editor, now: APP.nowIso(), next_hist_id: await STORE.nextId('history', 'hist_id'), reason: null };
     console.log('[ui → engine] acceptRequests ' + ids.join(', '));
     const r = RM().acceptRequests({ tables: state.tables, req_ids: ids, ctx: ctx, me: me(), online: !!state.online });
@@ -365,6 +382,18 @@ const APP_REQUESTS = (function () {
   /* acceptAll(openIds, liveIds): the Open rows through acceptRequests, then the Live rows through acceptLive (build 77b) */
   async function acceptAll(openIds, liveIds) {
     const sop = state.view.sop;
+    /* build 78b2: on a revision on the floor the live edits go first (the next revision waits for them), then the next revision */
+    const rvNow = state.tables.sop_revisions.find(r => r.sop_id === sop.sop_id && r.rev === sop.current_rev);
+    if (rvNow && rvNow.status === 'Released' && openIds.length) {
+      if (liveIds.length) {
+        const ctxL = { who: state.editor, now: APP.nowIso(), next_hist_id: await STORE.nextId('history', 'hist_id'), reason: null };
+        const rl = ENGINE_LIVE_MAIN.acceptLive({ tables: state.tables, req_ids: liveIds, ctx: ctxL, me: me(), online: !!state.online });
+        if (rl.refusals) { refuse(rl.refusals); return; }
+        await APP.writeTables(rl.tables, ctxL);
+      }
+      for (const id of liveIds) { delete ui.ticked[id]; }
+      return accept(openIds);
+    }
     if (openIds.length) {
       const ctx = { who: state.editor, now: APP.nowIso(), next_hist_id: await STORE.nextId('history', 'hist_id'), reason: null };
       const r = RM().acceptRequests({ tables: state.tables, req_ids: openIds, ctx: ctx, me: me(), online: !!state.online });

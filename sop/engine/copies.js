@@ -414,6 +414,11 @@ const ENGINE_COPIES = (function () {
           new: { row: 'removed: ' + v.vn_id + ' ' + v.value_needed }, fields: ['row'], ctx: ctx2, after: history });
       }
     }
+    /* build 78b2 (spec/example_rev_78b2.md part 1, guess 147): the main SOP's retired Key of each step of the copy's own, named in History */
+    for (const r of retire) {
+      history = E.historyRows({ table: 'retired_keys', row_id: r.key, sop_id: good.sop_id, rev: good.current_rev || null, old: { row: null },
+        new: { row: 'retired: made in copy ' + name + '; the copy was deleted' }, fields: ['row'], ctx: ctx2, after: history });
+    }
     tables.history = t.history.concat(history);
     return { refusals: null, new_history: history, tables: tables };
   }
