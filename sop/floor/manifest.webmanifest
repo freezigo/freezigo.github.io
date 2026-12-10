@@ -1,0 +1,19 @@
+{
+  "name": "Freezigo Floor",
+  "short_name": "Floor",
+  "description": "Freezigo Floor App: the work orders of the floor, step by step.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#14181f",
+  "background_color": "#14181f",
+  "lang": "gu",
+  "icons": [
+    { "src": "icons/floor-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/floor-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/floor-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/floor-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

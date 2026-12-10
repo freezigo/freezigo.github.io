@@ -1,0 +1,43 @@
+/* Live edits (build 82): the Builder's dark look (../ui/style.css), made for a phone first: big text, big buttons, one column */
+#topbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+#lv { padding: 10px 12px 60px; max-width: 760px; margin: 0 auto; font-size: 17px; }
+.lv-tabs { display: flex; gap: 6px; margin: 4px 0 12px; }
+.lv-tabs button { flex: 1; background: var(--raised); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 12px 8px; font-size: 17px; cursor: pointer; }
+.lv-tabs button.active { background: var(--accent-bg); border-color: var(--accent); color: #fff; }
+.lv-row { margin: 10px 0; }
+.lv-row label { display: block; font-weight: bold; margin-bottom: 4px; }
+.lv-row input, .lv-row select, .lv-row textarea { width: 100%; box-sizing: border-box; background: var(--raised); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 10px; font-size: 17px; font-family: inherit; }
+.lv-row textarea { min-height: 64px; }
+.lv-row .note { color: var(--muted); font-size: 14px; margin-top: 3px; }
+.lv-row .note .ex { color: var(--text); opacity: .8; }
+.lv-find { display: flex; gap: 6px; }
+.lv-find input { flex: 1; }
+.lv-steps { list-style: none; padding: 0; margin: 8px 0; }
+.lv-steps li { border: 1px solid var(--line); border-radius: 6px; margin: 6px 0; padding: 10px; cursor: pointer; background: var(--panel); }
+.lv-steps li.here { border-color: var(--amber); }
+.lv-steps li .no { font-weight: bold; margin-right: 6px; }
+.lv-steps li .gu { color: var(--muted); }
+.lv-steps li .mk { float: right; font-size: 13px; border-radius: 3px; padding: 0 5px; }
+.lv-steps li .mk.Live { border: 1px solid var(--accent); color: var(--accent); }
+.lv-steps li .mk.Waiting { border: 1px solid var(--amber); color: var(--amber); }
+.lv-sec { margin: 14px 0 2px; color: var(--muted); font-size: 14px; text-transform: uppercase; letter-spacing: .5px; }
+.lv-card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px; margin: 10px 0; }
+.lv-card .head { font-size: 15px; color: var(--muted); margin-bottom: 6px; }
+.lv-card .rows div { margin: 4px 0; }
+.lv-card .why { margin-top: 6px; font-style: italic; }
+.lv-btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.lv-btns button { flex: 1; min-height: 52px; font-size: 18px; border-radius: 8px; border: 1px solid var(--line); background: var(--raised); color: var(--text); cursor: pointer; }
+.lv-btns button.go { background: var(--accent-bg); border-color: var(--accent); color: #fff; font-weight: bold; }
+.lv-btns button.ok { background: #1f6f3a; border-color: var(--green); color: #fff; font-weight: bold; }
+.lv-btns button.no { background: #6f1f1f; border-color: var(--red); color: #fff; }
+.lv-more { margin: 8px 0; background: none; border: 1px dashed var(--line); color: var(--text); border-radius: 6px; padding: 8px 12px; cursor: pointer; font-size: 15px; }
+.lv-msg { margin: 10px 0; padding: 10px; border-radius: 6px; border: 1px solid var(--green); color: var(--green); }
+.lv-msg.bad { border-color: var(--red); color: var(--red); }
+.lv-msg.wait { border-color: var(--amber); color: var(--amber); }
+.lv-line { color: var(--amber); margin-top: 6px; }
+.lv-step-head { font-size: 19px; margin: 6px 0 2px; }
+.lv-step-head .gu { color: var(--muted); font-size: 17px; }
+/* build 82b (NEXT JOB 0t12): Save in a bar that stays at the bottom of the phone; the form and the steps above it */
+.lv-btns.lv-bar { position: fixed; left: 0; right: 0; bottom: 0; background: var(--panel); border-top: 1px solid var(--line); padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); margin: 0; z-index: 2; }
+#lv { padding-bottom: 110px; }
+.lv-btns button { min-height: 56px; }

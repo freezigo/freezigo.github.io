@@ -62,7 +62,7 @@ const ENGINE_LIVE = (function () {
   function liveLockText(revision) {
     if (!revision) { fail('liveLockText', 'no revision'); }
     if (revision.status !== 'Released') { return null; }
-    return revision.rev + ' is on the floor. These changes go live at once; Raj or Samrat accepts them.';
+    return revision.rev + ' is on the floor. These changes go live at once; another of the four accepts them.';
   }
 
   /* tagReplaced(oldText, newText) → true when newText is oldText with each [VALUE NEEDED …] tag replaced by words (not empty, no tag) and
@@ -166,17 +166,12 @@ const ENGINE_LIVE = (function () {
     const requests = [], history = r.history.slice();
     for (const x of changed) {
       const q = { req_id: reqId, batch: ids.batch, sop_id: sop.sop_id, rev: sop.current_rev, kind: 'Field', target_table: table, target_id: id, field: x.field,
-        old_value: x.old_value, new_value: x.new_value, why: null, status: approver ? 'Accepted' : 'Live', asked_by: ctx.who, asked_at: ctx.now,
-        decided_by: approver ? ctx.who : null, decided_at: approver ? ctx.now : null, decline_reason: null };
+        old_value: x.old_value, new_value: x.new_value, why: null, status: 'Live', asked_by: ctx.who, asked_at: ctx.now,
+        decided_by: null, decided_at: null, decline_reason: null };   /* build 82: Live for an approver too (Vishal 01:13 IST: another approves) */
       requests.push(q);
       history.push({ hist_id: h++, at: ctx.now, who: ctx.who, sop_id: sop.sop_id, rev: sop.current_rev, table: 'requests', row_id: String(reqId), field: 'row', old_value: null,
         new_value: 'added: live edit ' + reqId + ': ' + p.place + ' ' + labelOf(table, x.field) + ' ' + show(cut(x.old_value)) + ' → ' + show(cut(x.new_value)), reason: reason });
       reqId++;
-    }
-    if (approver) {
-      for (const q of requests) {
-        history.push({ hist_id: h++, at: ctx.now, who: ctx.who, sop_id: sop.sop_id, rev: sop.current_rev, table: 'requests', row_id: String(q.req_id), field: 'status', old_value: 'Live', new_value: 'Accepted', reason: reason });
-      }
     }
     return { refusals: null, table: table, row: r.row, requests: requests, history: history };
   }
@@ -191,11 +186,16 @@ const ENGINE_LIVE = (function () {
   /* liveDecide(tables, reqIds, decision, ctx, approver) → { refusals } or { refusals: null, requests, rows: [{ table, row }], history }: the
      ticked live edits Accepted (nothing else written) or Declined with the reason, the row back to each request's old value by the
      decliner (spec part 7, guess 58: a live edit whose field changed again since is declined newest first) */
-  function liveDecide(tables, reqIds, decision, ctx, approver) {
+  /* build 82: rights = { edit, approve } (true, as before 82: an approver); another of the four decides, never the one who made it; a
+     Waiting one, a step added or removed live: on the Live edits page (its Decline puts a step back) */
+  const OWN = 'A live edit is accepted or declined by another of the four (Divyal, Samrat, Raj, Vishal), never by the one who made it.';
+  const PAGE = 'Accept or Decline this live edit on the Live edits page (/sop/live/).';
+  function liveDecide(tables, reqIds, decision, ctx, rights) {
     E.checkCtx(ctx, 'liveDecide');
     const status = decision ? decision.status : undefined;
     if (status !== 'Accepted' && status !== 'Declined') { fail('liveDecide', status + ' is not a decision (Accepted or Declined)'); }
-    if (!approver) { return refuse('Only Samrat or Raj ' + (status === 'Accepted' ? 'accepts' : 'declines') + ' a live edit.'); }
+    const can = rights === true ? { edit: true, approve: true } : (rights || {});
+    if (!can.edit && !can.approve) { return refuse('Only Divyal, Samrat, Raj or Vishal ' + (status === 'Accepted' ? 'accepts' : 'declines') + ' a live edit.'); }
     const why = status === 'Declined' ? (empty(decision.reason) ? null : String(decision.reason).trim()) : null;
     if (status === 'Declined' && why === null) { return refuse('Decline needs one line why.', 'reason'); }
     const ids = Array.isArray(reqIds) ? reqIds : [];
@@ -206,6 +206,8 @@ const ENGINE_LIVE = (function () {
       return q;
     });
     for (const q of reqs) {
+      if (q.status === 'Waiting' || (q.status === 'Live' && q.kind !== 'Field')) { return refuse(PAGE); }
+      if (q.status === 'Live' && first(q.asked_by) === first(ctx.who)) { return refuse(OWN); }
       if (q.status === 'Open') { return refuse('Request ' + q.req_id + ' is Open, not Live: it is accepted on the Requests tab.'); }
       if (q.status !== 'Live') { return refuse('Request ' + q.req_id + ' is ' + q.status + ' already.'); }
     }

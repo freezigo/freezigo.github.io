@@ -284,7 +284,10 @@ const ENGINE_REQUESTS = (function () {
      tab of the SOP's current revision (spec part 6). waiting: by Send, the newest first: { batch, by, at, when, why, rows: [{ req_id, place,
      words, label, old, new, stale, now_value }] }; live (build 77b, spec/example_live_77b.md part 7): the live edits waiting, the same way,
      stale when the value live now is not the edit's; declined: the last 7 days (guess 27); accepted: the newest first */
-  function requestsView(tables, sopId, canAccept, now) {
+  /* build 82: me = { name, roles } (optional): the live group holds the Waiting ones too; each live Send says status, own (made by me:
+     another of the four decides it) and page (Waiting, or a step added or removed: decided on the Live edits page); can_decide_live (the
+     roles edit or approve, or an approver) */
+  function requestsView(tables, sopId, canAccept, now, me) {
     const sop = SEL.sopOf(tables, sopId);
     const mine = (tables.requests || []).filter(q => q.sop_id === sop.sop_id && !empty(sop.current_rev) && q.rev === sop.current_rev);
     const view = function (q, live) {
@@ -300,11 +303,16 @@ const ENGINE_REQUESTS = (function () {
         new: nw, stale: !r || nowV !== (live ? nw : old), now_value: nowV };
     };
     const bySend = function (status, live) {
-      const rows = mine.filter(q => q.status === status).sort((a, b) => a.req_id - b.req_id);
+      const rows = mine.filter(q => (Array.isArray(status) ? status.indexOf(q.status) >= 0 : q.status === status)).sort((a, b) => a.req_id - b.req_id);
       const sends = [];
       for (const q of rows) {
         let s = sends.find(x => x.batch === q.batch);
-        if (!s) { s = { batch: q.batch, by: q.asked_by, at: q.asked_at, when: whenOf(q.asked_at), why: empty(q.why) ? null : q.why, rows: [], reqs: [] }; sends.push(s); }
+        if (!s) {
+          s = { batch: q.batch, by: q.asked_by, at: q.asked_at, when: whenOf(q.asked_at), why: empty(q.why) ? null : q.why, rows: [], reqs: [] };
+          if (live) { s.status = q.status; s.own = !!me && first(me.name) === first(q.asked_by); s.page = false; }
+          sends.push(s);
+        }
+        if (live && (q.status === 'Waiting' || q.kind !== 'Field')) { s.page = true; s.status = q.status; }
         const v = view(q, live);
         delete v.batch;
         s.rows.push(v);
@@ -315,7 +323,7 @@ const ENGINE_REQUESTS = (function () {
       sends.sort((a, b) => (String(b.at).localeCompare(String(a.at))) || (b.batch - a.batch));
       return { sends: sends, count: rows.length };
     };
-    const open = bySend('Open', false), live = bySend('Live', true);
+    const open = bySend('Open', false), live = bySend(['Live', 'Waiting'], true);
     const decided = (status, extra) => mine.filter(q => q.status === status && extra(q)).sort((a, b) => String(b.decided_at).localeCompare(String(a.decided_at)) || (b.req_id - a.req_id))
       .map(q => Object.assign(view(q, false), { by: q.decided_by, when: whenOf(q.decided_at) }, status === 'Declined' ? { reason: q.decline_reason } : {}));
     const strip = list => list.map(x => { delete x.stale; delete x.now_value; return x; });
@@ -324,7 +332,8 @@ const ENGINE_REQUESTS = (function () {
     const nextRev = rv && rv.status === 'Released' ? R.nextRev(rv.rev) : null;
     const floorLine = nextRev ? rv.rev + ' is on the floor. Accept makes ' + nextRev + ', a new Draft, with the rows you accept; ' + rv.rev + ' stays on the floor until ' + nextRev + ' is released.' : null;
     return { waiting: open.sends, live: live.sends, declined: strip(decided('Declined', q => recent(q.decided_at, now))), accepted: strip(decided('Accepted', () => true)),
-      can_accept: !!canAccept, waiting_count: open.count, live_count: live.count, floor_line: floorLine, next_rev: nextRev };
+      can_accept: !!canAccept, waiting_count: open.count, live_count: live.count, floor_line: floorLine, next_rev: nextRev,
+      can_decide_live: !!canAccept || (!!me && Array.isArray(me.roles) && me.roles.indexOf('edit') >= 0) };
   }
 
   /* acceptPlan(tables, reqIds, approver) → { refusals } or { refusals: null, groups }: the ticked requests checked (an approver; Open; the

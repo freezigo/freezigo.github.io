@@ -8,7 +8,8 @@
    Build 78d (the ERP chat's finding on erp_sop79c): the network is asked with cache 'no-cache', so the browser's own cache (GitHub Pages:
    max-age=600) never hands a floor page an older config.js or floor_run.js after a deploy; an unchanged file costs a 304. */
 const FLOOR_CACHE = 'sop-floor-v1';
-const FLOOR_FILES = /\/sop\/(floor\/(index\.html|floor\.js|floor\.css)?|config\.js|engine\/floor_run\.js)$/;
+/* build 82 (spec.md NEXT JOB 0t9): the Floor App installs like an app: its manifest and icons are kept too */
+const FLOOR_FILES = /\/sop\/(floor\/(index\.html|floor\.js|floor\.css|manifest\.webmanifest|icons\/floor-(192|512)\.png)?|config\.js|engine\/floor_run\.js)$/;
 self.addEventListener('install', function () { self.skipWaiting(); });
 self.addEventListener('activate', function (e) { e.waitUntil(self.clients.claim()); });
 self.addEventListener('fetch', function (e) {

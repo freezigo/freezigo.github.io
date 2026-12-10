@@ -1,4 +1,4 @@
-/* SOP App contract 1.12: SOP tables (machine version of schema/contract.md
+/* SOP App contract 1.13: SOP tables (machine version of schema/contract.md
    parts 3 and 4). Every field: name, type, req (required), note and
    example (shown under the input on Builder screens). Types: text, int,
    number, bool, date, datetime, list_text, list_int, set (with set name).
@@ -294,7 +294,7 @@ const TYPES = (function () {
     f('old_value', 'text', false, 'The value at Send, as History writes it. Empty = none.', '1295'),
     f('new_value', 'text', false, 'The value asked for, as History writes it. Empty = to be emptied.', '1300'),
     f('why', 'text', false, 'One line for the Send. Empty in draft mode.', 'Datum from Divyal\'s check'),
-    f('status', 'set', true, 'Open = waiting for Samrat or Raj. Accepted = written into the SOP. Declined = not written, with the reason. Live = written at once on a released revision, to be confirmed (build 77b).', 'Open', { set: 'request_status' }),
+    f('status', 'set', true, 'Open = waiting for Samrat or Raj. Accepted = written into the SOP. Declined = not written, with the reason. Live = written at once on a released revision, to be confirmed by another of the four (build 77b; 82). Waiting = a live edit that removes a hold, a check or a safety item: written only when Samrat or Raj accepts it (1.13, build 82).', 'Open', { set: 'request_status' }),
     f('asked_by', 'text', true, 'Who asked: the login online, the name at the top on the PC.', 'Divyal'),
     f('asked_at', 'datetime', true, 'When it was sent, with offset.', '2026-12-09T14:02:00+05:30'),
     f('decided_by', 'text', false, 'Who accepted or declined. Empty while Open.', 'Raj'),
@@ -303,7 +303,7 @@ const TYPES = (function () {
   ] };
 
   tables.meta = { key: [], fields: [
-    f('contract_version', 'text', true, 'Contract this data follows.', '1.12'),
+    f('contract_version', 'text', true, 'Contract this data follows.', '1.13'),
     f('data_build', 'int', true, 'Master build the data came from.', '14'),
     f('imported_at', 'datetime', true, 'When the import ran.', '2026-11-05T18:30:00+05:30'),
     f('import_note', 'text', true, 'What the import did.', '116 keys, 16 sections'),
@@ -317,6 +317,6 @@ const TYPES = (function () {
      (store.js; store/online.js on a page that only reads) */
   const added = { requests: '1.9' };
 
-  return { version: '1.12', tables: tables, removed: removed, added: added };
+  return { version: '1.13', tables: tables, removed: removed, added: added };
 })();
 if (typeof module !== 'undefined') module.exports = TYPES;

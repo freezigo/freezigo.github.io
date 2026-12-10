@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#14181f">
+<title>Live edits</title>
+<link rel="stylesheet" href="../ui/style.css">
+<link rel="stylesheet" href="live.css">
+</head>
+<body>
+<!-- Live edits on the floor (SOP App build 82, spec/example_live_floor_82.md; FROM_UI_CHAT_11DEC.md part 4): Divyal, Samrat, Raj and Vishal
+     change a released SOP live, on a phone or the PC; another of the four accepts or declines. Online only (the ERP's login). -->
+<div id="topbar"></div>
+<div id="error-banner" hidden></div>
+<main id="lv"></main>
+<script src="../config.js"></script>
+<script src="../schema/sets.js"></script>
+<script src="../schema/types.js"></script>
+<script src="../vendor/supabase.js"></script>
+<script src="../store/online.js"></script>
+<script src="../engine/select.js"></script>
+<script src="../engine/text.js"></script>
+<script src="../engine/edit.js"></script>
+<script src="../engine/lists.js"></script>
+<script src="../engine/forms.js"></script>
+<script src="../engine/live_floor.js"></script>
+<script src="live.js"></script>
+</body>
+</html>

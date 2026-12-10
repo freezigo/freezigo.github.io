@@ -1,4 +1,4 @@
-# SOP App data contract, version 1.12 (1.0 frozen at Stage 2; 1.1 and 1.2 on 2026-11-07, 1.3 and 1.4 on 2026-11-12, 1.5 on 2026-11-13, 1.6 on 2026-11-16, 1.7 on 2026-11-27, 1.8 on 2026-12-02, 1.9 on 2026-12-09, 1.10 and 1.11 on 2026-12-10, 1.12 on 2026-12-11, see the end)
+# SOP App data contract, version 1.13 (1.0 frozen at Stage 2; 1.1 and 1.2 on 2026-11-07, 1.3 and 1.4 on 2026-11-12, 1.5 on 2026-11-13, 1.6 on 2026-11-16, 1.7 on 2026-11-27, 1.8 on 2026-12-02, 1.9 on 2026-12-09, 1.10 and 1.11 on 2026-12-10, 1.12 and 1.13 on 2026-12-11, see the end)
 
 Written 2026-11-05, Builder step 2. Machine version: schema\types.js,
 schema\types_floor.js, schema\sets.js, schema\source_map.json. Both say the
@@ -625,3 +625,13 @@ logged in spec.md's decision log with its reason.
   (tools/data_gu2.js) writes the 82 drafts of TANK-01 Rev 02 and the Values
   Needed row for 4.5 iv. A page whose layout differs from the database's
   only reads, as since 1.7: the step and the page go together.
+
+## Changes in 1.13 (2026-12-11, Vishal 11 Dec 2026 01:07 to 01:13 IST, FROM_UI_CHAT_11DEC.md part 4: live edits on the floor, "approved as a contract change by Vishal's answers; log it"; spec\example_live_floor_82.md part 2)
+
+- requests.status: one more value, Waiting: a live edit that removes a hold, a check or a safety item (or empties a Check, a Warning or
+  an If fail). Nothing is written into the SOP until Samrat or Raj accepts it (the skill, Revision control).
+- Live edits widen (build 82): every field of a step but its Key, numbers, Type, Hold, Signed by, Class and the link to a process SOP;
+  a step added (kind Step added, new_value the JSON {after, place, fields}); a step removed (kind Step retired, old_value the step's row
+  as JSON with _after, the Key before it). Made and decided online by public.sop_live_edit and public.sop_live_decide; decided by another
+  of the four SOP people (roles edit or approve), never the one who made it; a Waiting one by Samrat or Raj.
+- No table or field is added. 1.3 to 1.12 files read as 1.13. Every write says 1.13. The PC's \data stays as it is.

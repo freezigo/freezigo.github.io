@@ -250,13 +250,14 @@
   }
   function drawSignIn() {
     const last = ls.get(K.person, null);
-    const list = (S.people || []).slice().sort((a, b) => (last && a.id === last.id ? -1 : last && b.id === last.id ? 1 : a.name.localeCompare(b.name)));
-    return '<div class="tiles">' + list.map(p => '<button class="tile' + (last && p.id === last.id ? ' last' : '') + '" data-act="pick" data-id="' + esc(p.id) + '">' + esc(p.name) + '</button>').join('') + '</div>';
+    /* build 82b (NEXT JOB 0t12, the thumb zone): the names fill from the bottom, the person last signed in on this phone last (nearest the thumb) */
+    const list = (S.people || []).slice().sort((a, b) => (last && a.id === last.id ? 1 : last && b.id === last.id ? -1 : b.name.localeCompare(a.name)));
+    return '<div class="grow"></div><div class="tiles">' + list.map(p => '<button class="tile' + (last && p.id === last.id ? ' last' : '') + '" data-act="pick" data-id="' + esc(p.id) + '">' + esc(p.name) + '</button>').join('') + '</div>';
   }
   function drawPin() {
     let d = ''; for (let i = 0; i < 4; i++) { d += '<i class="' + (i < S.pin.length ? 'on' : '') + '"></i>'; }
-    return '<div class="pin-name">' + esc(S.pick ? S.pick.name : '') + '</div><div class="dots' + (S.pinBad ? ' bad' : '') + '">' + d + '</div>' + pad('pin') +
-      '<div class="bottom"><button class="icon-btn" data-act="signin-list">‹</button></div>';
+    return '<div class="top"><button class="icon-btn" data-act="signin-list">‹</button></div><div class="grow"></div>' +   /* 82b: back is rare, at the top */
+      '<div class="pin-name">' + esc(S.pick ? S.pick.name : '') + '</div><div class="dots' + (S.pinBad ? ' bad' : '') + '">' + d + '</div>' + pad('pin');
   }
   function pad(kind) {
     const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', kind === 'pin' || kind === 'sign' ? '' : '.', '0', '⌫'];
@@ -273,17 +274,19 @@
       return '<button class="card ' + (x.kind === 'hold' ? 'hold' : x.why === 'repair_limit' ? 'stopped' : 'call') + '" data-act="super" data-kind="' + x.kind + '" data-id="' + esc(x.rec_id || x.call_id) + '">' +
         '<span class="pic">' + icon + '</span><span><div class="serial">' + esc(x.serial || '') + '</div><div class="sec">' + (x.section || '') + ' · ' + esc(secName(s)) + '</div></span>' +
         '<span class="state">' + sub + '</span></button>';
-    }).join('') : '';
-    const body = (cards.length || sup) ? sup + cards.map(function (c) {
+    }).join('\u0001') : '';
+    /* 82b (0t12): the cards stack from the bottom up: the first of the list (the running section, then the holds and calls) lowest */
+    const body = (cards.length || sup) ? '<div class="grow"></div>' + (sup + '\u0001' + cards.map(function (c) {
       const wo = woOf(c.wo_id), s = secOf(wo, c.section);
       const icon = c.state === 'running' ? '▶' : c.state === 'hold' ? '⏳' : c.state === 'paused' ? '⏸' : c.state === 'stopped' ? '🛑' : '✓';
       return '<button class="card ' + c.state + '" data-act="card" data-wo="' + esc(c.wo_id) + '" data-sec="' + c.section + '" data-run="' + esc(c.run_id || '') + '">' +
         '<span class="pic">' + cardPic(wo) + '</span><span><div class="serial">' + esc(c.serial || '') + '</div><div class="sec">' + c.section + ' · ' + esc(secName(s)) + '</div></span>' +
         '<span class="state">' + icon + (c.state !== 'ready' ? '<div class="count">' + c.done + ' / ' + c.of + '</div>' : '') + '</span></button>';
-    }).join('') : '<div class="empty">⏳</div>';
+    }).join('\u0001')).split('\u0001').filter(Boolean).reverse().join('') : '<div class="empty">⏳</div>';
     return top(false) + body;
   }
-  const isSuper = () => !!S.person && (S.person.floor_role === 'Supervisor' || S.person.floor_role === 'QC');
+  /* build 82: one person, several roles (engine flRoles) */
+  const isSuper = () => !!S.person && E.flRoles(S.person).some(r => r === 'Supervisor' || r === 'QC');
   const stepNo = (wo, key) => { const t = wo && wo.plan.steps.find(x => x.key === key); return t ? t.step_no : ''; };
   const stepCounts = function (x) { const o = {}; x.plan.steps.forEach(s => { o[s.section] = (o[s.section] || 0) + 1; }); return o; };
   function drawStart() {
@@ -293,7 +296,7 @@
     const others = (S.jobs.people || []).filter(p => p.id !== me);
     return top(true) + '<div class="head"><span class="pic">' + cardPic(wo) + '</span><span><div class="serial">' + esc(wo.serial || '') + '</div><div class="sec">' + s.section + ' · ' + esc(secName(s)) + '</div></span></div>' +
       '<div class="ppe">' + ppe + '<span data-act="tools">🧰</span>' + (E.flDrawings(wo.plan).some(x => picOf(x)) ? '<span data-act="drawings">📐</span>' : '') + '</div>' +
-      '<div class="crew"><button class="person in">' + esc(S.person.name) + '</button>' +
+      '<div class="grow"></div><div class="crew"><button class="person in">' + esc(S.person.name) + '</button>' +
       others.map(p => '<button class="person' + (S.crewPick.indexOf(p.id) >= 0 ? ' in' : '') + '" data-act="crew" data-id="' + esc(p.id) + '">' + esc(p.name) + '</button>').join('') + '</div>' +
       '<div class="bottom"><button class="main go" data-act="start">▶ ' + esc(w('start')) + '</button></div>';
   }
@@ -312,7 +315,9 @@
     const helpers = crew.length ? '<div class="helpers">' + crew.map(h => '<button class="' + (h.in ? '' : 'out') + '" data-act="helper" data-id="' + esc(h.id) + '">' + esc(nameOf(h.id)) + '</button>').join('') + '</div>' : '';
     const canPause = c.run.status === 'Running' || c.run.status === 'On hold';
     const bar = '<div class="bar"><button class="of" data-act="steps">' + Math.min(at + 1, c.list.length) + ' / ' + c.list.length + '</button><span class="num">' + esc(c.wo.serial || '') + '</span>' +
-      (c.run.attempt > 1 ? '<span class="num">🔁 ' + (c.run.attempt - 1) + '</span>' : '') + (canPause ? '<button class="icon-btn pause" data-act="pause">⏸</button>' : '') + '</div>';
+      (c.run.attempt > 1 ? '<span class="num">🔁 ' + (c.run.attempt - 1) + '</span>' : '') + '</div>';
+    /* 82b (0t12): ⏸ moves down beside ✗ (used every pause), in the bottom row of each step screen */
+    const pz = canPause ? '<button class="icon-btn pause" data-act="pause">⏸</button>' : '';
     if (c.run.status === 'Paused') {
       const p = c.v.pauses.filter(x => x.run_id === S.run && !x.resumed_at).pop();
       const ic = p ? (E.PAUSE_REASONS.find(x => x[0] === p.reason) || ['', '⏸'])[1] : '⏸';
@@ -341,9 +346,9 @@
     if (step.step_type === 'Hold') {
       if (c.next.wait) {   /* the hold's line big, as on F4: what the supervisor checks (FLOOR_TRY_10DEC finding 3) */
         return top(true) + bar + helpers + pic + '<div class="holdcard"><div class="big">⏳</div>' + head + '</div>' +
-          '<div class="bottom"><button class="main sign" data-act="sign-here">✍</button></div>';
+          '<div class="bottom">' + pz + '<button class="main sign" data-act="sign-here">✍</button></div>';
       }
-      return top(true) + bar + helpers + pic + '<div class="holdcard"><div class="big">⏳</div>' + head + '</div><div class="bottom"><button class="main stop" data-act="hold">' + esc(w('hold')) + '</button></div>';
+      return top(true) + bar + helpers + pic + '<div class="holdcard"><div class="big">⏳</div>' + head + '</div><div class="bottom">' + pz + '<button class="main stop" data-act="hold">' + esc(w('hold')) + '</button></div>';
     }
     if (step.step_type === 'Reading') {
       const has = x => x !== null && x !== undefined;
@@ -354,8 +359,8 @@
       const sh = stepShow(step, c.wo);
       const pb = !sh ? '' : sh.kind === 'photo' ? '<button class="icon-btn picbtn" data-act="photo" data-n="' + esc(sh.n) + '">🖼</button>'
         : '<button class="icon-btn picbtn" data-act="pics" data-key="' + esc(step.key) + '">🖼</button>';
-      return top(true) + bar.replace(/<\/div>$/, pb + '</div>') + helpers + head + tgt + '<div class="entry ' + cls + '">' + esc(S.entry || ' ') + (S.flash ? (cls === 'good' ? ' ✓' : ' ✗') : '') + '</div>' + pad('num') +
-        '<div class="bottom"><button class="main go" data-act="enter">⏎</button></div>';
+      return top(true) + bar.replace(/<\/div>$/, pb + '</div>') + helpers + head + '<div class="grow"></div>' + tgt + '<div class="entry ' + cls + '">' + esc(S.entry || ' ') + (S.flash ? (cls === 'good' ? ' ✓' : ' ✗') : '') + '</div>' + pad('num') +
+        '<div class="bottom">' + pz + '<button class="main go" data-act="enter">⏎</button></div>';
     }
     if (E.flAsks(step, c.list) === 'yesno') {
       if (S.setupPick) {
@@ -363,14 +368,20 @@
         return top(true) + bar + head + '<div class="tiles">' + su.map(x => '<button class="tile" data-act="setup-from" data-wo="' + esc(x.wo_id) + '">' + esc(x.serial || x.wo_id) + '</button>').join('') +
           (su.length ? '' : '<div class="empty">✗</div>') + '</div><div class="bottom"><button class="icon-btn" data-act="setup-back">‹</button></div>';
       }
-      return top(true) + bar + helpers + pic + head + '<div class="grow"></div><div class="bottom yesno"><button class="no" data-act="ans-no">' + esc(w('no')) + '</button><button class="yes" data-act="ans-yes">' + esc(w('yes')) + '</button></div>';
+      return top(true) + bar + helpers + pic + head + '<div class="grow"></div><div class="bottom yesno">' + pz + '<button class="no" data-act="ans-no">' + esc(w('no')) + '</button><button class="yes" data-act="ans-yes">' + esc(w('yes')) + '</button></div>';
     }
-    return top(true) + bar + helpers + pic + head + '<div class="grow"></div><div class="bottom"><button class="no" data-act="notok">✗</button>' +
+    return top(true) + bar + helpers + pic + head + '<div class="grow"></div><div class="bottom">' + pz + '<button class="no" data-act="notok">✗</button>' +
       (c.next.skip === 'may' ? '<button class="skipbtn" data-act="skip">⏭</button>' : '') + '<button class="yes" data-act="ok">✓</button></div>';
   }
   /* build 80c (FROM_UI_CHAT_11DEC.md): the step line as a newcomer needs it (engine flParts): the verb once, big, when the clubbed parts share
      it; each part with the numbers of its own Check part, big and bold; an amber ? where the SOP gives no value; the ? button (data-act
      "check") opens the Check in the phone's language. The caller closes the div. */
+  /* build 82 (FROM_UI_CHAT_11DEC.md 4.2): a step changed live since the lead started the section shows 🆕 beside its number (engine flNewMark) */
+  function newMark(step) {
+    const v = S.jobs ? view() : null;
+    const run = v && S.run ? v.runs.find(r => r.run_id === S.run) : null;
+    return E.flNewMark(step, run) ? '<span class="newmark" title="">🆕</span>' : '';
+  }
   function lineHtml(step) {
     const p = E.flParts(step, S.lang);
     const val = x => (x.values.length ? x.values.map(v => '<b class="val">' + esc(v) + '</b>').join('') : '') + (x.ask ? '<b class="val ask">?</b>' : '');
@@ -378,11 +389,11 @@
     const q = E.flCheckText(step, S.lang) ? '<button class="icon-btn qbtn" data-act="check">?</button>' : '';
     if (p.parts.length === 1 && !p.parts[0].label) {
       const x = p.parts[0];
-      return '<div class="line"><span class="num">' + esc(step.step_no) + '</span> ' + esc(x.text) + tool + q +
+      return '<div class="line"><span class="num">' + esc(step.step_no) + '</span>' + newMark(step) + ' ' + esc(x.text) + tool + q +
         (x.values.length || x.ask ? '<div class="vals">' + val(x) + '</div>' : '');
     }
     const many = p.parts.length >= 5 ? ' many' : '';
-    return '<div class="line parted' + many + '"><span class="num">' + esc(step.step_no) + '</span> ' + (p.verb ? '<span class="verb">' + esc(p.verb) + '</span>' : '') + tool + q +
+    return '<div class="line parted' + many + '"><span class="num">' + esc(step.step_no) + '</span>' + newMark(step) + ' ' + (p.verb ? '<span class="verb">' + esc(p.verb) + '</span>' : '') + tool + q +
       '<div class="parts">' + p.parts.map(x => '<div class="part"><span class="pt"><span class="pl">' + esc(x.label) + '.</span>' + esc(x.text) + '</span>' +
         (x.values.length || x.ask ? '<span class="pv">' + val(x) + '</span>' : '') + '</div>').join('') + '</div>';
   }
@@ -416,7 +427,7 @@
     const c = current(), step = c.list[c.next.index], s = secOf(c.wo, S.section), wo0 = c.wo;
     const codes = E.flDefects(c.wo.plan.defects || [], s.name);
     return top(true) + '<div class="line"><span class="num">' + esc(step.step_no) + '</span> ✗' + (S.entry ? ' ' + esc(S.entry) + ' ' + esc(step.unit || '') : '') + '</div>' +
-      '<div class="codes">' + codes.map(k => '<button class="code' + (S.defect === k ? ' on' : '') + '" data-act="code" data-k="' + esc(k) + '">' + codeIcon(wo0, k) + '<small>' + esc(k) + '</small>' + codeName(wo0, k) + '</button>').join('') + '</div>' +
+      '<div class="grow"></div><div class="codes">' + codes.map(k => '<button class="code' + (S.defect === k ? ' on' : '') + '" data-act="code" data-k="' + esc(k) + '">' + codeIcon(wo0, k) + '<small>' + esc(k) + '</small>' + codeName(wo0, k) + '</button>').join('') + '</div>' +
       '<label class="shot" style="display:flex;align-items:center;justify-content:center;border-radius:14px">' + (S.shotUrl ? '<img src="' + S.shotUrl + '" alt="">' : '📷') +
       '<input id="cam" type="file" accept="image/*" capture="environment" hidden></label>' +
       '<div class="bottom"><button class="yes" data-act="save-notok"' + (S.defect ? '' : ' disabled style="opacity:.4"') + '>✓' + (S.defect && !S.shot && S.noPhotoOk ? ' ✓' : '') + '</button></div>';
@@ -430,16 +441,16 @@
     const back = '<div class="bottom"><button class="icon-btn" data-act="sign-cancel">‹</button></div>';
     if (g.step === 'pick') {
       const list = ((S.jobs && S.jobs.people) || []).filter(p => E.flCanSign(p, { lead: g.lead }));
-      return head + '<div class="tiles">' + list.map(p => '<button class="tile" data-act="sign-who" data-id="' + esc(p.id) + '">' + esc(p.name) + '</button>').join('') + '</div>' +
+      return head + '<div class="grow"></div><div class="tiles">' + list.map(p => '<button class="tile" data-act="sign-who" data-id="' + esc(p.id) + '">' + esc(p.name) + '</button>').join('') + '</div>' +
         (list.length ? '' : '<div class="empty">✗</div>') + back;
     }
     if (g.step === 'pin') {
       let d = ''; for (let i = 0; i < 4; i++) { d += '<i class="' + (i < g.pin.length ? 'on' : '') + '"></i>'; }
-      return head + '<div class="pin-name">' + esc(g.who.name) + '</div><div class="dots' + (g.bad ? ' bad' : '') + '">' + d + '</div>' + pad('sign') + back;
+      return head + '<div class="grow"></div><div class="pin-name">' + esc(g.who.name) + '</div><div class="dots' + (g.bad ? ' bad' : '') + '">' + d + '</div>' + pad('sign') + back;
     }
     if (g.step === 'code') {
       const s = secOf(wo, g.section), codes = E.flDefects(wo.plan.defects || [], s.name), wo0 = wo;
-      return head + '<div class="codes">' + codes.map(k => '<button class="code' + (g.defect === k ? ' on' : '') + '" data-act="sign-code" data-k="' + esc(k) + '">' + codeIcon(wo0, k) + '<small>' + esc(k) + '</small>' + codeName(wo0, k) + '</button>').join('') + '</div>' +
+      return head + '<div class="grow"></div><div class="codes">' + codes.map(k => '<button class="code' + (g.defect === k ? ' on' : '') + '" data-act="sign-code" data-k="' + esc(k) + '">' + codeIcon(wo0, k) + '<small>' + esc(k) + '</small>' + codeName(wo0, k) + '</button>').join('') + '</div>' +
         '<div class="bottom"><button class="icon-btn" data-act="sign-cancel">‹</button><button class="yes" data-act="sign-save"' + (g.defect ? '' : ' disabled style="opacity:.4"') + '>✓</button></div>';
     }
     return head + (g.by ? '<div class="pin-name">' + esc(g.by) + '</div>' : '') + (g.err ? '<div class="empty bad">☁ ✗</div>' : '') + '<div class="grow"></div>' +
@@ -466,9 +477,10 @@
   }
   function drawSettings() {
     const L = [['gu', 'ગુજરાતી'], ['en', 'English'], ['hi', 'हिंदी']];
-    return top(true) + '<div class="langs">' + L.map(l => '<button class="lang' + (S.lang === l[0] ? ' on' : '') + '" data-act="lang" data-k="' + l[0] + '"' + (l[0] === 'hi' ? ' disabled' : '') + '>' + l[1] + '</button>').join('') + '</div>' +
-      '<div class="builds">Floor App ' + esc(CONFIG.floor_build) + ' · SOP Builder ' + esc(CONFIG.builder_build) + ' · ' + esc(dev) + '</div>' +
-      '<button class="out-btn" data-act="signout">' + esc(w('out')) + '</button>';
+    /* 82b (0t12): Sign out (rare) at the top, the languages at the bottom */
+    return top(true) + '<button class="out-btn" data-act="signout">' + esc(w('out')) + '</button>' +
+      '<div class="builds">Floor App ' + esc(CONFIG.floor_build) + ' · SOP Builder ' + esc(CONFIG.builder_build) + ' · ' + esc(dev) + '</div><div class="grow"></div>' +
+      '<div class="langs">' + L.map(l => '<button class="lang' + (S.lang === l[0] ? ' on' : '') + '" data-act="lang" data-k="' + l[0] + '"' + (l[0] === 'hi' ? ' disabled' : '') + '>' + l[1] + '</button>').join('') + '</div>';
   }
   function drawOverlay() {
     if (!S.overlay) { return ''; }
@@ -505,14 +517,30 @@
         return '<div' + (can ? ' class="undo" data-act="undo" data-rec="' + esc(r.rec_id) + '"' : '') + '><b>' + m + '</b> ' + esc(s.step_no) + ' ' + esc(E.flLine(s, S.lang)) + (can ? ' <span class="ic">↩️</span>' : '') + '</div>';
       }).join('') + '</div>';
     }
-    return '<div class="overlay' + (S.overlay === 'check' ? ' solid' : '') + '"><button class="icon-btn close" data-act="close">✕</button><div style="margin-top:64px">' + inner + '</div></div>';
+    return '<div class="overlay' + (S.overlay === 'check' ? ' solid' : '') + (S.overlay === 'pause' ? ' low' : '') + '"><button class="icon-btn close" data-act="close">✕</button><div style="margin-top:64px">' + inner + '</div></div>';
   }
   /* a short lock after each tick: the next step slides in, its buttons live again after 0.8 s (FLOOR_TRY_10DEC finding 4) */
   const LOCK_MS = 800;
   const TICKS = ['ok', 'notok', 'hold', 'skip', 'ans-no', 'ans-yes', 'enter'];
   function lockTicks() { S.lockUntil = Date.now() + LOCK_MS; setTimeout(draw, LOCK_MS + 20); }
+  /* build 82b (NEXT JOB 0t13): the first screen of the floor link, before sign-in: one big button at the bottom (engine flInstallCase) */
+  const INSTALL_KEYS = { installed: 'fz.floor.installed', no: 'fz.floor.noinstall' };
+  function drawInstall() {
+    const x = '<div class="top"><span class="me"></span><button class="icon-btn" data-act="no-install">✕</button></div>';
+    const logo = '<div class="install-logo"><img src="icons/floor-512.png" alt=""></div><div class="grow"></div>';
+    if (S.install === 'install') {
+      return x + logo + '<div class="bottom"><button class="main go" data-act="install"' + (S.bip ? '' : ' data-wait="1"') + '>⬇ ઇન્સ્ટોલ / Install</button></div>';
+    }
+    if (S.install === 'chrome') {
+      const href = 'intent://' + location.host + location.pathname + '#Intent;scheme=' + location.protocol.replace(':', '') + ';package=com.android.chrome;end';
+      return x + logo + '<div class="bottom"><a class="main go linkbtn" data-act="open-chrome" href="' + esc(href) + '">🌐 Chrome માં ખોલો / Open in Chrome</a></div>';
+    }
+    /* an iPhone: Share, then Add to Home Screen, as a picture (no sentence) */
+    return x + logo + '<div class="ios-taps"><span class="tap">⬆︎</span><span class="arrow">➜</span><span class="tap">⊞ ＋</span></div>';
+  }
   function draw() {
     let h;
+    if (!S.token && (S.install === 'install' || S.install === 'chrome' || S.install === 'ios')) { app.innerHTML = drawInstall(); app.dataset.screen = 'install'; return; }
     if (!S.token) { h = S.screen === 'pin' ? drawPin() : drawSignIn(); }
     else if (S.screen === 'start') { h = drawStart(); }
     else if (S.screen === 'step') { h = drawStep(); }
@@ -526,6 +554,9 @@
     const fresh = app.querySelector('.line'); if (fresh && S.slideKey !== fresh.textContent) { S.slideKey = fresh.textContent; fresh.classList.add('slide'); }
     app.classList.toggle('reading', !!app.querySelector('[data-act="enter"]'));
     app.dataset.screen = S.token ? S.screen : (S.screen === 'pin' ? 'pin' : 'signin');
+    /* 82b (0t12): a list that grows up opens at its bottom (the running section and the last name nearest the thumb) */
+    const shown = app.dataset.screen + '|' + app.querySelectorAll('.card, .tile').length;
+    if (shown !== S.shownScreen) { S.shownScreen = shown; if (/^(jobs|signin)\|/.test(shown)) { try { window.scrollTo(0, document.documentElement.scrollHeight); } catch (e) { /* none */ } } }
     const cam = document.getElementById('cam');
     if (cam) { cam.onchange = () => cam.files[0] && takePhoto(cam.files[0]); }
     if (app.querySelector('.skipping') && !S.skipTimer) { S.skipTimer = setTimeout(autoSkip, 350); }
@@ -556,6 +587,13 @@
   /* ---- taps ---- */
   async function act(a, el) {
     const c = (S.screen === 'step' || S.screen === 'defect') ? current() : null;
+    if (a === 'no-install') { ls.set(INSTALL_KEYS.no, true); S.install = 'app'; return draw(); }
+    if (a === 'install') {
+      if (!S.bip) { return; }
+      const bip = S.bip; S.bip = null; bip.prompt();
+      try { const ch = await bip.userChoice; if (ch && ch.outcome === 'accepted') { ls.set(INSTALL_KEYS.installed, true); S.install = 'app'; } } catch (e) { /* no choice */ }
+      return draw();
+    }
     if (a === 'pick') { S.pick = (S.people || []).find(p => p.id === el.dataset.id); S.pin = ''; S.screen = 'pin'; return draw(); }
     if (a === 'signin-list') { S.screen = 'signin'; S.pin = ''; return draw(); }
     if (a === 'key' && S.screen === 'sign' && S.sign && S.sign.step === 'pin') {
@@ -706,6 +744,10 @@
     return rpc('floor_people_list', {}).then(function (p) { S.people = p; ls.set(K.people, p); S.online = true; draw(); }).catch(function () { S.online = false; draw(); });
   }
   async function begin() {
+    /* 82b (0t13): which first screen this phone gets */
+    const standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+    if (standalone) { ls.set(INSTALL_KEYS.installed, true); }
+    S.install = E.flInstallCase({ ua: navigator.userAgent, standalone: standalone, installed: !!ls.get(INSTALL_KEYS.installed, false), dismissed: !!ls.get(INSTALL_KEYS.no, false) });
     await showKept().catch(() => null);
     if (S.token) {
       draw();
@@ -719,6 +761,8 @@
     draw(); loadPeople();
   }
   window.addEventListener('online', () => sync());
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); S.bip = e; if (S.install === 'install') { draw(); } });
+  window.addEventListener('appinstalled', function () { ls.set(INSTALL_KEYS.installed, true); S.install = 'app'; draw(); });
   setInterval(function () { if (S.token && !S.syncing && S.screen === 'jobs') { sync(); } }, 20000);
   /* the SOP Builder's own worker (scope /sop/) keeps the floor files, so the page opens with no network (online only; never on file://) */
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {

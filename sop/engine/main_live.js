@@ -20,14 +20,14 @@ const ENGINE_LIVE_MAIN = (function () {
   }
 
   /* saveLive({ tables, sop_id, table, id, values, ids, ctx, me, online }) → { refusals } or { refusals: null, live, accepted, new_history,
-     tables }: one live edit (LV.liveRow); an approver's is Accepted at once (guess 57) */
+     tables }: one live edit (LV.liveRow); Live for an approver too since build 82 (guess 57 changed: another of the four accepts it) */
   function saveLive(input) {
     need(input, ['tables', 'sop_id', 'table', 'id', 'values', 'ids', 'ctx', 'me', 'online'], 'saveLive');
     const t = input.tables;
     const approver = RQ.approverOf(input.me, input.online);
     const r = LV.liveRow(t, input.sop_id, { table: input.table, id: input.id, values: input.values }, input.ids, input.ctx, approver);
     if (r.refusals) { return { refusals: r.refusals }; }
-    return { refusals: null, live: r.requests.length, accepted: approver, new_history: r.history, tables: written(t, [{ table: r.table, row: r.row }], r.requests, r.history) };
+    return { refusals: null, live: r.requests.length, accepted: false, new_history: r.history, tables: written(t, [{ table: r.table, row: r.row }], r.requests, r.history) };
   }
   /* checkGujaratiLive({ tables, sop_id, key, ids, ctx, me, online }) → saveLive of the Gujarati line without its "(draft)" mark */
   function checkGujaratiLive(input) {
@@ -44,11 +44,19 @@ const ENGINE_LIVE_MAIN = (function () {
     }
     return saveLive(Object.assign({}, input, { table: 'steps', id: input.key, values: off }));
   }
+  /* build 82: who decides a live edit: any of the four (the role edit or approve online; on the PC the name at the top) */
+  function rightsOf(me, online) {
+    const approve = RQ.approverOf(me, online);
+    if (!me) { return { edit: false, approve: false }; }
+    if (online) { return { edit: Array.isArray(me.roles) && me.roles.indexOf('edit') >= 0, approve: approve }; }
+    const f = String(me.name || '').trim().split(/\s+/)[0].toLowerCase();
+    return { edit: ['divyal', 'samrat', 'raj', 'vishal'].indexOf(f) >= 0, approve: approve };
+  }
   /* acceptLive({ tables, req_ids, ctx, me, online }) → { refusals } or { refusals: null, accepted, new_history, tables } */
   function acceptLive(input) {
     need(input, ['tables', 'req_ids', 'ctx', 'me', 'online'], 'acceptLive');
     const t = input.tables;
-    const d = LV.liveDecide(t, input.req_ids, { status: 'Accepted' }, input.ctx, RQ.approverOf(input.me, input.online));
+    const d = LV.liveDecide(t, input.req_ids, { status: 'Accepted' }, input.ctx, rightsOf(input.me, input.online));
     if (d.refusals) { return { refusals: d.refusals }; }
     return { refusals: null, accepted: d.requests.length, new_history: d.history, tables: written(t, d.rows, d.requests, d.history) };
   }
@@ -57,11 +65,11 @@ const ENGINE_LIVE_MAIN = (function () {
   function declineLive(input) {
     need(input, ['tables', 'req_ids', 'reason', 'ctx', 'me', 'online'], 'declineLive');
     const t = input.tables;
-    const d = LV.liveDecide(t, input.req_ids, { status: 'Declined', reason: input.reason }, input.ctx, RQ.approverOf(input.me, input.online));
+    const d = LV.liveDecide(t, input.req_ids, { status: 'Declined', reason: input.reason }, input.ctx, rightsOf(input.me, input.online));
     if (d.refusals) { return { refusals: d.refusals }; }
     return { refusals: null, declined: d.requests.length, new_history: d.history, tables: written(t, d.rows, d.requests, d.history) };
   }
 
-  return { saveLive, checkGujaratiLive, acceptLive, declineLive };
+  return { saveLive, checkGujaratiLive, acceptLive, declineLive, rightsOf };
 })();
 if (typeof module !== 'undefined') module.exports = ENGINE_LIVE_MAIN;

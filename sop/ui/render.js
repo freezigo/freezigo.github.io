@@ -69,7 +69,9 @@ const RENDER = (function () {
     if (!me) { return '<a class="erp-back" href="' + esc((cfg.online && cfg.online.erp_url) || '../') + '">← Freezigo</a> <span class="bar-right"><span class="app">' + esc(cfg.app_name) + '</span> <span class="build">Build ' + esc(cfg.builder_build) + '</span></span>'; }
     /* build 80: Work orders (the Production Manager's page, app/pm/) for every SOP person (guess 225) */
     const pm = me.sop === false ? '' : '<a class="pm-link" id="btn-pm" href="pm/">Work orders</a> ';
-    return crumbs(true, cfg) + '<span class="bar-right">' + pm + '<span class="who">' + esc(me.name) + '</span>' + (editing ? '' : ' <span class="tag view-tag">View only</span>') +
+    /* build 82: Live edits (app/live/) for the four who make them (the role edit or approve) */
+    const lv = me.sop !== false && Array.isArray(me.roles) && me.roles.some(r => r === 'edit' || r === 'approve') ? '<a class="pm-link" id="btn-live" href="live/">Live edits</a> ' : '';
+    return crumbs(true, cfg) + '<span class="bar-right">' + pm + lv + '<span class="who">' + esc(me.name) + '</span>' + (editing ? '' : ' <span class="tag view-tag">View only</span>') +
       ' <span class="app">' + esc(cfg.app_name) + '</span> <span class="build">Build ' + esc(cfg.builder_build) + '</span></span>';
   }
   /* loginFirst(cfg): not logged in to the Freezigo app on this browser */

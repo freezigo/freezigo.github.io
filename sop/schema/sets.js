@@ -33,6 +33,6 @@ const SETS = {
   /* contract 1.11 (build 78c, spec/example_lists_78c.md part 7): Row added and Row removed, and the six lists, with a copy's batch */
   request_kind: ['Field', 'Step added', 'Step retired', 'Step moved', 'Steps clubbed', 'Step split', 'Section added', 'Section retired', 'Section moved', 'Row added', 'Row removed'],
   request_table: ['steps', 'sections', 'sops', 'sop_revisions', 'values_needed', 'safety_items', 'materials', 'tools', 'worked_examples', 'ref_tables', 'pictures'],
-  request_status: ['Open', 'Accepted', 'Declined', 'Live']
+  request_status: ['Open', 'Accepted', 'Declined', 'Live', 'Waiting']
 };
 if (typeof module !== 'undefined') module.exports = SETS;

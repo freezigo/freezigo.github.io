@@ -137,7 +137,7 @@ const ENGINE_LINE = (function () {
     } else if (rev && kind === 'good') {
       /* build 77b (guess 68): the line "The main SOP changes through a copy: ..." went: its values change as requests (77) or live (77b) */
       if (input.ask) { d.push('Request a change: right-click a row; Final change, then Send.'); }
-      if (input.live_ok) { d.push('Live edits: right-click Target, a tag, a Gujarati line, Est min, Skilled or Helper; the change is live at once and Raj or Samrat accepts it on the Requests tab.'); }
+      if (input.live_ok) { d.push('Live edits: right-click Target, a tag, a Gujarati line, Est min, Skilled or Helper; the change is live at once and another of the four accepts it on the Requests tab.'); }
     }
     if (rev && !isCp && !rt && CLOSED.indexOf(rev.status) >= 0) { d.push(rev.rev + ' is ' + rev.status + ': make a new revision on the About tab to change it.'); }
     if (kind === 'other copy') { d.push('Only ' + (rt.owner || owner) + ' changes this copy. To work on it: ☰ All tabs, Another copy.'); }

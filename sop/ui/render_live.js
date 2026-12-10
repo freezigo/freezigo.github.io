@@ -5,7 +5,7 @@
 const RENDER_LIVE = (function () {
   const esc = RENDER.esc;
   const cell = v => (v === null || v === undefined || v === '' ? '<span class="muted">(empty)</span>' : esc(v));
-  const NOTE = 'Enter saves: the change is live on the floor at once; Raj or Samrat accepts it on the Requests tab. Esc cancels.';
+  const NOTE = 'Enter saves: the change is live on the floor at once; another of the four (Divyal, Samrat, Raj, Vishal) accepts it. Esc cancels.';
   const TAG_NOTE = 'Only the [VALUE NEEDED] tag changes here: type the value in its place.';
   const TAG_FIELDS = ['action', 'check', 'if_fail'];
 
@@ -41,7 +41,7 @@ const RENDER_LIVE = (function () {
       '<div class="f"><label for="g-value">Value</label><div class="v"><input id="g-value" size="40" value="' + esc(v) + '" placeholder="' + esc('Example: ' + n.example) + '">' + unit +
       '<div class="note">' + esc(vn.value_needed) + '</div><div class="refusal" data-for="value"></div></div></div>' +
       '<div class="ff-buttons"><button id="btn-lv-save" type="button" class="primary">Save</button> <button id="btn-give-next" type="button">Next ▸</button> ' +
-      '<button id="btn-lv-cancel" type="button">Cancel</button><div class="note">Enter saves the value: it is live at once, signed by you today; Raj or Samrat accepts it later. Next ▸ opens the next open row. Esc cancels.</div>' +
+      '<button id="btn-lv-cancel" type="button">Cancel</button><div class="note">Enter saves the value: it is live at once, signed by you today; another of the four accepts it later. Next ▸ opens the next open row. Esc cancels.</div>' +
       '<div class="refusal" data-for="form"></div></div></div>';
   }
   /* liveGroup(v): "Live, to accept (n)" above Waiting on the Requests tab (spec part 7): v = requestsView plus { ticked, can_accept } */
@@ -52,12 +52,17 @@ const RENDER_LIVE = (function () {
       h += '<div class="card req-send lv-send" data-batch="' + esc(s.batch) + '"><div class="req-head"><b>Live edit ' + esc(s.batch) + '</b> · ' + esc(s.by) + ' · ' + esc(s.when) + '</div>';
       h += '<table class="grid req-grid">' + s.rows.map(function (r) {
         const on = v.ticked[r.req_id] === undefined ? true : !!v.ticked[r.req_id];
-        return '<tr class="req-row' + (r.stale ? ' stale' : '') + '" data-req="' + esc(r.req_id) + '">' + (v.can_accept ? '<td><input type="checkbox" class="req-tick lv-tick" data-req="' + esc(r.req_id) + '"' + (on ? ' checked' : '') + ' aria-label="Accept or decline this live edit"></td>' : '') +
+        return '<tr class="req-row' + (r.stale ? ' stale' : '') + '" data-req="' + esc(r.req_id) + '">' + ((v.can_accept || v.can_decide_live) && !s.own && !s.page ? '<td><input type="checkbox" class="req-tick lv-tick" data-req="' + esc(r.req_id) + '"' + (on ? ' checked' : '') + ' aria-label="Accept or decline this live edit"></td>' : '') +
           '<td><b>' + esc(r.place) + '</b>' + (r.words && r.place !== 'About' ? ' <span class="muted">' + esc(r.words) + '</span>' : '') + '</td><td>' + esc(r.label) + '</td>' +
           '<td class="fc-old"><s>' + cell(r.old) + '</s></td><td class="fc-new">' + cell(r.new) + '</td>' +
           '<td>' + (r.stale ? '<span class="tag stale-tag">changed since (now ' + (r.now_value === null ? '(empty)' : esc(r.now_value)) + '): decline the newer live edit first</span>' : '') + '</td></tr>';
       }).join('') + '</table>';
-      if (v.can_accept) {
+      /* build 82: a Waiting one, a step added or removed live: on the Live edits page; one's own: another of the four decides it */
+      if (s.page) {
+        h += '<p class="muted lv-page">' + (s.status === 'Waiting' ? 'Waits for Raj or Samrat. ' : '') + 'Accept or Decline it on the <a href="live/?tab=confirm">Live edits page</a>.</p>';
+      } else if (s.own) {
+        h += '<p class="muted lv-own">Your live edit: another of the four (Divyal, Samrat, Raj, Vishal) accepts or declines it.</p>';
+      } else if (v.can_accept || v.can_decide_live) {
         h += '<div class="req-acts"><button class="btn-lv-accept primary" type="button" data-batch="' + esc(s.batch) + '">Accept</button> ' +
           '<button class="btn-lv-decline" type="button" data-batch="' + esc(s.batch) + '">Decline</button> <input class="req-why lv-why" data-batch="' + esc(s.batch) + '" size="44" placeholder="Why it is declined: one line; the old value comes back" aria-label="Why it is declined">' +
           '<div class="refusal" data-for="reason" data-batch="' + esc(s.batch) + '"></div></div>';

@@ -30,7 +30,7 @@ const ENGINE_REQUESTS_MAIN = (function () {
   /* requestsTab({ tables, sop_id, me, online, now }) → the Requests tab (RQ.requestsView), with Accept for an approver */
   function requestsTab(input) {
     need(input, ['tables', 'sop_id', 'me', 'online', 'now'], 'requestsTab');
-    return RQ.requestsView(input.tables, input.sop_id, RQ.approverOf(input.me, input.online), input.now);
+    return RQ.requestsView(input.tables, input.sop_id, RQ.approverOf(input.me, input.online), input.now, input.me);
   }
 
   /* acceptRequests({ tables, req_ids, ctx, me, online }) → { refusals } or { refusals: null, accepted, new_history, tables }: the ticked

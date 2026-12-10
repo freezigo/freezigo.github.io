@@ -266,7 +266,33 @@ const ENGINE_FLOOR_RUN = (function () {
 
   /* flCanSign(person, run) → a Supervisor or QC person signs a hold, never on a run they lead (spec USERS AND ROLES; FLOOR_PEOPLE part 6.8) */
   function flCanSign(person, run) {
-    return !!person && (person.floor_role === 'Supervisor' || person.floor_role === 'QC') && person.id !== (run && run.lead);
+    const r = flRoles(person);
+    return !!person && (r.indexOf('Supervisor') >= 0 || r.indexOf('QC') >= 0) && person.id !== (run && run.lead);
+  }
+  /* flRoles(person) → the floor roles of a person (build 82, Vishal 11 Dec 01:38 IST: "one person can be given multiple roles"): floor_roles
+     when the ERP gives it, else [floor_role] */
+  function flRoles(person) {
+    if (!person) { return []; }
+    if (Array.isArray(person.floor_roles) && person.floor_roles.length) { return person.floor_roles.slice(); }
+    return person.floor_role ? [person.floor_role] : [];
+  }
+  /* flInstallCase({ ua, standalone, installed, dismissed }) → the first screen of the floor link (build 82b, spec.md NEXT JOB 0t13): 'app' (the
+     installed app, or this phone installed it or chose ✕ before: sign-in), 'install' (Chrome on Android: one Install button), 'chrome'
+     (an app's own browser, WhatsApp, Facebook, a web view, or another Android browser: one Open in Chrome button), 'ios' (an iPhone: the
+     two taps as a picture), 'none' (a PC or no browser name: sign-in as before) */
+  function flInstallCase(o) {
+    const ua = String((o && o.ua) || '');
+    if (o && (o.standalone || o.installed || o.dismissed)) { return 'app'; }
+    if (/iPhone|iPad|iPod/.test(ua)) { return 'ios'; }
+    if (!/Android/.test(ua)) { return 'none'; }
+    if (/; wv\)|WhatsApp|FBAN|FBAV|FB_IAB|Instagram|Line\/|Telegram|SamsungBrowser|MiuiBrowser|OPR\/|UCBrowser|Firefox/.test(ua)) { return 'chrome'; }
+    return /Chrome\//.test(ua) ? 'install' : 'chrome';
+  }
+  /* flNewMark(step, run) → the small "new" beside a step's number (build 82, FROM_UI_CHAT_11DEC.md 4.2): the step changed live (live_at in
+     the plan) after the lead started the section; no run, no mark */
+  function flNewMark(step, run) {
+    if (!step || !step.live_at || !run || !run.started_at) { return false; }
+    return ms(step.live_at) > ms(run.started_at);
   }
 
   /* the four pause reasons (spec FLOOR RULES; S4) and their icons */
@@ -477,7 +503,7 @@ const ENGINE_FLOOR_RUN = (function () {
     if (lang === 'gu' && step.check_gu && String(step.check_gu).trim()) { return String(step.check_gu).replace(/\s*\(draft\)\s*$/i, '').trim(); }
     return step.check ? String(step.check) : '';
   }
-  return { flValues, flParts, flCheckText, flRestartNext, flRunSteps, flNeeds, flCards, flSteps, flView, flNext, flSkip, flAsks, flRepeat, flRepairs, flSetups, flJudge, flWarnIcons, flDefects, flSummary, flSuper, flCanSign,
+  return { flValues, flParts, flCheckText, flRestartNext, flRunSteps, flNeeds, flCards, flSteps, flView, flNext, flSkip, flAsks, flRepeat, flRepairs, flSetups, flJudge, flWarnIcons, flDefects, flSummary, flSuper, flCanSign, flRoles, flNewMark, flInstallCase,
     flLine, flDefectName, flDoneView, flTimeShown, flQueue, flCanUndo, flWhyIcon, flPhotoFiles, flPhotoNames, flStepPhoto, flDefectPhoto, flPhotoAsk, flPhotoKeep, flStepPictures, flDrawings, PAUSE_REASONS };
 })();
 if (typeof module !== 'undefined') module.exports = ENGINE_FLOOR_RUN;
