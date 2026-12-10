@@ -10,7 +10,7 @@ const ENGINE_RIGHTS = (function () {
   const norm = v => String(v === null || v === undefined ? '' : v).trim().toLowerCase();
   const isCopy = sop => !!sop && !empty(sop.copy_of);
   /* the tables that every SOP shares: changed from a good version, any time (build 33) */
-  const SHARED = ['glossary', 'gauges'];
+  const SHARED = ['glossary', 'gauges', 'defects'];   /* build 79c2: the Defects list (its Gujarati names) */
   /* what a save may write on a good version besides a release, a copy made the good version and a new SOP's first revision */
   const GOOD_TABLES = ['values_needed', 'validation_log', 'revision_history'];
   const SIGN_FIELDS = ['status', 'checked_by', 'checked_date', 'approved_by', 'approved_date', 'release_note'];

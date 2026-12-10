@@ -163,7 +163,9 @@ const TYPES = (function () {
     f('section_type', 'set', true, 'Kind of section where it is found.', 'Leak test', { set: 'defect_section_type' }),
     f('found_at', 'text', true, 'Steps where it is found, as written.', 'TANK-01 9.6'),
     f('looks_like', 'text', true, 'What the operator sees.', 'Pink spot on the white powder.'),
-    f('photo', 'text', false, 'Photo file names, as written.', '')
+    f('photo', 'text', false, 'Photo file names, as written.', ''),
+    /* contract 1.10 (build 79c2, spec/example_defects_gu_79c2.md part 2): the code's name in Gujarati (data step fl3: 23 drafts) */
+    f('name_gu', 'text', false, 'The code\'s name in Gujarati, with the Glossary\'s words. A draft ends with (draft) until Divyal checks it. Empty: the floor shows the English name.', 'પિન હોલ')
   ] };
 
   tables.routing = { key: ['no'], fields: [
@@ -300,7 +302,7 @@ const TYPES = (function () {
   ] };
 
   tables.meta = { key: [], fields: [
-    f('contract_version', 'text', true, 'Contract this data follows.', '1.9'),
+    f('contract_version', 'text', true, 'Contract this data follows.', '1.10'),
     f('data_build', 'int', true, 'Master build the data came from.', '14'),
     f('imported_at', 'datetime', true, 'When the import ran.', '2026-11-05T18:30:00+05:30'),
     f('import_note', 'text', true, 'What the import did.', '116 keys, 16 sections'),
@@ -314,6 +316,6 @@ const TYPES = (function () {
      (store.js; store/online.js on a page that only reads) */
   const added = { requests: '1.9' };
 
-  return { version: '1.9', tables: tables, removed: removed, added: added };
+  return { version: '1.10', tables: tables, removed: removed, added: added };
 })();
 if (typeof module !== 'undefined') module.exports = TYPES;

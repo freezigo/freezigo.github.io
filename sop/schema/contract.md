@@ -1,4 +1,4 @@
-# SOP App data contract, version 1.9 (1.0 frozen at Stage 2; 1.1 and 1.2 on 2026-11-07, 1.3 and 1.4 on 2026-11-12, 1.5 on 2026-11-13, 1.6 on 2026-11-16, 1.7 on 2026-11-27, 1.8 on 2026-12-02, 1.9 on 2026-12-09, see the end)
+# SOP App data contract, version 1.10 (1.0 frozen at Stage 2; 1.1 and 1.2 on 2026-11-07, 1.3 and 1.4 on 2026-11-12, 1.5 on 2026-11-13, 1.6 on 2026-11-16, 1.7 on 2026-11-27, 1.8 on 2026-12-02, 1.9 on 2026-12-09, 1.10 on 2026-12-10, see the end)
 
 Written 2026-11-05, Builder step 2. Machine version: schema\types.js,
 schema\types_floor.js, schema\sets.js, schema\source_map.json. Both say the
@@ -221,7 +221,8 @@ written: a date, "Not needed" or "[VALUE NEEDED: Divyal]").
 
 ### defects (key: code)
 code (LEAK-DYE), name, section_type (set defect_section_type), found_at
-(text), looks_like (text), photo (text, optional).
+(text), looks_like (text), photo (text, optional), name_gu (text, optional;
+1.10: the code's name in Gujarati, "(draft)" at its end until Divyal checks it).
 
 ### routing (key: no)
 no (int), from_id (text: SOP ID, "Purchase", "Vendor", "Store"), to_id
@@ -547,3 +548,24 @@ logged in spec.md's decision log with its reason.
   (tools/online_sql.js requestsSql). A page whose layout differs from the
   database's only reads, as since 1.7; it reads a missing sop_requests as
   no requests.
+
+## Changes in 1.10 (2026-12-10, Vishal's standing order of 7 Dec 2026 and his answers of 10 Dec 00:38 IST, FROM_UI_CHAT_10DEC part 3: "sop_defects gets name_gu (text, empty allowed)"; spec\example_defects_gu_79c2.md part 2)
+- defects adds, at the end, name_gu (text, optional): the code's name in
+  Gujarati, with the Glossary's words. A draft ends with "(draft)" until
+  Divyal checks it (Gujarati checked on the Defects tab), as a step's
+  Gujarati line. Empty: the floor shows the English name. Reason: the lead
+  operator reads Gujarati; F4d showed the codes in English only (FOUND NOT
+  FIXED of build 79 (2)).
+- The Defects list is shared by every SOP, as the Glossary and the Gauges:
+  changed from a main SOP's page any time, never from a copy. Only name_gu
+  is typed in the Builder; the codes and their English words come from the
+  master's Defects sheet (fixed codes), and no code is added or removed in
+  the Builder. History: table defects, row the code, field name_gu.
+- 1.3 to 1.9 files read as 1.10 (config.js contract_reads): name_gu reads as
+  empty. Every write says 1.10. The PC's \data stays as it is.
+- Online: the database step 20261210130000_sop_defects_gu_79c2 adds the
+  column, sets sop_meta to 1.10, puts defects with the shared lists in
+  private.sop_check_save, and makes private.sop_floor_plan carry name_gu on
+  each code (a work order released after it; a running one keeps its plan).
+  Data step fl3 (tools/data_fl3.js) writes the 23 drafts. A page whose
+  layout differs from the database's only reads, as since 1.7.

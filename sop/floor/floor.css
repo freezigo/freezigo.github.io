@@ -81,6 +81,7 @@ button { font: inherit; color: inherit; border: 0; border-radius: 14px; cursor: 
 .code { background: var(--card); padding: 8px 4px; min-height: 110px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
 .code .ic { font-size: 40px; }
 .code small { font-size: 13px; color: var(--dim); }
+.code .nm { font-size: 15px; line-height: 1.2; text-align: center; overflow-wrap: anywhere; }   /* 79c2: the code's name */
 .code.on { outline: 4px solid var(--red); }
 .shot { width: 100%; background: var(--card); font-size: 48px; min-height: 120px; margin: 12px 0; }
 .shot img { max-height: 160px; max-width: 100%; border-radius: 10px; }

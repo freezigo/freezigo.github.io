@@ -114,7 +114,7 @@ const RENDER = (function () {
   /* build 74 (spec/example_say_once_74.md part 1): Sections is Steps, Release check is To release, Header is About (the ids stay, so
      the tabs a person pinned stay); the four daily tabs first, the SOP line shows them in this order */
   const TABS = [['sections', 'Steps'], ['release', 'To release'], ['vn', 'Values Needed'], ['flow', 'Flow'], ['header', 'About'], ['texts', 'Texts to check'], ['requests', 'Requests'],
-    ['safety', '1 Safety and PPE'], ['materials', '2 Materials, tools and machines'], ['glossary', 'Glossary'], ['gauges', 'Gauges'], ['pictures', 'Pictures'],
+    ['safety', '1 Safety and PPE'], ['materials', '2 Materials, tools and machines'], ['glossary', 'Glossary'], ['gauges', 'Gauges'], ['defects', 'Defects'], ['pictures', 'Pictures'],
     ['examples', 'Worked examples and tables'], ['compare', 'Compare'], ['floor', 'Floor PDF'], ['routing', 'Routing'], ['revisions', 'Revisions'], ['history', 'History']];
 
   /* tabLabel(view, id): a tab's name with its count ("Values Needed (25 open)"); build 71 (rule 6): no count of zero, and the Release

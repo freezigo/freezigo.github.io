@@ -372,11 +372,17 @@
     const d = ((wo && wo.plan.defects) || []).find(x => x.code === code), u = picOf(E.flDefectPhoto(d));
     return u ? '<span class="ic"><img src="' + u + '" alt=""></span>' : '<span class="ic">✗</span>';
   }
+  /* F4d: the code's name under it, in the phone's language (79c2: name_gu, the draft mark off; else English) */
+  function codeName(wo, code) {
+    const d = ((wo && wo.plan.defects) || []).find(x => x.code === code);
+    const n = E.flDefectName(d, S.lang);
+    return n ? '<span class="nm">' + esc(n) + '</span>' : '';
+  }
   function drawDefect() {
     const c = current(), step = c.list[c.next.index], s = secOf(c.wo, S.section), wo0 = c.wo;
     const codes = E.flDefects(c.wo.plan.defects || [], s.name);
     return top(true) + '<div class="line"><span class="num">' + esc(step.step_no) + '</span> ✗' + (S.entry ? ' ' + esc(S.entry) + ' ' + esc(step.unit || '') : '') + '</div>' +
-      '<div class="codes">' + codes.map(k => '<button class="code' + (S.defect === k ? ' on' : '') + '" data-act="code" data-k="' + esc(k) + '">' + codeIcon(wo0, k) + '<small>' + esc(k) + '</small></button>').join('') + '</div>' +
+      '<div class="codes">' + codes.map(k => '<button class="code' + (S.defect === k ? ' on' : '') + '" data-act="code" data-k="' + esc(k) + '">' + codeIcon(wo0, k) + '<small>' + esc(k) + '</small>' + codeName(wo0, k) + '</button>').join('') + '</div>' +
       '<label class="shot" style="display:flex;align-items:center;justify-content:center;border-radius:14px">' + (S.shotUrl ? '<img src="' + S.shotUrl + '" alt="">' : '📷') +
       '<input id="cam" type="file" accept="image/*" capture="environment" hidden></label>' +
       '<div class="bottom"><button class="yes" data-act="save-notok"' + (S.defect ? '' : ' disabled style="opacity:.4"') + '>✓' + (S.defect && !S.shot && S.noPhotoOk ? ' ✓' : '') + '</button></div>';
@@ -399,7 +405,7 @@
     }
     if (g.step === 'code') {
       const s = secOf(wo, g.section), codes = E.flDefects(wo.plan.defects || [], s.name), wo0 = wo;
-      return head + '<div class="codes">' + codes.map(k => '<button class="code' + (g.defect === k ? ' on' : '') + '" data-act="sign-code" data-k="' + esc(k) + '">' + codeIcon(wo0, k) + '<small>' + esc(k) + '</small></button>').join('') + '</div>' +
+      return head + '<div class="codes">' + codes.map(k => '<button class="code' + (g.defect === k ? ' on' : '') + '" data-act="sign-code" data-k="' + esc(k) + '">' + codeIcon(wo0, k) + '<small>' + esc(k) + '</small>' + codeName(wo0, k) + '</button>').join('') + '</div>' +
         '<div class="bottom"><button class="icon-btn" data-act="sign-cancel">‹</button><button class="yes" data-act="sign-save"' + (g.defect ? '' : ' disabled style="opacity:.4"') + '>✓</button></div>';
     }
     return head + (g.by ? '<div class="pin-name">' + esc(g.by) + '</div>' : '') + (g.err ? '<div class="empty bad">☁ ✗</div>' : '') + '<div class="grow"></div>' +

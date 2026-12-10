@@ -186,7 +186,7 @@ const ENGINE = (function () {
       release: rel, record_sheet: steps.length ? L.recordSheetRows(steps, sections) : null,
       safety_items: forRev('safety_items'), materials: forRev('materials'), tools: forRev('tools'),
       worked_examples: forRev('worked_examples'), ref_tables: forRev('ref_tables'), pictures: forRev('pictures'),
-      glossary: t.glossary, gauges: t.gauges,
+      glossary: t.glossary, gauges: t.gauges, defects: t.defects || [],   /* build 79c2: the Defects list (its Gujarati names) */
       /* a copy shows the routing and the revision history of its good version, for reading (build 39) */
       routing: t.routing.filter(r => r.from_id === goodId || r.to_id === goodId),
       revision_history: SEL.rowsOf(t, 'revision_history', goodId),

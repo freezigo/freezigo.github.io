@@ -65,17 +65,17 @@ const RENDER_LISTS = (function () {
     const spec = L().LISTS[table], defs = TYPES.tables[table].fields;
     /* build 76b (spec/example_forms_76b.md part 4): the title says what it is, with its number ("Material M-3", "New material M-4"); the
        number is not typed, so it has no row */
-    const word = { safety_items: 'safety item', materials: 'material', tools: 'tool', worked_examples: 'worked example', gauges: 'gauge', glossary: 'glossary term' }[table];
+    const word = { safety_items: 'safety item', materials: 'material', tools: 'tool', worked_examples: 'worked example', gauges: 'gauge', glossary: 'glossary term', defects: 'defect code' }[table];
     const pre = { safety_items: 'P-', materials: 'M-', tools: 'T-', worked_examples: '' }[table];
     const noText = x => (x === null || x === undefined || x === '' ? '' : ' ' + (pre && String(x).indexOf(pre) !== 0 ? pre : '') + x);
-    const title = row ? word.charAt(0).toUpperCase() + word.slice(1) + (table === 'glossary' ? ' ' + row.term : noText(row[spec.id])) : 'New ' + word + (spec.id === 'gauge_id' || table === 'glossary' ? '' : noText(next));
+    const title = row ? word.charAt(0).toUpperCase() + word.slice(1) + (table === 'glossary' ? ' ' + row.term : (table === 'defects' ? ' ' + row.code + ' ' + row.name : noText(row[spec.id]))) : 'New ' + word + (spec.id === 'gauge_id' || table === 'glossary' ? '' : noText(next));
     let h = '<div class="card edit-card row-form" id="row-form" data-table="' + esc(table) + '"><h3>' + esc(title) + '</h3><form id="rw-form" onsubmit="return false">';
     for (const n of spec.typed) {
       const d = defs.find(f => f.name === n);
       if (n === 'gauge_id' && row) { continue; }
       h += typedRow(table, 'rw-', d, row ? row[n] : null, d.type === 'set' ? SETS[d.set] : null);
     }
-    const what = table === 'gauges' || table === 'glossary' ? (table === 'gauges' ? 'Gauges' : 'The Glossary') + ' is shared by every SOP. Save asks the reason for the change.' : 'Save checks the form, then asks the reason for the change.';
+    const what = table === 'gauges' || table === 'glossary' || table === 'defects' ? ({ gauges: 'Gauges', glossary: 'The Glossary', defects: 'The Defects list' })[table] + ' is shared by every SOP. Save asks the reason for the change.' : 'Save checks the form, then asks the reason for the change.';
     return h + buttons('btn-rw-save', 'btn-rw-cancel', what) + '</form></div>';
   }
   function readRow(form, table) {
@@ -89,9 +89,13 @@ const RENDER_LISTS = (function () {
     const id = L().LISTS[table].id;
     if (!editable) { return R.grid(columns, rows); }
     const cols = columns.concat([['', '__btn']]);
-    const cell = (r, f) => (f === '__btn' ? '<button class="btn-row-edit" data-table="' + esc(table) + '" data-key="' + esc(r[id]) + '">Edit</button> ' +
-      '<button class="btn-row-remove" data-table="' + esc(table) + '" data-key="' + esc(r[id]) + '">Delete</button>' : R.lines(r[f]));
-    return R.grid(cols, rows, cell, 'list-grid') + '<p class="list-add"><button class="btn-row-add" data-table="' + esc(table) + '">Add row</button></p><div class="row-slot" data-table="' + esc(table) + '"></div>';
+    /* build 79c2: a fixed list (Defects) has no Delete and no Add row; a Gujarati draft has Gujarati checked */
+    const fixed = !!L().LISTS[table].fixed;
+    const cell = (r, f) => (f === '__btn' ? '<button class="btn-row-edit" data-table="' + esc(table) + '" data-key="' + esc(r[id]) + '">Edit</button>' +
+      (fixed ? (ENGINE_TEXT.guDraft(r.name_gu) ? ' <button class="btn-gu-defect" data-key="' + esc(r[id]) + '">Gujarati checked</button>' : '')
+        : ' <button class="btn-row-remove" data-table="' + esc(table) + '" data-key="' + esc(r[id]) + '">Delete</button>') : R.lines(r[f]));
+    return R.grid(cols, rows, cell, 'list-grid') + (fixed ? '' : '<p class="list-add"><button class="btn-row-add" data-table="' + esc(table) + '">Add row</button></p>') +
+      '<div class="row-slot" data-table="' + esc(table) + '"></div>';
   }
 
   return { headerForm, readHeader, rowForm, readRow, listGrid };

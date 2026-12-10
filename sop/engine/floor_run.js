@@ -257,6 +257,14 @@ const ENGINE_FLOOR_RUN = (function () {
     return step.action;
   }
 
+  /* flDefectName(defect, lang) → the name under the code on F4d (build 79c2): a Gujarati phone shows name_gu with the "(draft)" mark off
+     (the mark is for the Builder, as flLine), else the English name; no code: empty */
+  function flDefectName(d, lang) {
+    if (!d) { return ''; }
+    if (lang === 'gu' && d.name_gu && String(d.name_gu).trim()) { return String(d.name_gu).replace(/\s*\(draft\)\s*$/i, '').trim(); }
+    return d.name || '';
+  }
+
   /* flQueue(rows) → { send, refused, dropped }: the rows waiting on the phone, in the order they were made (n), the refused ones kept apart;
      a row refused because its step is in the database already (done_already: a double tap) is dropped by itself (79b, finding 2); a row
      the server took (sent) stays until the next My jobs answer has it, so the screen never goes back a step (the ERP chat's finding 8) */
@@ -335,6 +343,6 @@ const ENGINE_FLOOR_RUN = (function () {
   }
 
   return { flNeeds, flCards, flSteps, flView, flNext, flSkip, flAsks, flRepeat, flRepairs, flSetups, flJudge, flWarnIcons, flDefects, flSummary, flSuper, flCanSign,
-    flLine, flQueue, flCanUndo, flWhyIcon, flPhotoFiles, flPhotoNames, flStepPhoto, flDefectPhoto, flPhotoAsk, flPhotoKeep, PAUSE_REASONS };
+    flLine, flDefectName, flQueue, flCanUndo, flWhyIcon, flPhotoFiles, flPhotoNames, flStepPhoto, flDefectPhoto, flPhotoAsk, flPhotoKeep, PAUSE_REASONS };
 })();
 if (typeof module !== 'undefined') module.exports = ENGINE_FLOOR_RUN;

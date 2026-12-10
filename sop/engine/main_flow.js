@@ -452,7 +452,7 @@ const ENGINE_CHART = (function () {
   const shared = table => !LI.LISTS[table].perRev;
   /* build 39: a copy changes only itself; the shared lists are changed from a good version */
   const sharedInCopy = (c, table) => (shared(table) && !T.empty(c.sop.copy_of)
-    ? { refusals: [{ field: 'form', message: (table === 'glossary' ? 'The Glossary' : 'The Gauges list') + ' is shared by every SOP: change it from the good version (' + c.sop.copy_of + ').' }] } : null);
+    ? { refusals: [{ field: 'form', message: ({ glossary: 'The Glossary', gauges: 'The Gauges list', defects: 'The Defects list' })[table] + ' is shared by every SOP: change it from the good version (' + c.sop.copy_of + ').' }] } : null);
   function listDone(t, c, table, rows, history, ctx, row) {
     if (shared(table)) { const tb = { history: t.history.concat(history) }; tb[table] = rows; return { refusals: null, row: row, new_history: history, tables: tb }; }
     const done = sopChanged(t, c, history, ctx);
@@ -483,6 +483,17 @@ const ENGINE_CHART = (function () {
     const r = LI.removeListRow({ table: input.table, rows: t[input.table], key: input.key, sop_id: c.sop.sop_id, rev: c.rev.rev, ctx: input.ctx,
       steps: t.steps.filter(s => open[s.sop_id + '|' + s.rev]) });
     return r.refusals ? r : listDone(t, c, input.table, r.rows, r.history, input.ctx, null);
+  }
+
+  /* guDefectRow({ tables, sop_id, key, ctx }): "Gujarati checked" on a defect code (build 79c2): the Defects list is shared, changed from a
+     good version any time, never from a copy */
+  function guDefectRow(input) {
+    need(input, ['tables', 'sop_id', 'key', 'ctx'], 'guDefectRow');
+    const t = input.tables, c = current(t, input.sop_id, 'guDefectRow');
+    const inCopy = sharedInCopy(c, 'defects');
+    if (inCopy) { return inCopy; }
+    const r = LI.guDefect({ rows: t.defects, key: input.key, sop_id: c.sop.sop_id, ctx: input.ctx });
+    return r.refusals ? r : listDone(t, c, 'defects', r.rows, r.history, input.ctx, r.row);
   }
 
   /* checkGujarati({ tables, sop_id, key, ctx }): "Gujarati checked" on a step of the current revision (example_new_sop.md part 11) */
@@ -633,7 +644,7 @@ const ENGINE_CHART = (function () {
 
   return { flowView, stepsChartView, saveSection, arrow, moveSection, addSection, retirePreview, retireSection, retireStep, moveStepTo, notesOpen,
     noteAdd, noteEdit, noteClose, noteReopen, noteDelete, noteMove, textsToCheck, kickstart, startBlank, chartPlan, chartGroups: KS.chartGroups,
-    findSops, insertProcess, reviseLinked, useOf, saveHeader, saveRow, removeRow, checkGujarati, checkGujaratiSection, photoName, photoRef, renumberPreview, renumber, saveText, keepText,
+    findSops, insertProcess, reviseLinked, useOf, saveHeader, saveRow, removeRow, guDefectRow, checkGujarati, checkGujaratiSection, photoName, photoRef, renumberPreview, renumber, saveText, keepText,
     applyFixes, applyFix, addPicture, removePicture };
 })();
 if (typeof module !== 'undefined') module.exports = ENGINE_CHART;

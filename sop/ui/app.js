@@ -387,6 +387,7 @@ const APP = (function () {
         APP_LISTS.wire(body);
         break;
       case 'gauges': body.innerHTML = T.gaugesTab(view); APP_LISTS.wire(body); break;
+      case 'defects': body.innerHTML = T.defectsTab(view); APP_LISTS.wire(body); break;   /* build 79c2 */
       case 'pictures':
         await loadPictureUrls(view.pictures);
         body.innerHTML = T.picturesTab(view, state.pictureUrls);

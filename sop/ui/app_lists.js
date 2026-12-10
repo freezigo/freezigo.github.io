@@ -11,8 +11,8 @@ const APP_LISTS = (function () {
   const $ = APP.el, guard = APP.guard, writeTables = APP.writeTables;
   const sopId = () => state.view.sop.sop_id;
   const log = (dir, what) => console.log('[' + dir + '] ' + what);
-  const WORD = { safety_items: 'P-1', materials: 'M-1', tools: 'T-1', worked_examples: '', gauges: '', glossary: 'Glossary' };
-  const TAB = { safety_items: 'safety', materials: 'materials', tools: 'materials', worked_examples: 'examples', gauges: 'gauges', glossary: 'glossary' };
+  const WORD = { safety_items: 'P-1', materials: 'M-1', tools: 'T-1', worked_examples: '', gauges: '', glossary: 'Glossary', defects: 'the Gujarati name of' };
+  const TAB = { safety_items: 'safety', materials: 'materials', tools: 'materials', worked_examples: 'examples', gauges: 'gauges', glossary: 'glossary', defects: 'defects' };
 
   /* change(what, call, tab, onRefusals): one change through the Reason pop-up; the tab is drawn again after it */
   function change(what, call, tab, onRefusals) {
@@ -124,7 +124,12 @@ const APP_LISTS = (function () {
     if ($('btn-header-edit')) { $('btn-header-edit').onclick = () => guard('ui headerForm', openHeader); }
     for (const b of body.querySelectorAll('.btn-row-add')) { b.onclick = () => guard('ui rowForm', () => openRow(b.dataset.table, null)); }
     for (const b of body.querySelectorAll('.btn-row-edit')) {
-      b.onclick = () => guard('ui rowForm', () => openRow(b.dataset.table, (b.dataset.table === 'gauges' || b.dataset.table === 'worked_examples') ? b.dataset.key : Number(b.dataset.key)));
+      b.onclick = () => guard('ui rowForm', () => openRow(b.dataset.table, (b.dataset.table === 'gauges' || b.dataset.table === 'worked_examples' || b.dataset.table === 'defects') ? b.dataset.key : Number(b.dataset.key)));
+    }
+    /* build 79c2: Gujarati checked on a defect code */
+    for (const b of body.querySelectorAll('.btn-gu-defect')) {
+      b.onclick = () => guard('ui guDefect', () => change('Gujarati checked ' + b.dataset.key, ctx => ENGINE_CHART.guDefectRow({ tables: state.tables, sop_id: sopId(), key: b.dataset.key, ctx: ctx }), 'defects',
+        refs => { b.insertAdjacentHTML('afterend', '<span class="refusal"> ' + RENDER.esc(refs.map(x => x.message).join(' · ')) + '</span>'); }));
     }
     for (const b of body.querySelectorAll('.btn-row-remove')) { b.onclick = () => guard('ui removeRow', () => removeRow(b.dataset.table, b.dataset.key)); }
   }

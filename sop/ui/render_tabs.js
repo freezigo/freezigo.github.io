@@ -127,6 +127,16 @@ const RENDER_TABS = (function () {
     return '<h2>Gauges <span class="muted">shared by every SOP; a change here shows in all of them</span></h2>' +
       RENDER_LISTS.listGrid('gauges', [['Gauge ID', 'gauge_id'], ['Name', 'name'], ['Measures', 'measures'], ['Range', 'range'], ['Calibration', 'calibration'], ['Cal due', 'cal_due']], view.gauges, !!view.rev);
   }
+  /* build 79c2 (spec/example_defects_gu_79c2.md part 3): the Defects list, shared by every SOP; the codes and their English words come from
+     the master's Defects sheet, the Gujarati name is typed here (Edit), and Gujarati checked takes "(draft)" off */
+  function defectsTab(view) {
+    const n = ENGINE_LISTS.defectGuCounts(view.defects);
+    const line = n.codes + ' codes, shared by every SOP · ' + (n.drafts ? n.drafts + ' Gujarati ' + (n.drafts === 1 ? 'draft' : 'drafts') + ' to check' : 'no Gujarati draft to check') +
+      (n.empty ? ' · ' + n.empty + ' with no Gujarati name' : '');
+    return '<h2>Defects <span class="muted">' + esc(line) + '</span></h2>' +
+      RENDER_LISTS.listGrid('defects', [['Code', 'code'], ['Name', 'name'], ['Gujarati', 'name_gu'], ['Kind of section', 'section_type'], ['Found at', 'found_at'], ['Looks like', 'looks_like'], ['Photo', 'photo']],
+        view.defects, !!view.rev);
+  }
   /* picturesTab(view, urls): urls = { file: object URL } from the store, or {} when not in a folder */
   function picturesTab(view, urls) {
     let h = '<h2>Pictures <span class="muted">drawn from CAD; photos are files under source\\Photos named by key</span></h2>';
@@ -430,5 +440,5 @@ const RENDER_TABS = (function () {
     return h;
   }
 
-  return { finalCard, vnTab, giveForm, givenNote, safetyTab, materialsTab, glossaryTab, gaugesTab, picturesTab, examplesTab, releaseTab, relGrey, compareTab, floorTab, routingTab, revisionsTab, historyTab, textsTab };
+  return { finalCard, vnTab, giveForm, givenNote, safetyTab, materialsTab, glossaryTab, gaugesTab, defectsTab, picturesTab, examplesTab, releaseTab, relGrey, compareTab, floorTab, routingTab, revisionsTab, historyTab, textsTab };
 })();

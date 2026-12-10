@@ -30,7 +30,7 @@ const ENGINE_LISTS = (function () {
     status: 'Status', item: 'Item', who: 'Who', used_at: 'Used at', tag: 'Tag', material: 'Material', qty: 'Qty', note: 'Note', type: 'Type', name: 'Name',
     step_text: 'Step', what: 'What to measure', how: 'How', decide: 'Decide', example: 'Example', gauge_id: 'Gauge ID', measures: 'Measures', range: 'Range',
     calibration: 'Calibration', cal_due: 'Cal due', term: 'Term', meaning: 'Meaning', bom_name: 'BOM name', store_label: 'Store label', gujarati: 'Gujarati',
-    hindi: 'Hindi', used_in: 'Used in' };
+    hindi: 'Hindi', used_in: 'Used in', name_gu: 'Gujarati name' };
   function yesNo(v) {
     if (v === true || v === false) { return v; }
     const s = String(v === null || v === undefined ? '' : v).trim().toUpperCase();
@@ -99,7 +99,10 @@ const ENGINE_LISTS = (function () {
     worked_examples: { id: 'we_id', label: null, typed: ['step_text', 'what', 'how', 'decide', 'example'], shown: ['what'], perRev: true },
     gauges: { id: 'gauge_id', label: null, typed: ['gauge_id', 'name', 'measures', 'range', 'calibration', 'cal_due'], shown: ['name'], perRev: false },
     /* build 33: the Glossary, shared by every SOP (the Builder's Glossary is the master); named by its term, which is unique (small or capital letters) */
-    glossary: { id: 'no', label: 'Glossary', typed: ['term', 'meaning', 'bom_name', 'store_label', 'gujarati', 'hindi', 'used_in'], shown: ['term'], perRev: false, rowKey: 'term', unique: 'term' }
+    glossary: { id: 'no', label: 'Glossary', typed: ['term', 'meaning', 'bom_name', 'store_label', 'gujarati', 'hindi', 'used_in'], shown: ['term'], perRev: false, rowKey: 'term', unique: 'term' },
+    /* build 79c2 (contract 1.10, spec/example_defects_gu_79c2.md part 3): the Defects list, shared by every SOP; the codes and their English
+       words come from the master's Defects sheet (fixed codes): only the Gujarati name is typed in the Builder; no row added or removed */
+    defects: { id: 'code', label: null, typed: ['name_gu'], shown: ['name'], perRev: false, fixed: true }
   };
   const GAUGE_ID = /^G-[A-Z0-9]+(-[A-Z0-9]+)*$/;
   function specOf(table, place) {
@@ -139,6 +142,7 @@ const ENGINE_LISTS = (function () {
     const changes = input.changes || {};
     for (const f in changes) { if (spec.typed.indexOf(f) < 0) { fail('saveListRow', '"' + f + '" is not typed in ' + input.table); } }
     const isNew = input.key === null || input.key === undefined;
+    if (isNew && spec.fixed) { fail('saveListRow', 'the ' + input.table + ' list takes no new row in the Builder'); }
     const old = isNew ? null : findRow(spec, input.rows, input.key, input.sop_id, input.rev, 'saveListRow');
     const defs = defsOf(input.table);
     let next;
@@ -186,6 +190,7 @@ const ENGINE_LISTS = (function () {
      A gauge that a step names stays: steps = the step rows to look in (the open revisions of every SOP). */
   function removeListRow(input) {
     const spec = specOf(input.table, 'removeListRow');
+    if (spec.fixed) { fail('removeListRow', 'the ' + input.table + ' list keeps its rows'); }
     const ctx = input.ctx;
     E.checkCtx(ctx, 'removeListRow');
     const row = findRow(spec, input.rows, input.key, input.sop_id, input.rev, 'removeListRow');
@@ -203,6 +208,27 @@ const ENGINE_LISTS = (function () {
     return { rows: input.rows.filter(x => x !== row), history: history };
   }
 
-  return { editHeader, saveListRow, removeListRow, LISTS, SOP_TYPED, REV_TYPED, LABEL };
+  /* ---- build 79c2: the Gujarati names of the defect codes (spec/example_defects_gu_79c2.md part 3) ---- */
+  /* guDefect({ rows, key, sop_id, ctx }) → { row, rows, history } or { refusals }: Gujarati checked on a code, "(draft)" taken off its name,
+     one History row (as Gujarati checked on a step) */
+  function guDefect(input) {
+    const ctx = input.ctx;
+    E.checkCtx(ctx, 'guDefect');
+    const spec = LISTS.defects;
+    const old = findRow(spec, input.rows, input.key, input.sop_id, null, 'guDefect');
+    if (!T.guDraft(old.name_gu)) { return { refusals: [ref('form', old.code + ' has no Gujarati draft to check.')] }; }
+    if (empty(ctx.reason)) { return { refusals: [ref('reason', 'Reason for change is empty')] }; }
+    const next = Object.assign(copy(old), { name_gu: T.guChecked(old.name_gu) });
+    const history = E.historyRows({ table: 'defects', row_id: old.code, sop_id: input.sop_id, rev: null, old: old, new: next, fields: ['name_gu'], ctx: ctx, after: [] });
+    return { row: next, rows: input.rows.map(x => (x === old ? next : x)), history: history };
+  }
+  /* defectGuCounts(rows) → { codes, drafts, checked, empty }: the count line of the Defects tab */
+  function defectGuCounts(rows) {
+    const list = rows || [];
+    const drafts = list.filter(r => T.guDraft(r.name_gu)).length, none = list.filter(r => empty(r.name_gu)).length;
+    return { codes: list.length, drafts: drafts, checked: list.length - drafts - none, empty: none };
+  }
+
+  return { editHeader, saveListRow, removeListRow, guDefect, defectGuCounts, LISTS, SOP_TYPED, REV_TYPED, LABEL };
 })();
 if (typeof module !== 'undefined') module.exports = ENGINE_LISTS;
