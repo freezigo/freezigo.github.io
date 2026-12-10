@@ -83,7 +83,7 @@ const ENGINE_TEXT = (function () {
     }
   }
 
-  /* pictureRefs(step, pictures): "Picture n" named in the floor fields, once each, in order */
+  /* pictureRefs(step, pictures): "Picture n" named in the floor fields, once each, in order; then the pictures linked by the step's Key (79c3) */
   function pictureRefs(step, pictures) {
     const out = [];
     for (const f of FLOOR_FIELDS) {
@@ -96,6 +96,11 @@ const ENGINE_TEXT = (function () {
         if (out.indexOf(id) >= 0) { continue; }
         if (pictures.some(p => p.sop_id === step.sop_id && p.rev === step.rev && p.picture_id === id)) { out.push(id); }
       }
+    }
+    /* build 79c3 (spec/example_pictures_79c3.md part 2): then the pictures whose used_at holds the step's Key, in table order */
+    for (const p of pictures) {
+      if (p.sop_id !== step.sop_id || p.rev !== step.rev || out.indexOf(p.picture_id) >= 0) { continue; }
+      if ((String(p.used_at === null || p.used_at === undefined ? '' : p.used_at).match(/\b[A-Z][A-Z0-9]*-\d{4}\b/g) || []).indexOf(step.key) >= 0) { out.push(p.picture_id); }
     }
     return out;
   }

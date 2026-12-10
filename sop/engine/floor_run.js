@@ -315,7 +315,35 @@ const ENGINE_FLOOR_RUN = (function () {
     add(flPhotoFiles(P.sop && P.sop.card_photo));
     (P.steps || []).slice().sort((a, b) => Number(a.seq) - Number(b.seq)).forEach(s => add(flPhotoFiles(s.photo_ref)));
     (P.defects || []).slice().sort((a, b) => String(a.code).localeCompare(String(b.code))).forEach(d => add(flPhotoFiles(d.photo)));
+    /* 79c3: then the steps' pictures by Seq, then the drawing views (paths in source/Pictures) */
+    (P.steps || []).slice().sort((a, b) => Number(a.seq) - Number(b.seq)).forEach(s => add(flStepPictures(s, P)));
+    add(flDrawings(P));
     return out;
+  }
+  /* ---- build 79c3 (spec/example_pictures_79c3.md part 4): the pictures of the plan (plan.pictures, a work order released after the step
+     20261210140000_sop_floor_pictures_79c3); the same rule as ENGINE_TEXT.pictureRefs: the pictures the step's text names, in text order,
+     then the ones whose used_at holds the step's Key, in the plan's order; each once; a file path (source/Pictures/...) ---- */
+  const PIC_FIELDS = ['action', 'warning', 'check', 'if_fail', 'skip_if'];
+  const picKeys = u => String(u === null || u === undefined ? '' : u).match(/\b[A-Z][A-Z0-9]*-\d{4}\b/g) || [];
+  /* flStepPictures(step, plan) → the files of the step's pictures */
+  function flStepPictures(step, plan) {
+    const pics = (plan && plan.pictures) || [], ids = [];
+    if (!step || !pics.length) { return []; }
+    PIC_FIELDS.forEach(function (f) {
+      const re = /Picture (\d+)/g; let m;
+      while ((m = re.exec(String(step[f] === null || step[f] === undefined ? '' : step[f]))) !== null) {
+        const id = 'Picture ' + m[1];
+        if (ids.indexOf(id) < 0 && pics.some(p => p.picture_id === id)) { ids.push(id); }
+      }
+    });
+    pics.forEach(p => { if (ids.indexOf(p.picture_id) < 0 && picKeys(p.used_at).indexOf(step.key) >= 0) { ids.push(p.picture_id); } });
+    const out = [];
+    ids.forEach(id => { const p = pics.find(x => x.picture_id === id); if (p && p.file && out.indexOf(p.file) < 0) { out.push(p.file); } });
+    return out;
+  }
+  /* flDrawings(plan) → the files of the drawing views D-1, D-2, ... in the plan's order */
+  function flDrawings(plan) {
+    return ((plan && plan.pictures) || []).filter(p => /^D-\d+$/.test(String(p.picture_id)) && p.file).map(p => p.file);
   }
   /* flStepPhoto(step) → the photo F4 shows: the OK photo first, else the first; none = null */
   function flStepPhoto(step) {
@@ -343,6 +371,6 @@ const ENGINE_FLOOR_RUN = (function () {
   }
 
   return { flNeeds, flCards, flSteps, flView, flNext, flSkip, flAsks, flRepeat, flRepairs, flSetups, flJudge, flWarnIcons, flDefects, flSummary, flSuper, flCanSign,
-    flLine, flDefectName, flQueue, flCanUndo, flWhyIcon, flPhotoFiles, flPhotoNames, flStepPhoto, flDefectPhoto, flPhotoAsk, flPhotoKeep, PAUSE_REASONS };
+    flLine, flDefectName, flQueue, flCanUndo, flWhyIcon, flPhotoFiles, flPhotoNames, flStepPhoto, flDefectPhoto, flPhotoAsk, flPhotoKeep, flStepPictures, flDrawings, PAUSE_REASONS };
 })();
 if (typeof module !== 'undefined') module.exports = ENGINE_FLOOR_RUN;

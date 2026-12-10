@@ -12,7 +12,10 @@
    Build 79c (spec/example_photos_79c.md): the photo hook. After My jobs, the names of the plans' photos (card photo, steps' photo_ref,
    defect codes' photos) go to the read door floor-photo-read (FLOOR_PEOPLE.md part 10) once; each photo is kept on the phone by its path
    (IndexedDB "pics"), so it shows with no network: the card photo on F2 and F3, the step's photo on F4 (tap = full screen), the code's
-   photo on F4d (tests/golden58.js, tests/photos79c_check.js). */
+   photo on F4d (tests/golden58.js, tests/photos79c_check.js).
+   Build 79c3 (spec/example_pictures_79c3.md part 4): the plan's pictures (by the step's text or Key) go to the door too (source/Pictures; refused
+   until the ERP chat opens that folder, then asked again after 12 hours); F4 shows the step's photo, else its first picture ("1/2" when more;
+   tap = all of them full screen); F3 a 📐 for the drawing views (tests/golden60.js, tests/pictures79c3_check.js). */
 (function () {
   'use strict';
   const E = ENGINE_FLOOR_RUN;
@@ -118,7 +121,19 @@
   }
   const picOf = n => (n && S.picUrl[n]) || null;
   const cardPic = wo => { const u = picOf(E.flPhotoFiles(wo && wo.plan && wo.plan.sop && wo.plan.sop.card_photo)[0]); return u ? '<img src="' + u + '" alt="">' : '🛢️'; };
-  const stepPic = step => { const n = E.flStepPhoto(step), u = picOf(n); return u ? '<div class="photo" data-act="photo" data-n="' + esc(n) + '"><img src="' + u + '" alt=""></div>' : ''; };
+  /* 79c3: what F4 shows for a step: its own photo (OK first), else its pictures (the plan's pictures by text or Key); only what the phone keeps */
+  const stepShow = function (step, wo) {
+    const n = E.flStepPhoto(step);
+    if (picOf(n)) { return { kind: 'photo', n: n }; }
+    const list = E.flStepPictures(step, wo && wo.plan).filter(x => picOf(x));
+    return list.length ? { kind: 'pics', list: list, of: E.flStepPictures(step, wo && wo.plan).length } : null;
+  };
+  const stepPic = function (step, wo) {
+    const x = stepShow(step, wo);
+    if (!x) { return ''; }
+    if (x.kind === 'photo') { return '<div class="photo" data-act="photo" data-n="' + esc(x.n) + '"><img src="' + picOf(x.n) + '" alt=""></div>'; }
+    return '<div class="photo picture" data-act="pics" data-key="' + esc(step.key) + '"><img src="' + picOf(x.list[0]) + '" alt="">' + (x.of > 1 ? '<span class="count">1/' + x.of + '</span>' : '') + '</div>';
+  };
 
   /* ---- the view: the server's last answer and the rows waiting on this phone ---- */
   function view() {
@@ -277,7 +292,7 @@
     const me = S.person.id;
     const others = (S.jobs.people || []).filter(p => p.id !== me);
     return top(true) + '<div class="head"><span class="pic">' + cardPic(wo) + '</span><span><div class="serial">' + esc(wo.serial || '') + '</div><div class="sec">' + s.section + ' · ' + esc(secName(s)) + '</div></span></div>' +
-      '<div class="ppe">' + ppe + '<span data-act="tools">🧰</span></div>' +
+      '<div class="ppe">' + ppe + '<span data-act="tools">🧰</span>' + (E.flDrawings(wo.plan).some(x => picOf(x)) ? '<span data-act="drawings">📐</span>' : '') + '</div>' +
       '<div class="crew"><button class="person in">' + esc(S.person.name) + '</button>' +
       others.map(p => '<button class="person' + (S.crewPick.indexOf(p.id) >= 0 ? ' in' : '') + '" data-act="crew" data-id="' + esc(p.id) + '">' + esc(p.name) + '</button>').join('') + '</div>' +
       '<div class="bottom"><button class="main go" data-act="start">▶ ' + esc(w('start')) + '</button></div>';
@@ -319,7 +334,7 @@
       return top(true) + bar + helpers + '<div class="grow"></div><div class="bottom"><button class="main go" data-act="finish">✓ ' + esc(w('finish')) + '</button></div>';
     }
     const warn = E.flWarnIcons(step.warning);
-    const pic = stepPic(step);
+    const pic = stepPic(step, c.wo);
     const head = (warn.length ? '<div class="warn">' + warn.map(x => WARN_ICON[x]).join(' ') + '</div>' : '') +
       '<div class="line"><span class="num">' + esc(step.step_no) + '</span> ' + esc(E.flLine(step, S.lang)).replace(/\n/g, '<br>') +
       (step.tool ? '<span class="tool">🔧</span>' : '') + '</div>';
@@ -337,7 +352,9 @@
       const tgt = lim ? '<div class="target"><b>' + (has(step.min) ? esc(step.min) : '') + '</b><span class="scale"><span class="ok"></span>' + markOf(step) + '</span><b>' + (has(step.max) ? esc(step.max) : '') + '</b> ' + esc(step.unit || '') + '</div>'
         : '<div class="target">' + esc(step.unit || '') + '</div>';
       const cls = S.flash ? (S.flash === 'OK' || S.flash === 'RECORDED' ? 'good' : 'bad') : S.slip ? 'slip' : '';
-      const pb = pic ? '<button class="icon-btn picbtn" data-act="photo" data-n="' + esc(E.flStepPhoto(step)) + '">🖼</button>' : '';
+      const sh = stepShow(step, c.wo);
+      const pb = !sh ? '' : sh.kind === 'photo' ? '<button class="icon-btn picbtn" data-act="photo" data-n="' + esc(sh.n) + '">🖼</button>'
+        : '<button class="icon-btn picbtn" data-act="pics" data-key="' + esc(step.key) + '">🖼</button>';
       return top(true) + bar.replace(/<\/div>$/, pb + '</div>') + helpers + head + tgt + '<div class="entry ' + cls + '">' + esc(S.entry || ' ') + (S.flash ? (cls === 'good' ? ' ✓' : ' ✗') : '') + '</div>' + pad('num') +
         '<div class="bottom"><button class="main go" data-act="enter">⏎</button></div>';
     }
@@ -451,6 +468,9 @@
     if (S.overlay === 'photo') {   /* the photo full screen; the page allows pinch to zoom */
       const u = picOf(S.photoName);
       inner = u ? '<img class="full" src="' + u + '" alt="">' : '';
+    }
+    if (S.overlay === 'pics') {   /* 79c3: the step's pictures or the drawings full screen, one under the other; pinch to zoom */
+      inner = '<div class="pics">' + (S.picList || []).filter(x => picOf(x)).map(x => '<img class="full" src="' + picOf(x) + '" alt="">').join('') + '</div>';
     }
     if (S.overlay === 'tools') { inner = '<div class="list">' + (wo.plan.tools || []).map(t => '<div>🔧 ' + esc(t.name) + '</div>').join('') + '</div>'; }
     if (S.overlay === 'steps') {
@@ -591,6 +611,8 @@
     if (a === 'tools' || a === 'steps') { S.overlay = a; return draw(); }
     if (a === 'close') { S.overlay = null; return draw(); }
     if (a === 'photo') { S.photoName = el.dataset.n; S.overlay = 'photo'; return draw(); }
+    if (a === 'pics') { const wo = woOf(S.wo), st = wo && wo.plan.steps.find(x => x.key === el.dataset.key); S.picList = st ? E.flStepPictures(st, wo.plan) : []; S.overlay = 'pics'; return draw(); }
+    if (a === 'drawings') { S.picList = E.flDrawings(woOf(S.wo).plan); S.overlay = 'pics'; return draw(); }
     if (a === 'start') {
       const r = queue({ kind: 'start', wo_id: S.wo, section: S.section, helpers: S.crewPick.slice() });
       S.run = r.id; return go('step');

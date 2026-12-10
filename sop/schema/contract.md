@@ -254,7 +254,11 @@ not steps: weld joints, nitrile cut list, drawing views.
 ### pictures (key: sop_id, rev, picture_id)
 picture_id (Picture 1), caption, file (text: source\Pictures\...png),
 used_at (text). Drawn from CAD; photos are files in source\Photos named
-by key and are not a table.
+by key and are not a table. Since build 79c3 (contract 1.10, the type
+unchanged): used_at holds the Keys of the steps the picture is on, comma
+and space between ("TANK01-0110, TANK01-3450"); a step shows a picture its
+text names ("(Picture 2)") or whose used_at has its Key
+(spec\example_pictures_79c3.md part 2).
 
 ### history (key: hist_id)
 hist_id (int), at (datetime), who (set editor until S3, then a username),

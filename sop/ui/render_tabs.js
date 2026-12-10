@@ -143,7 +143,7 @@ const RENDER_TABS = (function () {
     if (!view.pictures.length) { return h + '<p class="empty">(no pictures)</p>'; }
     for (const p of view.pictures) {
       const u = urls && urls[p.file];
-      h += '<div class="card"><b>' + esc(p.picture_id) + '</b> ' + esc(p.caption) + ' <span class="muted">' + esc(p.file) + (p.used_at ? ' · used at ' + esc(p.used_at) : '') + '</span>' +
+      h += '<div class="card"><b>' + esc(p.picture_id) + '</b> ' + esc(p.caption) + ' <span class="muted">' + esc(p.file) + ((p.on_steps || []).length ? ' · on step' + (p.on_steps.length > 1 ? 's ' : ' ') + esc(p.on_steps.join(', ')) : '') + '</span>' +
         (u ? '<br><img class="picture" src="' + esc(u) + '" alt="' + esc(p.picture_id) + '">' : '<br><span class="empty">(image shown when the SOP App folder is open)</span>') + '</div>';
     }
     return h;

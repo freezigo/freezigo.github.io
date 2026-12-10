@@ -24,7 +24,6 @@ const APP_PICTURES = (function () {
       return (list.pictures || []).filter(x => x.key === key && (!x.short || x.short === c.short));
     } catch (e) { console.log('[ui] ready pictures cannot be read: ' + e.message); return []; }
   }
-  const named = (st, id) => ['action', 'warning', 'check', 'if_fail', 'skip_if'].some(f => new RegExp('\\b' + id + '\\b').test(String(st[f] || '')));
   function close() { const b = $('pic-back'); if (b) { b.remove(); } }
 
   async function open(key, done) {
@@ -38,7 +37,7 @@ const APP_PICTURES = (function () {
       const p = have.find(h => String(h.caption).replace(/^Picture \d+:\s*/, '') === String(x.caption).trim());
       return { i: i, added_as: p ? p.picture_id : null, caption: x.caption, path: READY_DIR + '/' + x.file, file: x.file };
     });
-    const onStep = have.filter(h => named(st, h.picture_id)).map(h => h.picture_id);
+    const onStep = ENGINE_TEXT.pictureRefs(st, APP.state.tables.pictures || []);   // 79c3: by text or by Key
     close();
     document.body.insertAdjacentHTML('beforeend', RENDER_POP.picturePop(st.step_no, made, have.map(h => ({ id: h.picture_id, caption: h.caption })), onStep));
     console.log('[ui] Add picture to step ' + st.step_no + ': ' + made.length + ' made for it, ' + have.length + ' in the SOP');

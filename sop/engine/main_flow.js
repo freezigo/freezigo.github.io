@@ -604,6 +604,8 @@ const ENGINE_CHART = (function () {
       file = { name: f.file, path: f.path };
       row = { sop_id: c.sop.sop_id, rev: c.rev.rev, picture_id: id, caption: id + ': ' + String(input.caption).trim().replace(/\s+/g, ' '), file: f.path, used_at: null };
     }
+    if (PIC_FIELDS.some(f => namesPicture(step[f], id))) { return stepRefusals(step, [{ field: 'picture', message: 'names ' + id + ' already.' }]); }
+    if (T.pictureRefs(step, pics).indexOf(id) >= 0) { return stepRefusals(step, [{ field: 'picture', message: 'shows ' + id + ' already.' }]); }   // 79c3: linked by its Key
     const field = T.empty(step.check) ? 'action' : 'check';
     const named = PI.namePicture(step[field], id);
     if (named.refusals) { return stepRefusals(step, named.refusals); }
@@ -618,7 +620,7 @@ const ENGINE_CHART = (function () {
     return { refusals: null, changed_keys: r.changed_keys, picture_id: id, file: file, new_history: all, tables: tables };
   }
   /* removePicture({ tables, sop_id, key, picture_id, ctx }) → { refusals } or the tables to write: "(Picture n)" taken off the step's
-     texts; the picture stays in the SOP for other steps */
+     texts, and (79c3) the step's Key taken off the picture's used_at; the picture stays in the SOP for other steps */
   function removePicture(input) {
     need(input, ['tables', 'sop_id', 'key', 'picture_id', 'ctx'], 'removePicture');
     const t = input.tables, c = current(t, input.sop_id, 'removePicture');
@@ -632,8 +634,25 @@ const ENGINE_CHART = (function () {
       if (u.refusals) { return stepRefusals(step, u.refusals); }
       changes[f] = u.text;
     }
-    if (!Object.keys(changes).length) { return stepRefusals(step, [{ field: 'picture', message: 'does not name ' + input.picture_id + '.' }]); }
-    return MAIN.saveStep({ tables: t, sop_id: c.sop.sop_id, rev: c.rev.rev, key: step.key, changes: changes, ctx: input.ctx });
+    /* 79c3 (spec/example_pictures_79c3.md part 2): a picture linked by the step's Key loses the Key from used_at */
+    const pics = t.pictures || [];
+    const pic = pics.find(p => p.sop_id === c.sop.sop_id && p.rev === c.rev.rev && p.picture_id === input.picture_id);
+    const byKey = !!pic && PI.pictureKeys(pic.used_at).indexOf(step.key) >= 0;
+    if (!Object.keys(changes).length && !byKey) { return stepRefusals(step, [{ field: 'picture', message: 'does not name ' + input.picture_id + '.' }]); }
+    const u = PI.unlinkKey(byKey ? pic.used_at : null, step.key);
+    const same = p => p.sop_id === c.sop.sop_id && p.rev === c.rev.rev && p.picture_id === input.picture_id;
+    const keyRows = () => pics.map(p => (same(p) ? Object.assign({}, p, { used_at: u.used_at }) : p));
+    if (Object.keys(changes).length) {
+      const r = MAIN.saveStep({ tables: t, sop_id: c.sop.sop_id, rev: c.rev.rev, key: step.key, changes: changes, ctx: input.ctx });
+      if (r.refusals || !byKey) { return r; }
+      const all = E.historyRows({ table: 'pictures', row_id: pic.picture_id, sop_id: c.sop.sop_id, rev: c.rev.rev, old: { used_at: pic.used_at }, new: { used_at: u.used_at },
+        fields: ['used_at'], ctx: input.ctx, after: r.new_history });
+      return Object.assign({}, r, { new_history: all, tables: Object.assign({}, r.tables, { pictures: keyRows(), history: r.tables.history.concat(all.slice(r.new_history.length)) }) });
+    }
+    const hist = E.historyRows({ table: 'pictures', row_id: pic.picture_id, sop_id: c.sop.sop_id, rev: c.rev.rev, old: { used_at: pic.used_at }, new: { used_at: u.used_at },
+      fields: ['used_at'], ctx: input.ctx, after: [] });
+    const done = sopChanged(t, c, hist, input.ctx);
+    return { refusals: null, changed_keys: [], new_history: done.hist, tables: { sop_revisions: done.sop_revisions, sops: done.sops, history: done.history, pictures: keyRows() } };
   }
 
   /* chartPlan({ tables, chart, group, unticked, sop_id, new_sop_id }) → the table of the kickstart screen */

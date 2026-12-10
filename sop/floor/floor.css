@@ -138,4 +138,8 @@ button { font: inherit; color: inherit; border: 0; border-radius: 14px; cursor: 
 .photo img { width: 100%; max-height: 38vh; object-fit: contain; display: block; }
 .code .ic img { width: 56px; height: 56px; object-fit: cover; border-radius: 8px; display: block; }
 .overlay img.full { width: 100%; height: auto; display: block; touch-action: pinch-zoom; }
+/* 79c3: a picture (drawn, white) on F4 with "1/2" when the step has more; the pictures full screen one under the other */
+.photo.picture { position: relative; background: #fff; }
+.photo .count { position: absolute; right: 8px; bottom: 8px; background: rgba(0,0,0,.6); color: #fff; border-radius: 10px; padding: 2px 8px; font-size: 14px; }
+.overlay .pics img.full { background: #fff; margin-bottom: 12px; border-radius: 10px; }
 .bar .picbtn { font-size: 28px; min-width: 52px; }

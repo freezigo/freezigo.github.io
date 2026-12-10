@@ -185,7 +185,9 @@ const ENGINE = (function () {
       copy: CP.copyInfo(t, sop.sop_id), copies: CP.copiesOf(t, sop.sop_id), main_changes: waiting(t, sop),
       release: rel, record_sheet: steps.length ? L.recordSheetRows(steps, sections) : null,
       safety_items: forRev('safety_items'), materials: forRev('materials'), tools: forRev('tools'),
-      worked_examples: forRev('worked_examples'), ref_tables: forRev('ref_tables'), pictures: forRev('pictures'),
+      worked_examples: forRev('worked_examples'), ref_tables: forRev('ref_tables'),
+      /* build 79c3: each picture with the steps that show it (by text or Key), for the Pictures tab */
+      pictures: forRev('pictures').map(p => Object.assign({}, p, { on_steps: steps.filter(s => T.pictureRefs(s, t.pictures).indexOf(p.picture_id) >= 0).map(s => s.step_no) })),
       glossary: t.glossary, gauges: t.gauges, defects: t.defects || [],   /* build 79c2: the Defects list (its Gujarati names) */
       /* a copy shows the routing and the revision history of its good version, for reading (build 39) */
       routing: t.routing.filter(r => r.from_id === goodId || r.to_id === goodId),
