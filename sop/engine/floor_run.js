@@ -406,7 +406,78 @@ const ENGINE_FLOOR_RUN = (function () {
     const at = rs ? list.findIndex(s => String(s.step_no) === rs) : -1;
     return at > 0 ? list.slice(at) : list;
   }
-  return { flRestartNext, flRunSteps, flNeeds, flCards, flSteps, flView, flNext, flSkip, flAsks, flRepeat, flRepairs, flSetups, flJudge, flWarnIcons, flDefects, flSummary, flSuper, flCanSign,
+
+  /* build 80c (Floor App build 8; FROM_UI_CHAT_11DEC.md, Vishal 11 Dec 2026 00:10 IST: "a newcomer should get what exactly to do without
+     help or thinking"). Cases: tests/golden69.js.
+     flValues(text) → the target numbers of a Check text, in the order written, each once: a number with its unit (400 W, 85 %, 90°), a range
+     (125 to 175 mm), a list with one unit at the end (115, 220, 880 mm), a size (380 × 70 mm; 35 × 35 with no unit), a tolerance (±3 mm);
+     "about" keeps the number with ≈. Not a target: a number inside a name or code (SST-01, 3/8", S11), a step number (3.7), a count (12 angles). */
+  const UNITS = ['mm/s', 'L/min', 'minutes', 'minute', 'mins', 'min', 'inch', 'mm', 'cm', 'kW', 'kHz', 'Hz', 'W', 'bar', 'Nm', 'kg', '°C', '°', '%', 'sec', 's', 'V', 'mA', 'A', 'ml', 'm'];
+  const NUM = '\\d+(?:\\.\\d+)?';
+  const UNIT = '(?:' + UNITS.map(u => u.replace(/[/.%°]/g, m => '\\' + m)).join('|') + ')(?![A-Za-z0-9])';
+  const VAL_RE = new RegExp('(?<![\\w\\-/.±"])(about\\s+|approx\\.?\\s+)?(±\\s*)?(' + NUM + '(?:\\s*,\\s*' + NUM + ')*(?:\\s*(?:to|-|–)\\s*' + NUM + ')?(?:\\s*×\\s*' + NUM + ')*)' +
+    '(?:\\s*(' + UNIT + ')|(?<=×\\s*' + NUM + '))', 'gi');
+  function flValues(text) {
+    const out = [];
+    String(text || '').replace(VAL_RE, function (m, about, pm, num, unit) {
+      if (!unit && !/×/.test(num)) { return m; }
+      if (/,/.test(num) && !unit) { return m; }
+      if (unit && unit.length === 1 && /[A-Za-z]/.test(unit) && unit !== unit.toUpperCase() && unit !== 's' && unit !== 'm') { return m; }
+      const v = (about ? '≈' : '') + (pm ? '±' : '') + num.replace(/\s*×\s*/g, ' × ').replace(/\s*,\s*/g, ', ') + (unit ? (unit === '%' ? ' %' : /^°/.test(unit) ? unit : ' ' + unit) : '');
+      if (out.indexOf(v) < 0) { out.push(v); }
+      return m;
+    });
+    return out;
+  }
+  /* the lines of a clubbed text by their part label (i., ii. ...); a text with no label is one part with label '' */
+  function partsOf(text) {
+    const out = [];
+    String(text || '').split('\n').forEach(function (ln) {
+      const m = ln.match(/^\s*([ivx]+)\.\s+(.*)$/);
+      if (m) { out.push({ label: m[1], text: m[2].trim() }); } else if (out.length) { out[out.length - 1].text += ' ' + ln.trim(); } else if (ln.trim()) { out.push({ label: '', text: ln.trim() }); }
+    });
+    return out.map(p => ({ label: p.label, text: p.text.replace(/\s*\(draft\)\s*$/i, '').trim() }));
+  }
+  const NEEDED = /\[VALUE NEEDED/i;
+  /* the verb of a part line: Gujarati ends with it (the last two words when the last is "કરો": "સેટ કરો", "ચેક કરો"), English starts with it */
+  function verbOf(text, gu) {
+    const w = text.split(/\s+/);
+    if (w.length < 2) { return null; }
+    if (gu) { const n = w[w.length - 1] === 'કરો' && w.length > 2 ? 2 : 1; return { verb: w.slice(-n).join(' '), rest: w.slice(0, -n).join(' ') }; }
+    return { verb: w[0], rest: w.slice(1).join(' ') };
+  }
+  /* flParts(step, lang) → { verb, parts: [{ label, text, values, ask }] }: the line in the phone's language (flLine) cut into its parts; when
+     at least two parts and at least half of them share one verb, the verb goes once at the top and those parts show the rest of their line
+     (a part with another verb keeps its whole line); each part takes the values of its own Check part (flValues) on an Action step (a
+     reading keeps its bar, a hold its line); ask (the amber ?) = the Check part waits for a value ([VALUE NEEDED]), or a part of a shared-verb
+     row has no number (a setting with no value in the SOP). Never a value the Check does not give. */
+  function flParts(step, lang) {
+    const gu = lang === 'gu' && step.action_gu && String(step.action_gu).trim();
+    const lines = partsOf(flLine(step, lang)), checks = partsOf(step.check);
+    const verbs = lines.map(p => (p.label ? verbOf(p.text, !!gu) : null));
+    let verb = null;
+    if (lines.length >= 2) {
+      const n = {}; verbs.forEach(v => { if (v) { n[v.verb] = (n[v.verb] || 0) + 1; } });
+      const best = Object.keys(n).sort((a, b) => n[b] - n[a])[0];
+      if (best && n[best] >= 2 && n[best] * 2 >= lines.length) { verb = best; }
+    }
+    const action = step.step_type === 'Action';
+    const parts = lines.map(function (p, i) {
+      const ck = (lines.length === 1 && !p.label) ? String(step.check || '') : ((checks.find(x => x.label === p.label) || {}).text || '');
+      const values = action ? flValues(ck) : [];
+      const shared = verb && verbs[i] && verbs[i].verb === verb;
+      return { label: p.label, text: shared ? verbs[i].rest : p.text, values: values,
+        ask: action && (NEEDED.test(ck) || (!!verb && p.label !== '' && values.length === 0)) };
+    });
+    return { verb: verb, parts: parts };
+  }
+  /* flCheckText(step, lang) → the Check the ? button shows: the Gujarati Check (check_gu, build 80c2) on a Gujarati phone when given, the
+     "(draft)" mark off (as flLine), else the English Check */
+  function flCheckText(step, lang) {
+    if (lang === 'gu' && step.check_gu && String(step.check_gu).trim()) { return String(step.check_gu).replace(/\s*\(draft\)\s*$/i, '').trim(); }
+    return step.check ? String(step.check) : '';
+  }
+  return { flValues, flParts, flCheckText, flRestartNext, flRunSteps, flNeeds, flCards, flSteps, flView, flNext, flSkip, flAsks, flRepeat, flRepairs, flSetups, flJudge, flWarnIcons, flDefects, flSummary, flSuper, flCanSign,
     flLine, flDefectName, flDoneView, flTimeShown, flQueue, flCanUndo, flWhyIcon, flPhotoFiles, flPhotoNames, flStepPhoto, flDefectPhoto, flPhotoAsk, flPhotoKeep, flStepPictures, flDrawings, PAUSE_REASONS };
 })();
 if (typeof module !== 'undefined') module.exports = ENGINE_FLOOR_RUN;

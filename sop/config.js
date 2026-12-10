@@ -2,8 +2,8 @@
    written into code elsewhere. Classic script (global CONFIG). */
 const CONFIG = {
   app_name: 'SOP Builder',
-  builder_build: '81',     // raise by one on every delivery (build 74b was the plan's name, a label: no code compares it)
-  floor_build: 7,              // Floor App (app/floor/), its own count: build 1 = SOP App build 79 (S3), build 2 = 79b (S4), build 3 = 79c (the photo hook), build 4 = 79c2 (the Gujarati names of the codes), build 5 = 79c3 (the pictures by Key), build 6 = 79d (no work time on the floor; build 80, S5, changes no floor file), build 7 = 80b (a section stopped at the repair limit restarts at its Restart step; build 81, S6 the reports, changes no floor file)
+  builder_build: '80c',     // raise by one on every delivery (build 74b was the plan's name, a label: no code compares it)
+  floor_build: 8,              // Floor App (app/floor/), its own count: build 1 = SOP App build 79 (S3), build 2 = 79b (S4), build 3 = 79c (the photo hook), build 4 = 79c2 (the Gujarati names of the codes), build 5 = 79c3 (the pictures by Key), build 6 = 79d (no work time on the floor; build 80, S5, changes no floor file), build 7 = 80b (a section stopped at the repair limit restarts at its Restart step; build 81, S6 the reports, changes no floor file), build 8 = 80c (a newcomer gets from the phone what to do: the verb once, the numbers of the Check on each part, the amber ? and the ? button)
   contract: '1.11',
   contract_reads: ['1.3', '1.4', '1.5', '1.6', '1.7', '1.8', '1.9', '1.10', '1.11'], // an older file reads as 1.11 (the new fields empty: 1.10 defects.name_gu, manpower_people left out: TYPES.removed; no requests.json: no requests, TYPES.added; 1.11 only widens two sets); every write says 1.11
   data_dir: 'data',            // JSON tables, under the SOP App folder

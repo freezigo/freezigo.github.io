@@ -336,8 +336,7 @@
     const warn = E.flWarnIcons(step.warning);
     const pic = stepPic(step, c.wo);
     const head = (warn.length ? '<div class="warn">' + warn.map(x => WARN_ICON[x]).join(' ') + '</div>' : '') +
-      '<div class="line"><span class="num">' + esc(step.step_no) + '</span> ' + esc(E.flLine(step, S.lang)).replace(/\n/g, '<br>') +
-      (step.tool ? '<span class="tool">🔧</span>' : '') + '</div>';
+      lineHtml(step) + '</div>';
     if (c.next.skip === 'auto') { return top(true) + bar + helpers + pic + head + '<div class="grow"></div><div class="bottom"><button class="main skipping" disabled>⏭</button></div>'; }
     if (step.step_type === 'Hold') {
       if (c.next.wait) {   /* the hold's line big, as on F4: what the supervisor checks (FLOOR_TRY_10DEC finding 3) */
@@ -368,6 +367,24 @@
     }
     return top(true) + bar + helpers + pic + head + '<div class="grow"></div><div class="bottom"><button class="no" data-act="notok">✗</button>' +
       (c.next.skip === 'may' ? '<button class="skipbtn" data-act="skip">⏭</button>' : '') + '<button class="yes" data-act="ok">✓</button></div>';
+  }
+  /* build 80c (FROM_UI_CHAT_11DEC.md): the step line as a newcomer needs it (engine flParts): the verb once, big, when the clubbed parts share
+     it; each part with the numbers of its own Check part, big and bold; an amber ? where the SOP gives no value; the ? button (data-act
+     "check") opens the Check in the phone's language. The caller closes the div. */
+  function lineHtml(step) {
+    const p = E.flParts(step, S.lang);
+    const val = x => (x.values.length ? x.values.map(v => '<b class="val">' + esc(v) + '</b>').join('') : '') + (x.ask ? '<b class="val ask">?</b>' : '');
+    const tool = step.tool ? '<span class="tool">🔧</span>' : '';
+    const q = E.flCheckText(step, S.lang) ? '<button class="icon-btn qbtn" data-act="check">?</button>' : '';
+    if (p.parts.length === 1 && !p.parts[0].label) {
+      const x = p.parts[0];
+      return '<div class="line"><span class="num">' + esc(step.step_no) + '</span> ' + esc(x.text) + tool + q +
+        (x.values.length || x.ask ? '<div class="vals">' + val(x) + '</div>' : '');
+    }
+    const many = p.parts.length >= 5 ? ' many' : '';
+    return '<div class="line parted' + many + '"><span class="num">' + esc(step.step_no) + '</span> ' + (p.verb ? '<span class="verb">' + esc(p.verb) + '</span>' : '') + tool + q +
+      '<div class="parts">' + p.parts.map(x => '<div class="part"><span class="pt"><span class="pl">' + esc(x.label) + '.</span>' + esc(x.text) + '</span>' +
+        (x.values.length || x.ask ? '<span class="pv">' + val(x) + '</span>' : '') + '</div>').join('') + '</div>';
   }
   function markOf(step) {
     if (!S.entry) { return ''; }
@@ -474,6 +491,10 @@
     if (S.overlay === 'pics') {   /* 79c3: the step's pictures or the drawings full screen, one under the other; pinch to zoom */
       inner = '<div class="pics">' + (S.picList || []).filter(x => picOf(x)).map(x => '<img class="full" src="' + picOf(x) + '" alt="">').join('') + '</div>';
     }
+    if (S.overlay === 'check') {   /* 80c: the Check of the step in the phone's language, as one big text (FROM_UI_CHAT_11DEC 2.3) */
+      const c = current(), st = c.list[c.next.index];
+      inner = st ? '<div class="checktext"><span class="num">' + esc(st.step_no) + '</span><br>' + esc(E.flCheckText(st, S.lang)).replace(/\n/g, '<br>') + '</div>' : '';
+    }
     if (S.overlay === 'tools') { inner = '<div class="list">' + (wo.plan.tools || []).map(t => '<div>🔧 ' + esc(t.name) + '</div>').join('') + '</div>'; }
     if (S.overlay === 'steps') {
       const c = current();
@@ -484,7 +505,7 @@
         return '<div' + (can ? ' class="undo" data-act="undo" data-rec="' + esc(r.rec_id) + '"' : '') + '><b>' + m + '</b> ' + esc(s.step_no) + ' ' + esc(E.flLine(s, S.lang)) + (can ? ' <span class="ic">↩️</span>' : '') + '</div>';
       }).join('') + '</div>';
     }
-    return '<div class="overlay"><button class="icon-btn close" data-act="close">✕</button><div style="margin-top:64px">' + inner + '</div></div>';
+    return '<div class="overlay' + (S.overlay === 'check' ? ' solid' : '') + '"><button class="icon-btn close" data-act="close">✕</button><div style="margin-top:64px">' + inner + '</div></div>';
   }
   /* a short lock after each tick: the next step slides in, its buttons live again after 0.8 s (FLOOR_TRY_10DEC finding 4) */
   const LOCK_MS = 800;
@@ -573,6 +594,7 @@
     if (a === 'sign-no') { S.sign.step = 'code'; S.sign.defect = null; return draw(); }
     if (a === 'sign-code') { S.sign.defect = el.dataset.k; return draw(); }
     if (a === 'sign-save') { if (!S.sign.defect) { return; } return sendSign('NOT OK', S.sign.defect); }
+    if (a === 'check') { S.overlay = 'check'; return draw(); }
     if (a === 'pause') { S.overlay = 'pause'; return draw(); }
     if (a === 'refused') { S.overlay = 'refused'; return draw(); }
     if (a === 'drop') { S.queue = S.queue.filter(r => r.id !== el.dataset.id); saveQueue(); if (!E.flQueue(S.queue).refused.length) { S.overlay = null; } return draw(); }
