@@ -13,7 +13,7 @@ const ENGINE_EDIT = (function () {
   const NAMES = FIELDS.map(f => f.name);
   const LABEL = { key: 'Key', sop_id: 'SOP ID', rev: 'Rev', step_no: 'Step no', seq: 'Seq', section: 'Section', step_type: 'Step type', action: 'Action',
     action_gu: 'Gujarati line', why: 'Why', warning: 'Warning', tool: 'Tool', gauge_id: 'Gauge ID', material: 'Material', min: 'Min', max: 'Max', unit: 'Unit',
-    limit_status: 'Limit status', check: 'Check', if_fail: 'If fail', skip_if: 'Skip if', hold: 'Hold', signed_by: 'Signed by', class: 'Class',
+    limit_status: 'Limit status', check: 'Check', check_gu: 'Gujarati check', if_fail: 'If fail', skip_if: 'Skip if', hold: 'Hold', signed_by: 'Signed by', class: 'Class',
     repeat_count: 'Repeat count', photo_ref: 'Photo ref', photo_required: 'Photo required', est_min: 'Est min', remark: 'Remark',
     link_sop: 'Process SOP', link_rev: 'Process SOP revision', link_key: 'Process SOP step', link_mode: 'Use as' };
   /* the link fields change only by an insert or "Make it a Revised copy" (engine/process.js), never in the step form */
@@ -141,11 +141,18 @@ const ENGINE_EDIT = (function () {
 
   /* checkGujarati(step, ctx, sopSteps) → { step, history } or { refusals }: "(draft)" taken off the Gujarati line ("Gujarati checked",
      example_new_sop.md part 11, build 33) */
+  /* build 80c2 (contract 1.12, spec/example_check_gu_80c2.md part 3): the Gujarati Check (check_gu) too, when it is a draft; refused as
+     before when neither is a draft */
+  const GU_FIELDS = ['action_gu', 'check_gu'];
+  function guDrafts(step) { const o = {}; for (const f of GU_FIELDS) { if (T.guDraft(step[f])) { o[f] = T.guChecked(step[f]); } } return o; }
   function checkGujarati(step, ctx, sopSteps) {
     checkCtx(ctx, 'checkGujarati');
-    if (empty(step.action_gu)) { return { refusals: [{ field: 'action_gu', message: 'Step ' + step.step_no + ' has no Gujarati line.' }] }; }
-    if (!T.guDraft(step.action_gu)) { return { refusals: [{ field: 'action_gu', message: 'The Gujarati line of ' + step.step_no + ' is not a draft.' }] }; }
-    return editStep(step, { action_gu: T.guChecked(step.action_gu) }, ctx, sopSteps);
+    const off = guDrafts(step);
+    if (!Object.keys(off).length) {
+      if (empty(step.action_gu)) { return { refusals: [{ field: 'action_gu', message: 'Step ' + step.step_no + ' has no Gujarati line.' }] }; }
+      return { refusals: [{ field: 'action_gu', message: 'The Gujarati line of ' + step.step_no + ' is not a draft.' }] };
+    }
+    return editStep(step, off, ctx, sopSteps);
   }
 
   /* checkGujaratiSection(steps, sec, ctx) → { refusals } or { refusals: null, steps, section, history } (build 76b, spec/example_forms_76b.md
@@ -154,7 +161,7 @@ const ENGINE_EDIT = (function () {
   function checkGujaratiSection(steps, sec, ctx) {
     checkCtx(ctx, 'checkGujaratiSection');
     if (!sec || !isInt(sec.section)) { fail('checkGujaratiSection', 'the section row is missing'); }
-    const drafts = (steps || []).filter(s => s.section === sec.section && T.guDraft(s.action_gu)).slice().sort((a, b) => a.seq - b.seq);
+    const drafts = (steps || []).filter(s => s.section === sec.section && Object.keys(guDrafts(s)).length).slice().sort((a, b) => a.seq - b.seq);
     const nameDraft = T.guDraft(sec.name_gu);
     if (!drafts.length && !nameDraft) { return { refusals: [{ field: 'form', message: 'Section ' + sec.section + ' has no draft Gujarati line.' }] }; }
     if (empty(ctx.reason)) { return { refusals: [{ field: 'reason', message: 'Reason for change is empty' }] }; }
@@ -165,8 +172,9 @@ const ENGINE_EDIT = (function () {
         fields: ['name_gu'], ctx: ctx, after: history });
     }
     const out = drafts.map(function (s) {
-      const next = Object.assign({}, s, { action_gu: T.guChecked(s.action_gu) });
-      history = historyRows({ table: 'steps', row_id: s.key, sop_id: s.sop_id, rev: s.rev, old: s, new: next, fields: ['action_gu'], ctx: ctx, after: history });
+      const off = guDrafts(s);
+      const next = Object.assign({}, s, off);
+      history = historyRows({ table: 'steps', row_id: s.key, sop_id: s.sop_id, rev: s.rev, old: s, new: next, fields: GU_FIELDS.filter(f => f in off), ctx: ctx, after: history });
       return next;
     });
     return { refusals: null, steps: out, section: section, history: history };

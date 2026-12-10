@@ -1,4 +1,4 @@
-/* SOP App contract 1.11: SOP tables (machine version of schema/contract.md
+/* SOP App contract 1.12: SOP tables (machine version of schema/contract.md
    parts 3 and 4). Every field: name, type, req (required), note and
    example (shown under the input on Builder screens). Types: text, int,
    number, bool, date, datetime, list_text, list_int, set (with set name).
@@ -98,6 +98,7 @@ const TYPES = (function () {
     f('unit', 'text', false, 'Unit of the gauge. Empty for an Action step.', 'mm'),
     f('limit_status', 'set', true, 'Given = Min and Max filled. Needed = limit missing. Record only = number written, no limit. Not applicable = no number.', 'Given', { set: 'limit_status' }),
     f('check', 'text', false, 'What is checked, in numbers, with the datum.', 'Measure the water level from the inside floor.'),
+    f('check_gu', 'text', false, 'The Check in Gujarati, with the Glossary words, for the lead operator: what a good result looks like. A draft ends with (draft) until Divyal checks it. Empty: the phone and the floor PDF show the English Check.', 'કપડું સાફ રહે.'),
     f('if_fail', 'text', false, 'One action when the check fails, one IF at most.', 'Add water. Measure again.'),
     f('skip_if', 'text', false, 'When the step may be skipped. Empty = never.', 'Skip if 9.6 = PASS.'),
     f('hold', 'text', true, 'N for no hold. Hold numbers are given by the Builder in order: H1, H2.', 'N', { pattern: '^(N|H[0-9]+)$' }),
@@ -302,7 +303,7 @@ const TYPES = (function () {
   ] };
 
   tables.meta = { key: [], fields: [
-    f('contract_version', 'text', true, 'Contract this data follows.', '1.11'),
+    f('contract_version', 'text', true, 'Contract this data follows.', '1.12'),
     f('data_build', 'int', true, 'Master build the data came from.', '14'),
     f('imported_at', 'datetime', true, 'When the import ran.', '2026-11-05T18:30:00+05:30'),
     f('import_note', 'text', true, 'What the import did.', '116 keys, 16 sections'),
@@ -316,6 +317,6 @@ const TYPES = (function () {
      (store.js; store/online.js on a page that only reads) */
   const added = { requests: '1.9' };
 
-  return { version: '1.11', tables: tables, removed: removed, added: added };
+  return { version: '1.12', tables: tables, removed: removed, added: added };
 })();
 if (typeof module !== 'undefined') module.exports = TYPES;

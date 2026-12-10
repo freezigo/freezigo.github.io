@@ -36,7 +36,8 @@ const RENDER_FLOOR = (function () {
     for (const a of st.action_lines) { h += '<div><b>' + esc(a) + '</b></div>'; }
     /* no Gujarati line: English only (Samrat 2026-11-12, build 28) */
     h += st.action_gu ? '<div class="gu">' + esc(st.action_gu) + '</div>' : '';
-    for (const l of st.lines) { h += '<div class="line">' + esc(l) + '</div>'; }
+    /* build 80c2 (contract 1.12): the Gujarati Check under the English Check, as the skill's layout (English line, Gujarati line under it) */
+    st.lines.forEach(function (l, i) { h += '<div class="line">' + esc(l) + '</div>' + (i === 0 && st.check_gu ? '<div class="gu gu-check">' + esc(st.check_gu) + '</div>' : ''); });
     h += pictureHtml(st.picture_ids, st.photo, pictures, urls);
     h += '</div><div class="reading">' + (st.reading ? 'Reading: ' + esc(st.reading) : '') + '</div><div class="box"></div></div>';
     return h + '</div>';

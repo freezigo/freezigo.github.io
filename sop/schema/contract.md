@@ -1,4 +1,4 @@
-# SOP App data contract, version 1.11 (1.0 frozen at Stage 2; 1.1 and 1.2 on 2026-11-07, 1.3 and 1.4 on 2026-11-12, 1.5 on 2026-11-13, 1.6 on 2026-11-16, 1.7 on 2026-11-27, 1.8 on 2026-12-02, 1.9 on 2026-12-09, 1.10 and 1.11 on 2026-12-10, see the end)
+# SOP App data contract, version 1.12 (1.0 frozen at Stage 2; 1.1 and 1.2 on 2026-11-07, 1.3 and 1.4 on 2026-11-12, 1.5 on 2026-11-13, 1.6 on 2026-11-16, 1.7 on 2026-11-27, 1.8 on 2026-12-02, 1.9 on 2026-12-09, 1.10 and 1.11 on 2026-12-10, 1.12 on 2026-12-11, see the end)
 
 Written 2026-11-05, Builder step 2. Machine version: schema\types.js,
 schema\types_floor.js, schema\sets.js, schema\source_map.json. Both say the
@@ -166,6 +166,7 @@ rows here: the Builder shows them from safety_items, materials and tools.
 | unit | text | no (null on an Action step) | mm |
 | limit_status | set limit_status | yes | Given |
 | check | text | no | Fill with the 1 HP pump. Measure the water level ... |
+| check_gu | text | no (1.12; empty: the English Check shows) | 1 HP પંપથી ભરો. મેઝરિંગ ટેપથી પાણીનું લેવલ માપો. ... (draft) |
 | if_fail | text | no | Add water or pump water out. Measure again. |
 | skip_if | text | no | null |
 | hold | text, N or Hn | yes | N |
@@ -599,3 +600,28 @@ logged in spec.md's decision log with its reason.
   1.11 and makes the request rules take the new kinds and tables
   (tools/online_sql.js listsBatchSql). A page whose layout differs from the
   database's only reads, as since 1.7: the step and the page go together.
+
+## Changes in 1.12 (2026-12-11, Vishal 11 Dec 2026 00:10 IST, FROM_UI_CHAT_11DEC.md part 2.3: "contract change: approved by Vishal's rule of 00:10, logged"; spec\example_check_gu_80c2.md part 2)
+- steps adds, after check, check_gu (text, optional): the Check in Gujarati,
+  with the Glossary words, for the lead operator (what a good result looks
+  like: "no dent", "cloth stays clean"). A draft ends with "(draft)" until
+  Divyal checks it (Gujarati checked takes the mark off the Gujarati line
+  and the Gujarati Check together). Empty: the phone's ? button and the
+  floor PDF show the English Check. Reason: a newcomer reads Gujarati and
+  must get from the phone what a good result is (FLOOR RULES, 11 Dec).
+- Where it shows: the step card (row Gujarati check under Check), the step
+  form (under Check, a note and a worked example), the floor PDF (the
+  Gujarati line under the English Check, the skill's layout), the plan of a
+  work order (private.sop_floor_plan), the phone's ? button (engine
+  flCheckText). It goes in a copy's batch as a Field request and in a
+  Step added's fields, and takes a live edit on a released revision as the
+  Gujarati line does.
+- 1.3 to 1.11 files read as 1.12 (config.js contract_reads): check_gu reads
+  as empty. Every write says 1.12. The PC's \data stays as it is.
+- Online: the database step 20261211010000_sop_check_gu_80c2 adds the column
+  (no rule change: sop_save writes a row's fields by name), sets sop_meta to
+  1.12, and makes private.sop_live_ok, private.sop_batch_ok (check_gu among a
+  new step's fields) and private.sop_floor_plan again. Data step gu2
+  (tools/data_gu2.js) writes the 82 drafts of TANK-01 Rev 02 and the Values
+  Needed row for 4.5 iv. A page whose layout differs from the database's
+  only reads, as since 1.7: the step and the page go together.

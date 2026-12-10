@@ -416,7 +416,7 @@ const RENDER_TABS = (function () {
     ref_tables: id => 'Table ' + String(id).split(' ').pop(), revision_history: id => 'Revision history row ' + id, validation_log: id => 'Walk-through ' + id,
     routing: id => 'Routing row ' + id, pictures: id => 'Picture ' + String(id).split(' ').slice(-2).join(' '), glossary: id => 'Glossary ' + id, gauges: id => 'Gauge ' + id };
   const HIST_FIELD = { skilled: 'Skilled', helper: 'Helper', est_min: 'Est min', est_min_total: 'Est min total', status: 'Status', step_no: 'Step no', name_gu: 'Gujarati name',
-    action_gu: 'Gujarati line', photo_ref: 'Photo ref', needs_sections: 'Needs sections', needs_sops: 'Needs SOPs', wait_after: 'Wait after', wait_min: 'Wait min',
+    action_gu: 'Gujarati line', check_gu: 'Gujarati check', photo_ref: 'Photo ref', needs_sections: 'Needs sections', needs_sops: 'Needs SOPs', wait_after: 'Wait after', wait_min: 'Wait min',
     pin_ref: 'Pin', x: 'Place across', y: 'Place down', checked_by: 'Checked by', approved_by: 'Approved by', checked_date: 'Checked date', approved_date: 'Approved date',
     prepared_by: 'Prepared by', rev_date: 'Rev date', revision_note: 'Revision note', who_does_it: 'Who does it', input_from: 'Input from', output_to: 'Output to',
     edited_in: 'Edited in', hold_points: 'Hold points', from_id: 'From', to_id: 'To' };

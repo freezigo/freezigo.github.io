@@ -23,7 +23,7 @@ const ENGINE_FLOOR = (function () {
     }
   }
 
-  /* floorStep(step, pictures, live) → { step_no, hold, skip_line, action_lines, action_gu, reading, warning, repeat, lines, picture_ids, photo };
+  /* floorStep(step, pictures, live) → { step_no, hold, skip_line, action_lines, action_gu, check_gu, reading, warning, repeat, lines, picture_ids, photo };
      live (build 77b, spec/example_live_77b.md part 6) = the step's fields with a live edit waiting: "(live, to accept)" after the target
      (min, max, limit_status) and after the Gujarati line */
   const LIVE_TAG = ' (live, to accept)';
@@ -45,6 +45,7 @@ const ENGINE_FLOOR = (function () {
       skip_line: empty(step.skip_if) ? null : step.skip_if,
       action_lines: actionParts.length > 1 ? actionParts.map((x, i) => T.partLabel(i + 1) + '. ' + x) : actionParts,
       action_gu: empty(step.action_gu) ? null : step.action_gu + (lv.indexOf('action_gu') >= 0 ? LIVE_TAG : ''),
+      check_gu: oneLine(step.check_gu) === null ? null : oneLine(step.check_gu) + (lv.indexOf('check_gu') >= 0 ? LIVE_TAG : ''),   /* build 80c2: under the Check */
       reading: empty(step.unit) ? null : '______ ' + step.unit,
       warning: empty(step.warning) ? null : step.warning,
       repeat: step.repeat_count > 1 ? step.repeat_count : null,

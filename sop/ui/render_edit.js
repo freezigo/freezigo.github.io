@@ -10,8 +10,8 @@ const RENDER_EDIT = (function () {
   const FORMS = () => ENGINE_FORMS;
   /* fields the editor types, in form order; the rest are shown on the card, never in the form (build 76b, spec/example_forms_76b.md 2.2) */
   const TYPED = ['step_no', 'step_type', 'action', 'action_gu', 'why', 'warning', 'tool', 'gauge_id', 'material', 'min', 'max', 'unit', 'limit_status',
-    'check', 'if_fail', 'skip_if', 'repeat_count', 'photo_ref', 'photo_required', 'est_min', 'remark'];
-  const WIDE = ['action', 'action_gu', 'why', 'check', 'if_fail', 'remark'];
+    'check', 'check_gu', 'if_fail', 'skip_if', 'repeat_count', 'photo_ref', 'photo_required', 'est_min', 'remark'];
+  const WIDE = ['action', 'action_gu', 'why', 'check', 'check_gu', 'if_fail', 'remark'];   // build 80c2: check_gu under Check (contract 1.12)
   /* build 76b (2.5): a box with a pick list under it; the box takes any text too */
   const PICK = ['unit', 'tool', 'material', 'warning', 'skip_if'];
   /* build 76b (2.6): the boxes with a line under them while typing */
@@ -54,7 +54,7 @@ const RENDER_EDIT = (function () {
     }
     if (WIDE.indexOf(name) >= 0 || PICK.indexOf(name) >= 0) {
       const rows = (name === 'action' || name === 'check' || name === 'if_fail' || name === 'why') ? 3 : 2;
-      return '<textarea id="' + id + '" name="' + name + '" rows="' + rows + '"' + (name === 'action_gu' ? ' lang="gu" class="gu-in"' : '') + holder(name) + '>' + esc(val(v)) + '</textarea>';
+      return '<textarea id="' + id + '" name="' + name + '" rows="' + rows + '"' + (name === 'action_gu' || name === 'check_gu' ? ' lang="gu" class="gu-in"' : '') + holder(name) + '>' + esc(val(v)) + '</textarea>';
     }
     return '<input id="' + id + '" name="' + name + '" value="' + esc(val(v)) + '"' + (d.type === 'number' || d.type === 'int' ? ' size="8"' : ' size="40"') + holder(name) + '>';
   }

@@ -152,7 +152,7 @@ const RENDER_SECTION = (function () {
       '<span class="btn-gap"></span><button class="btn-del danger" data-key="' + k + '">' + (sub ? 'Delete sub-step' : 'Delete step') + '</button></div>';
   }
   /* the rows of level 2 (plan v3 section 3: with the title and the Gujarati line, the card's six rows); the rest wait behind "+ n more" */
-  const LEVEL2 = ['Warning', 'Check', 'Target', 'If fail', 'Photos and pictures'];
+  const LEVEL2 = ['Warning', 'Check', 'Gujarati check', 'Target', 'If fail', 'Photos and pictures'];
   /* "None" in Tool or Material says nothing: an empty field (check doc row 5) */
   const none = v => /^none\.?$/i.test(String(v === null || v === undefined ? '' : v).trim());
   /* stepCard(st, vnById, locked, o): the read-only card of one step; its title line, Gujarati line and rows carry data-row: a right-click
@@ -171,6 +171,7 @@ const RENDER_SECTION = (function () {
     const tool = has(st.tool) && !none(st.tool);
     /* [label, html or null when empty]; Warning first, then Check with its Target and If fail, Why after Remark (Samrat 2026-11-12, part 19.2) */
     const rows = [['Warning', has(st.warning) ? '⚠ ' + lines(st.warning) : null], ['Check', has(st.check) ? lines(st.check) : null],
+      ['Gujarati check', has(st.check_gu) ? '<span class="gu" lang="gu">' + lines(st.check_gu) + '</span>' : null],   /* build 80c2 (contract 1.12): under the Check */
       ['Target', st.limit_status && st.limit_status !== 'Not applicable' ? '<b>' + esc(st.target) + '</b>' : null],
       ['If fail', has(st.if_fail) ? lines(st.if_fail) : null],
       ['Photos and pictures', (st.images || []).length || tools ? RENDER_POP.thumbs(st.key, st.images || []) + tools : null],

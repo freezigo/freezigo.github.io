@@ -26,7 +26,7 @@ const ENGINE_REQUESTS = (function () {
   const cut = v => (v === null || v === undefined ? v : (String(v).length > 60 ? String(v).slice(0, 50).replace(/\s+$/, '') + '…' : String(v)));
 
   /* ---- part 2: the rows that take a request ---- */
-  const STEP_ROWS = { 'Action': ['action'], 'Gujarati line': ['action_gu'], 'Warning': ['warning'], 'Check': ['check'], 'Target': ['min', 'max', 'unit', 'limit_status'],
+  const STEP_ROWS = { 'Action': ['action'], 'Gujarati line': ['action_gu'], 'Warning': ['warning'], 'Check': ['check'], 'Gujarati check': ['check_gu'], 'Target': ['min', 'max', 'unit', 'limit_status'],
     'If fail': ['if_fail'], 'Tool': ['tool', 'gauge_id'], 'Material': ['material'], 'Skip if': ['skip_if'], 'Repeat and time': ['repeat_count', 'est_min'],
     'Photo required': ['photo_required'], 'Remark': ['remark'], 'Why': ['why'] };
   const SECTION_ROWS = { 'Needs': ['needs_note'], 'Ends with': ['ends_with'], 'Est min': ['est_min'], 'Skilled': ['skilled'], 'Helper': ['helper'],

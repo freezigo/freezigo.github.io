@@ -26,7 +26,7 @@ const ENGINE_LIVE = (function () {
   const TAG_ROWS = { 'Action': 'action', 'Check': 'check', 'If fail': 'if_fail' };
   const SEC_ROWS = { 'Est min': ['est_min'], 'Skilled': ['skilled'], 'Helper': ['helper'] };
   /* the fields of each table a live edit may change (spec part 2, guess 52) */
-  const FIELDS_OF = { steps: LIMITS.concat(['action', 'check', 'if_fail', 'action_gu']), sections: ['est_min', 'skilled', 'helper'], values_needed: ['value'] };
+  const FIELDS_OF = { steps: LIMITS.concat(['action', 'check', 'if_fail', 'action_gu', 'check_gu']), sections: ['est_min', 'skilled', 'helper'], values_needed: ['value'] };
   const STEP_ORDER = Object.keys(RQ.STEP_ROWS);
 
   /* liveFields(kind, row, item) → the fields a row of a locked step (item = the step), section (item = the section) or vn takes live; [] when none */
@@ -35,6 +35,7 @@ const ENGINE_LIVE = (function () {
       const s = item || {};
       if (row === 'Target') { return s.step_type === 'Reading' || s.step_type === 'Hold' ? LIMITS.slice() : []; }
       if (TAG_ROWS[row]) { return hasTag(s[TAG_ROWS[row]]) ? [TAG_ROWS[row]] : []; }
+      if (row === 'Gujarati check') { return ['check_gu']; }   /* build 80c2: as the Gujarati line */
       return row === 'Gujarati line' ? ['action_gu'] : [];
     }
     if (kind === 'section') { return SEC_ROWS[row] ? SEC_ROWS[row].slice() : []; }

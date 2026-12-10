@@ -63,7 +63,7 @@ const ENGINE_MENUS = (function () {
   /* the rows of the card (part 19.2), its title line (Action) and its Gujarati line, each with the step fields it edits in the edit
      form's order; Hold edits Step type (the Builder gives the hold number). A row with no fields is not typed on the step: its line
      says where it changes. */
-  const CARD_ROWS = { 'Action': ['action'], 'Gujarati line': ['action_gu'], 'Warning': ['warning'], 'Check': ['check'],
+  const CARD_ROWS = { 'Action': ['action'], 'Gujarati line': ['action_gu'], 'Warning': ['warning'], 'Check': ['check'], 'Gujarati check': ['check_gu'],
     'Target': ['min', 'max', 'unit', 'limit_status'], 'If fail': ['if_fail'], 'Type': ['step_type'], 'Hold': ['step_type'], 'Tool': ['tool', 'gauge_id'],
     'Material': ['material'], 'Skip if': ['skip_if'], 'Repeat and time': ['repeat_count', 'est_min'], 'Photo required': ['photo_required'],
     'Photos and pictures': ['photo_ref'], 'Remark': ['remark'], 'Why': ['why'], 'Values Needed on this step': [], 'Defects found at this step': [], 'Process SOP': [],

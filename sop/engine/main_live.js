@@ -35,9 +35,14 @@ const ENGINE_LIVE_MAIN = (function () {
     const sop = SEL.sopOf(input.tables, input.sop_id);
     const step = sop.current_rev ? SEL.stepsOf(input.tables, sop.sop_id, sop.current_rev).find(s => s.key === input.key) : null;
     if (!step) { throw new Error('engine.checkGujaratiLive: ' + input.sop_id + ' ' + (sop.current_rev || '') + ' has no step with key ' + input.key); }
-    if (T.empty(step.action_gu)) { return { refusals: [{ field: 'action_gu', message: 'Step ' + step.step_no + ' has no Gujarati line.' }] }; }
-    if (!T.guDraft(step.action_gu)) { return { refusals: [{ field: 'action_gu', message: 'The Gujarati line of ' + step.step_no + ' is not a draft.' }] }; }
-    return saveLive(Object.assign({}, input, { table: 'steps', id: input.key, values: { action_gu: T.guChecked(step.action_gu) } }));
+    /* build 80c2: the Gujarati Check (check_gu) too, when it is a draft */
+    const off = {};
+    for (const f of ['action_gu', 'check_gu']) { if (T.guDraft(step[f])) { off[f] = T.guChecked(step[f]); } }
+    if (!Object.keys(off).length) {
+      if (T.empty(step.action_gu)) { return { refusals: [{ field: 'action_gu', message: 'Step ' + step.step_no + ' has no Gujarati line.' }] }; }
+      return { refusals: [{ field: 'action_gu', message: 'The Gujarati line of ' + step.step_no + ' is not a draft.' }] };
+    }
+    return saveLive(Object.assign({}, input, { table: 'steps', id: input.key, values: off }));
   }
   /* acceptLive({ tables, req_ids, ctx, me, online }) → { refusals } or { refusals: null, accepted, new_history, tables } */
   function acceptLive(input) {

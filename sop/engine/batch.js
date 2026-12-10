@@ -28,7 +28,7 @@ const ENGINE_BATCH = (function () {
 
   /* ---- part 2.2: the fields a copy's batch carries ---- */
   const BATCH_STEP = ['step_type', 'action', 'action_gu', 'warning', 'check', 'min', 'max', 'unit', 'limit_status', 'if_fail', 'tool', 'gauge_id', 'material',
-    'skip_if', 'repeat_count', 'est_min', 'photo_required', 'photo_ref', 'remark', 'why'];
+    'skip_if', 'repeat_count', 'est_min', 'photo_required', 'photo_ref', 'remark', 'why', 'check_gu'];   /* build 80c2: check_gu last (contract 1.12) */
   const BATCH_SECTION = SC.EDITABLE.slice();
   /* About: the typed fields of 77; the revision note is the copy's own (Save a copy writes it), not a row */
   const ABOUT_SOP = LI.SOP_TYPED.slice(), ABOUT_REV = LI.REV_TYPED.filter(f => f !== 'revision_note');
