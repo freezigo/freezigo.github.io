@@ -144,15 +144,18 @@ const APP_STEPS = (function () {
     log('engine → ui', 'addStep: ' + a.draft.step_no + ' ' + a.draft.key + ' (' + a.key_rule + ')');
     $('step-area').insertAdjacentHTML('beforeend', RENDER_EDIT.editForm(a.draft, TYPES.tables.steps.fields, SETS, state.view.gauges, { key_rule: a.key_rule, kind: a.kind, renumbered: a.renumbered }, APP.picksFor(a.draft.key)));
     $('btn-cancel').onclick = () => { $('edit-' + a.draft.key).remove(); };
-    $('btn-save').onclick = () => guard('ui saveNewStepChart', function () {
+    /* build 78d (C3): Ctrl+Enter = Save and open the next new step under the one saved */
+    $('edit-form').onkeydown = e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.isComposing) { e.preventDefault(); guard('ui saveNewStepChart', () => saveNew(true)); } };
+    const saveNew = next => {
       const form = $('edit-form');
       const typed = RENDER_EDIT.readForm(form);
       return change('Add ' + (a.kind === 'sub' ? 'sub-step ' : 'step ') + a.draft.step_no, ctx => ENGINE.saveNewStep({ tables: state.tables, sop_id: sopId(), rev: rev(), draft: a.draft, kind: a.kind,
         key_rule: a.key_rule, after_key: afterKey, changes: typed, ctx: ctx }), function (r, ctx) {
         u.step = a.draft.key;
-        return afterRenumber(r, ctx, 'saveNewStep');
+        return afterRenumber(r, ctx, 'saveNewStep').then(() => (next ? openAddStep(a.kind, a.draft.key) : null));
       }, refs => RENDER_EDIT.showRefusals(form, refs));
-    });
+    };
+    $('btn-save').onclick = () => guard('ui saveNewStepChart', () => saveNew(false));
     $('edit-' + a.draft.key).scrollIntoView({ block: 'nearest' });
   }
   function openRetireStep() {

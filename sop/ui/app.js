@@ -543,6 +543,7 @@ const APP = (function () {
     APP_MARKS.draw($('section-view'), state.tables, sop.sop_id);
     APP_REQUESTS.marks($('section-view'));   /* build 77: the orange marks of the requests */
     APP_LIVE.marks($('section-view'));   /* build 77b: the marks of the live edits, the old value on the card row */
+    APP_WRITE.wire(section);   /* build 78d: Write fast, the box at the end of the section */
   }
 
   /* openDeleteStep(key): the Delete form (ui/render_flow_forms.js, build 40) under the step's card on Steps; Delete through the Reason

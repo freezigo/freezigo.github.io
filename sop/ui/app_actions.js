@@ -287,9 +287,11 @@ const APP_ACTIONS = (function () {
     anchor.insertAdjacentHTML(afterKey ? 'afterend' : 'beforebegin', html);
     $('btn-save').onclick = function () { guard('ui saveAdd', function () { return saveAdd(a, afterKey); }); };
     $('btn-cancel').onclick = function () { guard('ui cancelAdd', function () { $('edit-' + a.draft.key).remove(); }); };
+    /* build 78d (C3): Ctrl+Enter = Save and open the next new step under the one saved, of the same kind */
+    $('edit-form').onkeydown = function (e) { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.isComposing) { e.preventDefault(); guard('ui saveAdd', function () { return saveAdd(a, afterKey, true); }); } };
     $('edit-' + a.draft.key).scrollIntoView();
   }
-  function saveAdd(a, afterKey) {
+  function saveAdd(a, afterKey, next) {
     const sop = state.view.sop;
     const form = $('edit-form');
     const typed = RENDER_EDIT.readForm(form);
@@ -302,6 +304,7 @@ const APP_ACTIONS = (function () {
       await showSection(section);
       const card = $('step-' + a.draft.key);
       if (card) { card.scrollIntoView(); }
+      if (next) { await showSection(section, a.draft.key); await showAdd(section, a.draft.key, a.kind); }   /* build 78d (C3): the saved step's card open, the next form under it */
     }, refs => RENDER_EDIT.showRefusals(form, refs));
   }
 

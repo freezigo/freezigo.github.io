@@ -73,7 +73,7 @@ const RENDER_EDIT = (function () {
         noteOf(name) + '<div class="refusal" data-for="' + name + '"></div></div></div>';
     }
     h += '<div class="f"><label></label><div class="v"><button id="btn-save" type="button">Save</button> <button id="btn-cancel" type="button">Cancel</button>' +
-      '<div class="note">Save checks the form, then asks the reason for the change.</div><div class="refusal" data-for="form"></div></div></div>';
+      '<div class="note">Save checks the form, then asks the reason for the change.' + (added ? ' Ctrl+Enter saves and opens the next new step.' : '') + '</div><div class="refusal" data-for="form"></div></div></div>';
     return h + '</form></div>';
   }
 

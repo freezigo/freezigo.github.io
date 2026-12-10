@@ -25,6 +25,7 @@ const ENGINE = (function () {
   const CA = (typeof ENGINE_CARDS !== 'undefined') ? ENGINE_CARDS : require('./cards.js');
   const AB = (typeof ENGINE_ABOUT !== 'undefined') ? ENGINE_ABOUT : require('./about.js');
   const VM = (typeof ENGINE_VN_MERGE !== 'undefined') ? ENGINE_VN_MERGE : require('./vn_merge.js');
+  const WR = (typeof ENGINE_WRITE !== 'undefined') ? ENGINE_WRITE : require('./write.js');   /* build 78d */
   const RQ = (typeof ENGINE_REQUESTS !== 'undefined') ? ENGINE_REQUESTS : require('./requests.js');
   const LV = (typeof ENGINE_LIVE !== 'undefined') ? ENGINE_LIVE : require('./live.js');
   /* build 45: how many main changes wait for a copy (example_copy_sync.md part 5.2); 0 for a good version. Build 72: through
@@ -380,6 +381,36 @@ const ENGINE = (function () {
     return Object.assign(afterChange(t, sop, revision, steps, hist, input.ctx), { renumbered: place.renumbered, mentions: mentionsAfter(t, sop.sop_id, input.rev, steps, place.renumbered) });
   }
 
+  /* writeSteps({ tables, sop_id, rev, section, text, ctx }) → { refusals } or { refusals: null, added: [{ line, step_no, key }], new_history,
+     tables }: build 78d Write fast (spec/example_write_78d.md part 3): the lines of the box at the end of a section (WR.parseLines), each
+     added at the end of the section as Add step and its Save do (addStep, saveNewStep), one after the other; a refusal names its line and
+     nothing is added */
+  function writeSteps(input) {
+    need(input, ['tables', 'sop_id', 'rev', 'section', 'text', 'ctx'], 'writeSteps');
+    let t = input.tables;
+    const inSec = tb => SEL.stepsOf(tb, input.sop_id, input.rev).filter(s => s.section === input.section).sort((a, b) => a.seq - b.seq);
+    const p = WR.parseLines(input.text, inSec(t).length > 0);
+    if (p.refusals.length) { return { refusals: p.refusals }; }
+    const added = [], tables = {};
+    let hist = [];
+    for (const ln of p.lines) {
+      const last = inSec(t).slice(-1)[0] || null;
+      const afterKey = last ? last.key : null;
+      const say = refs => ({ refusals: refs.map(x => ({ field: 'lines', message: 'Line ' + ln.no + ': ' + x.message })) });
+      const a = addStep({ tables: t, sop_id: input.sop_id, rev: input.rev, section: input.section, after_key: afterKey, kind: ln.kind });
+      if (a.refusals) { return say(a.refusals); }
+      const ctx = Object.assign({}, input.ctx, { next_hist_id: input.ctx.next_hist_id + hist.length });
+      const r = saveNewStep({ tables: t, sop_id: input.sop_id, rev: input.rev, draft: a.draft, kind: ln.kind, key_rule: a.key_rule, after_key: afterKey,
+        changes: { action: ln.action, action_gu: ln.action_gu }, ctx: ctx });
+      if (r.refusals) { return say(r.refusals); }
+      t = Object.assign({}, t, r.tables);
+      Object.assign(tables, r.tables);
+      hist = hist.concat(r.new_history);
+      added.push({ line: ln.no, step_no: t.steps.find(s => s.key === a.draft.key && s.sop_id === input.sop_id && s.rev === input.rev).step_no, key: a.draft.key });
+    }
+    return { refusals: null, added: added, new_history: hist, tables: tables };
+  }
+
   /* clubSteps({ tables, sop_id, rev, keys, ctx }) → { refusals } or the tables to write (steps, retired_keys, history, sop_revisions, sops) */
   function clubSteps(input) {
     need(input, ['tables', 'sop_id', 'rev', 'keys', 'ctx'], 'clubSteps');
@@ -670,7 +701,7 @@ const ENGINE = (function () {
     };
   }
 
-  return { sopList: sopList, sopCards: sopCards, todayCounts: todayCounts, setCardPhoto: setCardPhoto, sopView: sopView, sectionView: sectionView, saveStep: saveStep, addStep: addStep, saveNewStep: saveNewStep,
+  return { sopList: sopList, sopCards: sopCards, todayCounts: todayCounts, setCardPhoto: setCardPhoto, sopView: sopView, sectionView: sectionView, saveStep: saveStep, addStep: addStep, saveNewStep: saveNewStep, writeSteps: writeSteps,
     clubSteps: clubSteps, splitStep: splitStep, moveStep: moveStep, checkGujarati: checkGujarati, checkGujaratiSection: checkGujaratiSection, photoRef: photoRef, insertProcess: insertProcess, reviseLinked: reviseLinked, giveValue: giveValue, mergeValues: mergeValues, newRevision: newRevision, compare: compare,
     signRevision: signRevision, logWalk: logWalk, releaseRevision: releaseRevision, floorView: floorView, textsOf: textsOf,
     saveCopy: saveCopy, compareCopy: compareCopy, promoteCopy: promoteCopy, deleteCopy: deleteCopy, applyBatchSteps: applyBatchSteps, COPY_LOCK: COPY_LOCK };

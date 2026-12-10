@@ -4,7 +4,9 @@
    does not wait on it. The page joins it on its first load online (ui/app.js joinOwnWorker); the SOP Builder on a PC (file://) never loads
    this file. The SOP Builder's own requests are never answered here: every file comes from the network, as without it.
    Build 79 (S3, spec/example_floor_79.md part 4): the Floor App (/sop/floor/) opens with no network. Its files (and the two it shares:
-   config.js, engine/floor_run.js) come from the network first; each answer is kept; with no network the kept copy answers. Nothing else. */
+   config.js, engine/floor_run.js) come from the network first; each answer is kept; with no network the kept copy answers. Nothing else.
+   Build 78d (the ERP chat's finding on erp_sop79c): the network is asked with cache 'no-cache', so the browser's own cache (GitHub Pages:
+   max-age=600) never hands a floor page an older config.js or floor_run.js after a deploy; an unchanged file costs a 304. */
 const FLOOR_CACHE = 'sop-floor-v1';
 const FLOOR_FILES = /\/sop\/(floor\/(index\.html|floor\.js|floor\.css)?|config\.js|engine\/floor_run\.js)$/;
 self.addEventListener('install', function () { self.skipWaiting(); });
@@ -14,7 +16,9 @@ self.addEventListener('fetch', function (e) {
   if (e.request.method !== 'GET' || u.origin !== self.location.origin || !FLOOR_FILES.test(u.pathname)) { return; }
   /* config.js and floor_run.js are kept only when a floor page asks for them (the Builder's requests stay as they were) */
   if (!/\/sop\/floor\//.test(u.pathname) && !(e.request.referrer && /\/sop\/floor\//.test(e.request.referrer))) { return; }
-  e.respondWith(fetch(e.request).then(function (r) {
+  /* a page load (mode navigate) cannot take new options: it is asked again by its address */
+  const ask = e.request.mode === 'navigate' ? new Request(e.request.url, { cache: 'no-cache', credentials: 'same-origin' }) : new Request(e.request, { cache: 'no-cache' });
+  e.respondWith(fetch(ask).then(function (r) {
     if (r && r.ok) { const c = r.clone(); caches.open(FLOOR_CACHE).then(k => k.put(u.pathname, c)); }
     return r;
   }).catch(function () { return caches.open(FLOOR_CACHE).then(k => k.match(u.pathname)).then(m => m || Response.error()); }));

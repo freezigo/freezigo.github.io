@@ -740,3 +740,14 @@ tr.step-row.lit > td { background: #fff3b0 !important; transition: background 0.
 .fc-main-only { margin: 6px 0 2px; font-size: 12px; }
 .sync-fold-line { margin: 6px 0; }
 .sync-fold { border-color: #ea580c; color: #fb923c; font-weight: bold; background: transparent; }
+
+/* build 78d Write fast: the box at the end of a section on Steps; its note only while a box has the cursor (76b D6) */
+.write-box { margin: 10px 0 4px; padding: 8px 10px; border: 1px dashed var(--line); border-radius: 6px; }
+.write-box label { font-weight: 600; font-size: 13px; display: block; margin-bottom: 4px; }
+.write-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.write-row textarea { flex: 2 1 280px; min-height: 30px; resize: vertical; font: inherit; }
+.write-row .gu-in { flex: 1 1 200px; font: inherit; }
+.write-box .write-note { display: none; }
+.write-box:focus-within .write-note { display: block; }
+.write-list { margin: 6px 0; width: auto; min-width: 50%; }
+.write-list td.c-step { width: 64px; white-space: nowrap; }

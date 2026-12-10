@@ -105,7 +105,17 @@ const RENDER_SECTION = (function () {
         '<button class="btn-move" data-key="' + k + '" data-dir="up" title="Move up">▲</button><button class="btn-move" data-key="' + k + '" data-dir="down" title="Move down">▼</button>') + '</td></tr>';
       if (open) { h += '<tr class="card-row" data-key="' + k + '"><td colspan="7">' + stepCard(st, vnById, locked, { more: f.cardMore, ask: f.ask, live: f.live }) + '</td></tr>'; }
     }
-    return h + '</table>';
+    return h + '</table>' + (locked ? '' : writeBox(s));
+  }
+
+  /* build 78d Write fast (spec/example_write_78d.md part 4): the box at the end of the section, wired by ui/app_write.js. The note shows
+     while a box has the cursor (76b D6); the example is the grey text inside the empty box */
+  function writeBox(s) {
+    return '<div class="write-box" id="write-box" data-section="' + esc(s.section) + '"><label for="write-lines">New step at the end of section ' + esc(s.section) + '</label>' +
+      '<div class="write-row"><textarea id="write-lines" rows="1" placeholder="Example: Wipe the tank top with a cloth"></textarea>' +
+      '<input id="write-gu" class="gu-in" placeholder="Gujarati line. Example: ટાંકીનો ઉપરનો ભાગ સાફ કરો"></div>' +
+      '<div class="note write-note">One line is one step: Enter adds it, the box stays for the next. Tab moves to the Gujarati line. Start a line with - for a sub-step of the step above. Paste many lines to add them all at once.</div>' +
+      '<div class="refusal" id="write-refusal"></div><div id="write-preview"></div></div>';
   }
 
   /* the Hold and Photo required values in words (example_flow.md part 19.2) */
