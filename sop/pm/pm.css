@@ -39,3 +39,20 @@
 .pm-list h3 { margin: 16px 0 6px; font-size: 15px; color: var(--muted); }
 .pm-list .why { display: inline-flex; gap: 6px; margin-left: 8px; }
 .pm-list .why input { background: var(--raised); color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 3px 6px; width: 260px; }
+/* Reports (build 81, S6) */
+.rp-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.rp-filters { display: flex; flex-wrap: wrap; gap: 10px 16px; max-width: 1100px; }
+.rp-f { min-width: 160px; }
+.rp-f label { display: block; font-weight: bold; margin-bottom: 3px; }
+.rp-f input, .rp-f select { background: var(--raised); color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 4px 7px; font-size: 14px; }
+.rp-f .note { color: var(--muted); font-size: 12px; margin-top: 3px; max-width: 220px; }
+.rp-ticks label.rp-tick { display: block; font-weight: normal; margin: 2px 0; }
+.rp-right { white-space: nowrap; }
+.rp-kinds { margin-top: 14px; flex-wrap: wrap; }
+.rp-line { color: var(--muted); margin: 8px 0 4px; }
+.rp-wrap { overflow-x: auto; }
+.rp-table td.num, .rp-table th.num { text-align: right; }
+.rp-table tfoot td { font-weight: bold; border-top: 2px solid var(--line); }
+.rp-table tr.rp-open td { font-style: italic; }
+.rp-small { margin-bottom: 10px; }
+#rp h3 { margin: 16px 0 4px; font-size: 15px; color: var(--muted); }

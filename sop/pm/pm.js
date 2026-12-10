@@ -1,13 +1,17 @@
 /* Work orders (S5, the Production Manager; SOP App build 80, spec/example_pm_80.md): the WIP board and the Work orders list with
    + New work order. Online only: the login of the Freezigo app (ONLINE.session), the SOP name and roles (ONLINE.me). Every write is a
    database call (public.sop_pm_release, sop_pm_cancel, sop_pm_stop); the board is public.sop_pm_board (minutes only with See time).
-   The pieces are in engine/pm.js (ENGINE_PM). Classic script. */
+   The pieces are in engine/pm.js (ENGINE_PM).
+   Build 81 (S6, REPORTS_S6.md): the third tab Reports, for a person with See time or the Production Manager: the filters at the top left
+   (each with a note and a worked example), Refresh at the top right with the time of the last read, the six reports (one table each, the
+   level 1 line above, the total row below) and Excel (See time only). The rows come from public.sop_report_* (no time without See time);
+   the numbers are worked out by engine/reports.js (ENGINE_REPORTS); the workbook by engine/xlsx.js (ENGINE_XLSX). Classic script. */
 (function () {
   'use strict';
   const E = ENGINE_PM;
   const $ = id => document.getElementById(id);
   const esc = s => String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const S = { me: null, board: null, tab: 'board', open: null, form: null, sops: [], msg: '', timer: null };
+  const S = { me: null, board: null, tab: 'board', open: null, form: null, sops: [], msg: '', timer: null, rep: null };
   const ERP = () => (CONFIG.online && CONFIG.online.erp_url) || '../';
 
   function banner(text) {
@@ -155,12 +159,137 @@
     if (S.sops.length === 1) { await pickSop(S.sops[0].sop_id); }
   }
 
+  /* ---- Reports (build 81, S6) ---- */
+  function canReports() { return !!(S.board && (S.board.see_time || S.board.can_release)); }
+  const REPORTS = (function () {
+    const R = ENGINE_REPORTS;
+    const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const nice = d => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d || '')); return m ? Number(m[3]) + ' ' + MON[Number(m[2]) - 1] + ' ' + m[1] : String(d || ''); };
+    const KINDS = [['sections', 'Time per section', false], ['people', 'Time per person', true], ['serials', 'Labour per serial', false], ['yield', 'Quality: first-pass yield and defects', false],
+      ['plan', 'Standard vs actual', true]];
+    const st = { kind: 'sections', data: {}, read_at: '', f: null };
+    function filters() {
+      if (!st.f) { const d = today(); st.f = { from: d.slice(0, 8) + '01', to: d, sop: '', serial: '', section: '', person: '', test: false, cancelled: false, stopped: false }; }
+      return st.f;
+    }
+    const see = () => !!S.board.see_time;
+    const kinds = () => KINDS.filter(k => see() || !k[2]);
+    const dbF = () => { const f = filters(); return { from: f.from, to: f.to, sop: f.sop, serial: f.serial, test: f.test, cancelled: f.cancelled }; };
+    const enF = () => { const f = filters(); return Object.assign({}, f, { section: f.section === '' ? null : Number(f.section) }); };
+    async function load() {
+      filters();
+      const list = see() ? ['sections', 'people', 'serials', 'yield', 'defects', 'plan'] : ['sections', 'serials', 'yield', 'defects'];
+      const got = await Promise.all(list.map(k => rpc('sop_report_' + k, { p: dbF() })));
+      st.data = {};
+      list.forEach((k, i) => { st.data[k] = got[i]; });
+      const n = new Intl.DateTimeFormat('en-GB', { timeZone: CONFIG.timezone || 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date());
+      st.read_at = n;
+      S.rep = st;
+    }
+    function fmt(v, c) {
+      if (v === null || v === undefined || v === '') { return ''; }
+      if (v === 'needed') { return 'needed'; }
+      if (c.type === 'date') { return nice(v); }
+      if (c.key === 'diff_min') { return (v > 0 ? '+' : '') + v; }
+      if (c.key === 'diff_pct') { return (v > 0 ? '+' : '') + v + '%'; }
+      if (c.key === 'fpy_pct') { return v + '%'; }
+      if (c.key === 'ratio') { return Number(v).toFixed(2); }
+      if (c.key === 'last_seen') { const m = /^(\S+)\s(.*)$/.exec(String(v)); return m ? nice(m[1]) + ' · ' + m[2] : v; }
+      return v;
+    }
+    function table(rep, id) {
+      if (!rep.rows.length) { return '<p class="muted" id="' + id + '-line">No rows for these filters</p>'; }
+      const tot = rep.total || {};
+      const num = c => c.type === 'number' ? ' class="num"' : '';
+      return '<div class="rp-line" id="' + id + '-line">' + esc(rep.line) + '</div><div class="rp-wrap"><table class="grid rp-table" id="' + id + '"><thead><tr>' + rep.cols.map(c => '<th' + num(c) + '>' + esc(c.name) + '</th>').join('') +
+        '</tr></thead><tbody>' + rep.rows.map(r => '<tr' + (r.open ? ' class="rp-open" title="Not finished: counted to now"' : '') + '>' + rep.cols.map(c => '<td' + num(c) + '>' + esc(fmt(r[c.key], c)) + '</td>').join('') + '</tr>').join('') +
+        '</tbody><tfoot><tr>' + rep.cols.map((c, j) => '<td' + num(c) + '>' + (j === 0 ? 'Total' : esc(fmt(tot[c.key], c))) + '</td>').join('') + '</tr></tfoot></table></div>';
+    }
+    function body() {
+      const f = enF(), k = st.kind, d = st.data;
+      if (k === 'sections') { return table(R.rpSections(d.sections, f, d.sections.now), 'rp-sections'); }
+      if (k === 'people') {
+        const p = R.rpPeople(d.people, f, d.people.now);
+        if (!p) { return ''; }
+        return (p.rows.length ? '<div class="rp-line">Per person in the period</div><div class="rp-wrap"><table class="grid rp-table rp-small" id="rp-summary"><thead><tr>' + p.summary_cols.map(c => '<th>' + esc(c.name) + '</th>').join('') + '</tr></thead><tbody>' +
+          p.summary.map(r => '<tr>' + p.summary_cols.map(c => '<td' + (c.type === 'number' ? ' class="num"' : '') + '>' + esc(fmt(r[c.key], c)) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>' : '') + table(p, 'rp-people');
+      }
+      if (k === 'serials') { return table(R.rpSerials(d.serials, f, d.serials.now), 'rp-serials'); }
+      if (k === 'yield') {
+        const y = R.rpYield(d.yield, f, d.yield.now), x = R.rpYield(d.defects, f, d.defects.now);
+        return '<h3>First-pass yield</h3>' + table(y.yield, 'rp-yield') + '<h3>Defects</h3>' + table(x.defects, 'rp-defects');
+      }
+      if (k === 'plan') { const p = R.rpPlan(d.plan, f, d.plan.now); return p ? table(p, 'rp-plan') : ''; }
+      return '';
+    }
+    function choices() {
+      const d = st.data.sections || { orders: [], runs: [], people: [] };
+      const sops = {}, secs = {}, people = {};
+      for (const o of (S.board.orders || []).concat(S.board.closed || [], d.orders || [])) { sops[o.sop_id] = true; }
+      for (const o of d.orders || []) { for (const s of (o.plan && o.plan.sections) || []) { if (Number(s.section) >= 3 && (!filters().sop || o.sop_id === filters().sop)) { secs[s.section] = secs[s.section] || s.name; } } }
+      for (const r of d.runs || []) { if (r.lead) { people[r.lead] = true; } }
+      for (const p of d.people || []) { if (p.person) { people[p.person] = true; } }
+      return { sops: Object.keys(sops).sort(), secs: Object.keys(secs).map(Number).sort((a, b) => a - b).map(n => [n, secs[n]]), people: Object.keys(people).sort() };
+    }
+    function filtersHtml() {
+      const f = filters(), ch = choices();
+      const box = (label, input, note) => '<div class="rp-f"><label>' + label + '</label>' + input + '<div class="note">' + note + '</div></div>';
+      const sel = (id, v, opts, all) => '<select id="' + id + '"><option value="">' + all + '</option>' + opts.map(o => '<option value="' + esc(o[0]) + '"' + (String(o[0]) === String(v) ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('') + '</select>';
+      const tick = (id, v, text) => '<label class="rp-tick"><input type="checkbox" id="' + id + '"' + (v ? ' checked' : '') + '> ' + text + '</label>';
+      return '<div class="rp-filters" id="rp-filters">' +
+        box('From', '<input type="date" id="rp-from" value="' + esc(f.from) + '">', 'First day, India time. Default: the 1st of this month. Example: 1 Dec 2026.') +
+        box('To', '<input type="date" id="rp-to" value="' + esc(f.to) + '">', 'Last day, counted in full. Default: today. Example: 10 Dec 2026.') +
+        box('SOP', sel('rp-sop', f.sop, ch.sops.map(x => [x, x]), 'All SOPs'), 'Only the work orders of this SOP. Example: BMC-L1-TANK-01.') +
+        box('Serial', '<input id="rp-serial" value="' + esc(f.serial) + '" placeholder="All serials" style="width:150px">', 'One unit only. Empty for all. Example: B1K001SST1226.') +
+        box('Section', sel('rp-section', f.section, ch.secs.map(x => [x[0], x[0] + ' ' + x[1]]), 'All sections'), 'One process section. Example: 9 Leak test.') +
+        box('Person', sel('rp-person', f.person, ch.people.map(x => [x, x]), 'All people'), 'The runs this person was on. Example: Ramesh.') +
+        '<div class="rp-f rp-ticks">' + tick('rp-test', f.test, 'test work orders') + tick('rp-cancelled', f.cancelled, 'cancelled work orders') + tick('rp-stopped', f.stopped, 'stopped runs') +
+        '<div class="note">Left out unless ticked. Example: tick stopped runs to see the runs stopped at the repair limit.</div></div></div>';
+    }
+    function html() {
+      if (!st.f || !S.rep) { return '<p class="muted">Reading the reports…</p>'; }
+      if (!kinds().some(k => k[0] === st.kind)) { st.kind = 'sections'; }
+      return '<div id="rp"><div class="rp-top">' + filtersHtml() + '<div class="rp-right"><button class="pm-plain" id="rp-refresh">↻ Refresh</button> <span class="muted" id="rp-read">read ' + esc(st.read_at) + '</span>' +
+        (see() ? ' <button class="pm-go" id="rp-excel">Excel</button>' : '') + '</div></div>' +
+        '<div class="pm-tabs rp-kinds">' + kinds().map(k => '<button data-kind="' + k[0] + '"' + (st.kind === k[0] ? ' class="active"' : '') + '>' + esc(k[0] === 'serials' && !see() ? 'Per serial' : k[1]) + '</button>').join('') + '</div>' +
+        '<div id="rp-body">' + body() + '</div></div>';
+    }
+    function excel() {
+      const d = st.data;
+      const all = Object.assign({}, d.sections, { defects: (d.yield && d.yield.defects) || [] });
+      const f = enF();
+      const at = new Intl.DateTimeFormat('en-CA', { timeZone: CONFIG.timezone || 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date()).replace(',', '');
+      const bytes = ENGINE_XLSX.xlsxBook(R.rpBook(all, f, all.now, { made_by: S.me.name, made_at: at, build: CONFIG.builder_build }));
+      const name = 'SOP-reports-' + f.from + '-' + f.to + '-b' + CONFIG.builder_build + '.xlsx';
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+      a.download = name; document.body.appendChild(a); a.click();
+      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    }
+    function click(t) {
+      if (t.dataset.kind) { st.kind = t.dataset.kind; return draw(); }
+      if (t.id === 'rp-refresh') { return act(async () => { await load(); draw(); }); }
+      if (t.id === 'rp-excel') { return act(async () => excel()); }
+    }
+    const DB = { 'rp-from': 'from', 'rp-to': 'to', 'rp-sop': 'sop', 'rp-test': 'test', 'rp-cancelled': 'cancelled' };
+    const PAGE = { 'rp-section': 'section', 'rp-person': 'person', 'rp-stopped': 'stopped' };
+    function change(el) {
+      const f = filters(), v = el.type === 'checkbox' ? el.checked : el.value;
+      if (DB[el.id]) { f[DB[el.id]] = v; return act(async () => { await load(); draw(); }); }
+      if (PAGE[el.id]) { f[PAGE[el.id]] = v; return draw(); }
+      if (el.id === 'rp-serial') { f.serial = String(v).trim(); return act(async () => { await load(); draw(); }); }
+    }
+    function input() { /* the Serial box reads on change (Enter or leaving the box) */ }
+    return { load, html, click, change, input, state: st };
+  })();
+
   /* ---- drawing and the clicks ---- */
   function draw() {
     if (!S.board) { return; }
     const keep = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.serial;
     $('pm').innerHTML = '<div class="pm-tabs"><button data-tab="board"' + (S.tab === 'board' ? ' class="active"' : '') + '>WIP board</button><button data-tab="list"' +
-      (S.tab === 'list' ? ' class="active"' : '') + '>Work orders</button></div><div id="pm-body">' + (S.tab === 'board' ? boardHtml() : listHtml()) + '</div>';
+      (S.tab === 'list' ? ' class="active"' : '') + '>Work orders</button>' + (canReports() ? '<button data-tab="reports"' + (S.tab === 'reports' ? ' class="active"' : '') + '>Reports</button>' : '') +
+      '</div><div id="pm-body">' + (S.tab === 'board' ? boardHtml() : S.tab === 'reports' && canReports() ? REPORTS.html() : listHtml()) + '</div>';
     if (keep !== undefined) { const el = document.querySelector('[data-serial="' + keep + '"]'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }
   }
   function refusalOnly() {
@@ -190,7 +319,8 @@
   document.addEventListener('click', function (ev) {
     const t = ev.target.closest('button, summary');
     if (!t || !t.closest('#pm')) { return; }
-    if (t.dataset.tab) { S.tab = t.dataset.tab; return draw(); }
+    if (t.dataset.tab) { S.tab = t.dataset.tab; if (S.tab === 'reports' && !S.rep) { return act(async () => { await REPORTS.load(); draw(); }); } return draw(); }
+    if (t.closest('#rp')) { return REPORTS.click(t); }
     if (t.id === 'pm-reload') { return act(async () => { await loadBoard(); draw(); }); }
     if (t.dataset.wo) { S.open = S.open === t.dataset.wo ? null : t.dataset.wo; return draw(); }
     if (t.id === 'pm-new') { return act(async () => { await openForm(); draw(); }); }
@@ -217,6 +347,7 @@
   });
   document.addEventListener('input', function (ev) {
     const el = ev.target;
+    if (el.closest && el.closest('#rp-filters')) { return REPORTS.input(el); }
     if (!S.form || !el.closest('#pm-form')) { return; }
     if (el.dataset.serial !== undefined) { S.form.serials[Number(el.dataset.serial)] = el.value; return refusalOnly(); }
     if (el.id === 'pm-parent') { S.form.parent = el.value; return; }
@@ -224,6 +355,7 @@
   });
   document.addEventListener('change', function (ev) {
     const el = ev.target;
+    if (el.closest && el.closest('#rp-filters')) { return REPORTS.change(el); }
     if (!S.form || !el.closest('#pm-form')) { return; }
     if (el.id === 'pm-sop') { return act(async () => { await pickSop(el.value); draw(); }); }
     if (el.id === 'pm-n') { S.form.n = Math.max(1, Math.min(20, Math.round(Number(el.value) || 1))); fill(); return draw(); }
@@ -241,6 +373,6 @@
       S.timer = setInterval(() => { if (S.tab === 'board') { loadBoard().then(draw).catch(e => banner('The board was not read again: ' + e.message + '.')); } }, 30000);
     } catch (e) { banner('The work orders were not read: ' + e.message + '.'); console.log('[pm] ' + (e.stack || e)); }
   }
-  window.PM_PAGE = { state: S, reload: () => loadBoard().then(draw) };
+  window.PM_PAGE = { state: S, reload: () => loadBoard().then(draw), reports: REPORTS };
   start();
 })();

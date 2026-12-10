@@ -1,0 +1,307 @@
+/* Build 81 (S6, the reports; handover\ui_design_chat\REPORTS_S6.md; spec/example_reports_81.md): the definitions of every report, written
+   once. Answer key tests/golden68.js. The data D comes from the six database functions (public.sop_report_sections ... sop_report_plan):
+     { see_time, now, orders: [{ wo_id, sop_id, rev, serial, status, test, released_day, plan: { sections: [{ section, name, est_min, skilled,
+       helper }] } }], runs: [{ run_id, wo_id, section, attempt, status, stop_why, lead, started_at, finished_at, day }], people: [{ run_id,
+       person, joined_at, left_at }], pauses: [{ run_id, reason, paused_at, resumed_at }], records: [{ rec_id, run_id, wo_id, section, key,
+       step_no, result, sign_result, defect_code, attempt, operator_at, supervisor_at, undone_at, day }], defects: [{ code, name }] }
+   Without See time the database sends no time of day, no minute, no Est min, Skilled or Helper (REPORTS_S6 part 1; guess 223).
+     rpRunTimes(run, D, now)       Elapsed, Paused, Hold wait, Actual, Crew, Person min per person, Labour of one section run
+     rpFirstPass(run, D)           attempt 1, no NOT OK of any kind (undone left out), no repeat round, no later attempt
+     rpFilter(D, F)                the filters (From, To, SOP, Serial, Section, Person) and the three ticks (test, cancelled, stopped)
+     rpSections, rpPeople, rpSerials, rpYield, rpPlan (D, F, now)   the six tables: { cols, rows, total, line } (People and Plan: null
+                                   without See time)
+     rpBook(D, F, now, meta)       the Excel workbook's sheets (Filters first), for engine/xlsx.js xlsxBook
+   Plan = the work order's locked plan; Actual = the floor rows. Minutes are whole numbers, half up; a total is the sum of the shown rows.
+   Classic script (global ENGINE_REPORTS); module in Node. */
+const ENGINE_REPORTS = (function () {
+  const MS = 60000;
+  const t = s => (s ? new Date(s).getTime() : NaN);
+  const r0 = x => Math.floor(x + 0.5);
+  const has = v => v !== null && v !== undefined && v !== '';
+  const IST = 5.5 * 3600000;
+  const clock = s => { if (!s) { return ''; } const d = new Date(t(s) + IST); return String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0'); };
+  const dayOf = s => { if (!s) { return ''; } return new Date(t(s) + IST).toISOString().slice(0, 10); };
+  const live = r => !has(r.undone_at);
+  const notOk = r => live(r) && (r.result === 'NOT OK' || r.sign_result === 'NOT OK');
+
+  /* the union of intervals [a, b] clipped to [lo, hi], in ms */
+  function union(list, lo, hi) {
+    const xs = list.map(x => [Math.max(x[0], lo), Math.min(x[1], hi)]).filter(x => x[1] > x[0]).sort((a, b) => a[0] - b[0]);
+    let sum = 0, cur = null;
+    for (const x of xs) {
+      if (!cur || x[0] > cur[1]) { if (cur) { sum += cur[1] - cur[0]; } cur = [x[0], x[1]]; } else { cur[1] = Math.max(cur[1], x[1]); }
+    }
+    if (cur) { sum += cur[1] - cur[0]; }
+    return sum;
+  }
+  const span = (list, lo, hi) => list.reduce((n, x) => n + Math.max(0, Math.min(x[1], hi) - Math.max(x[0], lo)), 0);
+
+  function rpRunTimes(run, D, now) {
+    const N = t(now || D.now);
+    const a = t(run.started_at);
+    const b = has(run.finished_at) ? t(run.finished_at) : N;
+    const pz = (D.pauses || []).filter(p => p.run_id === run.run_id).map(p => [t(p.paused_at), has(p.resumed_at) ? t(p.resumed_at) : b]);
+    const hz = (D.records || []).filter(r => r.run_id === run.run_id && r.result === 'HOLD' && live(r) && has(r.operator_at))
+      .map(r => [t(r.operator_at), has(r.supervisor_at) ? t(r.supervisor_at) : b]);
+    const idle = pz.concat(hz);
+    const elapsed = Math.max(0, b - a);
+    const paused = span(pz, a, b), holdWait = span(hz, a, b);
+    const actual = Math.max(0, elapsed - union(idle, a, b));
+    let rows = (D.people || []).filter(p => p.run_id === run.run_id);
+    if (!rows.some(p => p.person === run.lead)) { rows = [{ run_id: run.run_id, person: run.lead, joined_at: run.started_at, left_at: null }].concat(rows); }
+    const byP = [];
+    for (const p of rows) {
+      let e = byP.find(x => x.person === p.person);
+      if (!e) { e = { person: p.person, role: p.person === run.lead ? 'Lead' : 'Helper', joined_at: p.joined_at, left_at: p.left_at || null, ms: 0, open: false }; byP.push(e); }
+      const j = t(p.joined_at), l = has(p.left_at) ? Math.min(t(p.left_at), b) : b;
+      if (l > j) { e.ms += (l - j) - union(idle, j, l); }
+      if (t(p.joined_at) < t(e.joined_at)) { e.joined_at = p.joined_at; }
+      if (!has(p.left_at)) { e.open = true; } else if (!e.open && (!e.left_at || t(p.left_at) > t(e.left_at))) { e.left_at = p.left_at; }
+    }
+    byP.sort((x, y) => (x.role === 'Lead' ? 0 : 1) - (y.role === 'Lead' ? 0 : 1) || t(x.joined_at) - t(y.joined_at) || (x.person < y.person ? -1 : 1));
+    const people = byP.map(e => ({ person: e.person, role: e.role, joined_at: e.joined_at, left_at: e.open ? (has(run.finished_at) ? run.finished_at : null) : e.left_at, min: r0(e.ms / MS) }));
+    return { elapsed: r0(elapsed / MS), paused: r0(paused / MS), hold_wait: r0(holdWait / MS), actual: r0(actual / MS), crew: people.length,
+      people: people, labour: people.reduce((n, p) => n + p.min, 0), open: !has(run.finished_at) };
+  }
+
+  function rpFirstPass(run, D) {
+    if (Number(run.attempt) !== 1) { return false; }
+    const recs = (D.records || []).filter(r => r.run_id === run.run_id && live(r));
+    if (recs.some(notOk)) { return false; }
+    if (recs.some(r => Number(r.attempt) > 1)) { return false; }
+    return !(D.runs || []).some(x => x.wo_id === run.wo_id && Number(x.section) === Number(run.section) && x.run_id !== run.run_id &&
+      (Number(x.attempt) > 1 || t(x.started_at) > t(run.started_at)));
+  }
+
+  /* the filters: From and To on the run's start day (IST); a work order with no run in the period counts when released in it */
+  function rpFilter(D, F) {
+    F = F || {};
+    const inDay = d => (!F.from || d >= F.from) && (!F.to || d <= F.to);
+    const orders = (D.orders || []).filter(o => (F.test || !o.test) && (F.cancelled || o.status !== 'Cancelled') && (!F.sop || o.sop_id === F.sop) &&
+      (!F.serial || String(o.serial || '').toUpperCase() === String(F.serial).trim().toUpperCase()));
+    const ids = {};
+    for (const o of orders) { ids[o.wo_id] = true; }
+    const onRun = (r, p) => r.lead === p || (D.people || []).some(x => x.run_id === r.run_id && x.person === p);
+    let runs = (D.runs || []).filter(r => ids[r.wo_id] && inDay(r.day || dayOf(r.started_at)) && (!has(F.section) || Number(r.section) === Number(F.section)) &&
+      (!F.person || onRun(r, F.person)));
+    const stopped = runs.filter(r => r.status === 'Stopped').length;
+    const all = runs;
+    if (!F.stopped) { runs = runs.filter(r => r.status !== 'Stopped'); }
+    runs = runs.slice().sort((a, b) => (a.day || dayOf(a.started_at)) < (b.day || dayOf(b.started_at)) ? -1 : (a.day || dayOf(a.started_at)) > (b.day || dayOf(b.started_at)) ? 1 :
+      t(a.started_at) - t(b.started_at) || (a.run_id < b.run_id ? -1 : 1));
+    const runIds = {};
+    for (const r of all) { runIds[r.run_id] = true; }
+    return Object.assign({}, D, { orders: orders, runs: runs, all_runs: all, stopped: F.stopped ? 0 : stopped,
+      records: (D.records || []).filter(r => runIds[r.run_id] && live(r)), released_in: orders.filter(o => inDay(o.released_day || '')).map(o => o.wo_id) });
+  }
+
+  const orderOf = (D, wo) => (D.orders || []).find(o => o.wo_id === wo) || {};
+  const planSec = (o, s) => ((o.plan && o.plan.sections) || []).find(x => Number(x.section) === Number(s)) || {};
+  const secName = (o, s) => { const p = planSec(o, s); return s + (p.name ? ' ' + p.name : ''); };
+  const standardOf = p => (has(p.est_min) && has(p.skilled) && has(p.helper) ? (Number(p.skilled) + Number(p.helper)) * Number(p.est_min) : null);
+  const sum = (rows, k) => rows.reduce((n, r) => n + (typeof r[k] === 'number' ? r[k] : 0), 0);
+  const word = n => (n === 1 ? '' : 's');
+  const WORD = { Finished: 'Finished', Running: 'Running', Paused: 'Paused', 'On hold': 'On hold', Stopped: 'Stopped' };
+  const notOkOf = (D, runId) => (D.records || []).filter(r => r.run_id === runId && notOk(r)).length;
+  /* a column list: name, key, type (text, number, date), total (sum), time (left out without See time) */
+  const C = (name, key, type, total, time) => ({ name: name, key: key, type: type, total: total || null, time: !!time });
+  const keep = (cols, see) => cols.filter(c => see || !c.time);
+  function totalOf(cols, rows) {
+    const tot = {};
+    for (const c of cols) { if (c.total === 'sum') { tot[c.key] = sum(rows, c.key); } }
+    return tot;
+  }
+  function strip(row, cols) {
+    const keys = {};
+    for (const c of cols) { keys[c.key] = true; }
+    for (const k in row) { if (!keys[k] && k !== 'open') { delete row[k]; } }
+    return row;
+  }
+
+  const SECTION_COLS = [C('Date', 'date', 'date'), C('Serial', 'serial', 'text'), C('SOP', 'sop_id', 'text'), C('Section', 'section', 'text'), C('Attempt', 'attempt', 'number'),
+    C('Lead', 'lead', 'text'), C('Crew', 'crew', 'number'), C('Started', 'started', 'text', null, true), C('Finished', 'finished', 'text', null, true),
+    C('Elapsed min', 'elapsed_min', 'number', 'sum', true), C('Paused min', 'paused_min', 'number', 'sum', true), C('Hold wait min', 'hold_wait_min', 'number', 'sum', true),
+    C('Actual min', 'actual_min', 'number', 'sum', true), C('Est min', 'est_min', 'number', 'sum', true), C('Labour min', 'labour_min', 'number', 'sum', true),
+    C('Standard min', 'standard_min', 'number', 'sum', true), C('Diff min', 'diff_min', 'number', 'sum', true), C('Status', 'status', 'text'), C('NOT OK', 'not_ok', 'number', 'sum')];
+  function rpSections(D0, F, now) {
+    const see = !!D0.see_time, D = rpFilter(D0, F), cols = keep(SECTION_COLS, see);
+    const rows = D.runs.map(function (r) {
+      const o = orderOf(D, r.wo_id), p = planSec(o, r.section);
+      const row = { date: r.day || dayOf(r.started_at), serial: o.serial || '', sop_id: o.sop_id, section: secName(o, r.section), attempt: Number(r.attempt), lead: r.lead || '',
+        status: WORD[r.status] || r.status, not_ok: notOkOf(D, r.run_id) };
+      const tm = rpRunTimes(r, D, now);
+      row.crew = tm.crew;
+      if (see) {
+        const std = standardOf(p);
+        Object.assign(row, { started: clock(r.started_at), finished: clock(r.finished_at), elapsed_min: tm.elapsed, paused_min: tm.paused, hold_wait_min: tm.hold_wait,
+          actual_min: tm.actual, est_min: has(p.est_min) ? Number(p.est_min) : 'needed', labour_min: tm.labour, standard_min: std === null ? 'needed' : std,
+          diff_min: std === null ? null : tm.labour - std, open: tm.open });
+      }
+      return strip(row, cols.concat(see ? [{ key: 'open' }] : []));
+    });
+    const total = totalOf(cols, rows);
+    const line = !rows.length ? 'No rows for these filters' : rows.length + ' section run' + word(rows.length) +
+      (see ? ' · Labour ' + total.labour_min + ' min · Standard ' + total.standard_min + ' min' : '') + ' · NOT OK ' + total.not_ok +
+      (D.stopped ? ' · ' + D.stopped + ' stopped run' + word(D.stopped) + ' left out' : '');
+    return { cols: cols, rows: rows, total: total, line: line };
+  }
+
+  const PEOPLE_COLS = [C('Date', 'date', 'date'), C('Person', 'person', 'text'), C('Role', 'role', 'text'), C('Serial', 'serial', 'text'), C('SOP', 'sop_id', 'text'),
+    C('Section', 'section', 'text'), C('Joined', 'joined', 'text', null, true), C('Left', 'left', 'text', null, true), C('Person min', 'person_min', 'number', 'sum', true),
+    C('NOT OK on the run', 'not_ok', 'number', 'sum')];
+  const SUMMARY_COLS = [C('Person', 'person', 'text'), C('Runs', 'runs', 'number', 'sum'), C('Person min', 'person_min', 'number', 'sum', true)];
+  function rpPeople(D0, F, now) {
+    if (!D0.see_time) { return null; }
+    const D = rpFilter(D0, F);
+    const rows = [];
+    for (const r of D.runs) {
+      const o = orderOf(D, r.wo_id), tm = rpRunTimes(r, D, now), nok = notOkOf(D, r.run_id);
+      for (const p of tm.people) {
+        if (F && F.person && p.person !== F.person) { continue; }
+        rows.push({ date: r.day || dayOf(r.started_at), person: p.person, role: p.role, serial: o.serial || '', sop_id: o.sop_id, section: secName(o, r.section),
+          joined: clock(p.joined_at), left: clock(p.left_at), person_min: p.min, not_ok: nok });
+      }
+    }
+    const by = {};
+    for (const x of rows) { const e = by[x.person] = by[x.person] || { person: x.person, runs: 0, person_min: 0 }; e.runs++; e.person_min += x.person_min; }
+    const summary = Object.keys(by).map(k => by[k]).sort((a, b) => b.person_min - a.person_min || (a.person < b.person ? -1 : 1));
+    const total = totalOf(PEOPLE_COLS, rows);
+    const line = !rows.length ? 'No rows for these filters' : summary.length + ' ' + (summary.length === 1 ? 'person' : 'people') + ' · ' + rows.length + ' row' + word(rows.length) +
+      ' · most minutes: ' + summary[0].person + ', ' + summary[0].person_min + ' min';
+    return { cols: PEOPLE_COLS, rows: rows, total: total, line: line, summary: summary, summary_cols: SUMMARY_COLS, summary_total: totalOf(SUMMARY_COLS, summary) };
+  }
+
+  const SERIAL_COLS = [C('Serial', 'serial', 'text'), C('SOP', 'sop_id', 'text'), C('Rev', 'rev', 'text'), C('Released', 'released', 'date'), C('Started', 'started', 'date'),
+    C('Finished', 'finished', 'date'), C('Sections done', 'sections_done', 'number', 'sum'), C('Sections total', 'sections_total', 'number', 'sum'),
+    C('Labour min', 'labour_min', 'number', 'sum', true), C('Standard min', 'standard_min', 'number', 'sum', true), C('Diff min', 'diff_min', 'number', 'sum', true),
+    C('Diff %', 'diff_pct', 'number', null, true), C('NOT OK', 'not_ok', 'number', 'sum'), C('First-pass sections', 'fp_sections', 'number', 'sum'),
+    C('First-run sections', 'fp_total', 'number', 'sum'), C('Status', 'status', 'text')];
+  function rpSerials(D0, F, now) {
+    const see = !!D0.see_time, D = rpFilter(D0, F), cols = keep(SERIAL_COLS, see);
+    const withRuns = {};
+    for (const r of D.runs) { withRuns[r.wo_id] = true; }
+    const list = D.orders.filter(o => withRuns[o.wo_id] || D.released_in.indexOf(o.wo_id) >= 0)
+      .sort((a, b) => (a.released_day < b.released_day ? 1 : a.released_day > b.released_day ? -1 : (a.wo_id < b.wo_id ? 1 : -1)));
+    const rows = list.map(function (o) {
+      const runs = D.runs.filter(r => r.wo_id === o.wo_id);
+      const secs = ((o.plan && o.plan.sections) || []).filter(s => Number(s.section) >= 3);
+      const done = secs.filter(s => runs.some(r => Number(r.section) === Number(s.section) && r.status === 'Finished'));
+      const firsts = runs.filter(r => Number(r.attempt) === 1 && r.status === 'Finished');
+      const days = runs.map(r => r.day || dayOf(r.started_at)).sort();
+      const fin = runs.filter(r => has(r.finished_at)).map(r => dayOf(r.finished_at)).sort();
+      const row = { serial: o.serial || '', sop_id: o.sop_id, rev: o.rev, released: o.released_day || '', started: days[0] || '',
+        finished: o.status === 'Done' && fin.length ? fin[fin.length - 1] : '', sections_done: done.length, sections_total: secs.length,
+        not_ok: runs.reduce((n, r) => n + notOkOf(D, r.run_id), 0), fp_sections: firsts.filter(r => rpFirstPass(r, D)).length, fp_total: firsts.length, status: o.status };
+      if (see) {
+        const labour = runs.reduce((n, r) => n + rpRunTimes(r, D, now).labour, 0);
+        const ran = {};
+        for (const r of runs) { ran[r.section] = true; }
+        let std = 0;
+        for (const s in ran) { const v = standardOf(planSec(o, s)); if (v === null) { std = null; break; } std += v; }
+        Object.assign(row, { labour_min: labour, standard_min: std === null ? 'needed' : std, diff_min: std === null ? null : labour - std,
+          diff_pct: std ? r0((labour - std) / std * 100) : null });
+      }
+      return strip(row, cols);
+    });
+    const total = totalOf(cols, rows);
+    const line = !rows.length ? 'No rows for these filters' : rows.length + ' serial' + word(rows.length) + (see ? ' · Labour ' + total.labour_min + ' min · Standard ' + total.standard_min + ' min' : '') +
+      ' · NOT OK ' + total.not_ok;
+    return { cols: cols, rows: rows, total: total, line: line };
+  }
+
+  const YIELD_COLS = [C('SOP', 'sop_id', 'text'), C('Section', 'section', 'text'), C('Runs', 'runs', 'number', 'sum'), C('First pass', 'first_pass', 'number', 'sum'),
+    C('FPY %', 'fpy_pct', 'number'), C('NOT OK', 'not_ok', 'number', 'sum'), C('Repeats', 'repeats', 'number', 'sum'), C('Stopped', 'stopped', 'number', 'sum')];
+  const DEFECT_COLS = [C('SOP', 'sop_id', 'text'), C('Section', 'section', 'text'), C('Code', 'code', 'text'), C('Name', 'name', 'text'), C('Count', 'count', 'number', 'sum'),
+    C('Last seen', 'last_seen', 'text')];
+  function rpYield(D0, F, now) {
+    const D = rpFilter(D0, Object.assign({}, F, { stopped: true }));
+    const groups = {}, order = [];
+    const g = (o, s) => { const k = o.sop_id + '|' + s; if (!groups[k]) { groups[k] = { sop_id: o.sop_id, sec: Number(s), section: secName(o, s), runs: 0, first_pass: 0, not_ok: 0, repeats: 0, stopped: 0 }; order.push(k); } return groups[k]; };
+    for (const r of D.runs) {
+      if (Number(r.section) < 3) { continue; }
+      const o = orderOf(D, r.wo_id), e = g(o, r.section);
+      const recs = D.records.filter(x => x.run_id === r.run_id);
+      e.not_ok += recs.filter(notOk).length;
+      if (r.status === 'Stopped') { e.stopped++; }
+      if (Number(r.attempt) > 1 || recs.some(x => Number(x.attempt) > 1)) { e.repeats++; }
+      if (Number(r.attempt) === 1 && r.status === 'Finished') { e.runs++; if (rpFirstPass(r, D)) { e.first_pass++; } }
+    }
+    const rows = order.map(k => groups[k]).sort((a, b) => (a.sop_id < b.sop_id ? -1 : a.sop_id > b.sop_id ? 1 : a.sec - b.sec))
+      .map(e => ({ sop_id: e.sop_id, section: e.section, runs: e.runs, first_pass: e.first_pass, fpy_pct: e.runs ? r0(e.first_pass / e.runs * 100) : null, not_ok: e.not_ok, repeats: e.repeats, stopped: e.stopped }));
+    const total = totalOf(YIELD_COLS, rows);
+    total.fpy_pct = total.runs ? r0(total.first_pass / total.runs * 100) : null;
+    const yl = !rows.length ? 'No rows for these filters' : 'FPY ' + (total.fpy_pct === null ? 'none yet' : total.fpy_pct + '%') + ' · ' + total.first_pass + ' of ' + total.runs +
+      ' first runs passed first time · NOT OK ' + total.not_ok + ' · ' + total.stopped + ' stopped';
+    const names = {};
+    for (const d of D.defects || []) { names[d.code] = d.name; }
+    const dg = {}, dord = [];
+    for (const x of D.records.filter(notOk)) {
+      const r = D.runs.find(y => y.run_id === x.run_id);
+      if (!r) { continue; }
+      const o = orderOf(D, r.wo_id), code = x.defect_code || '(no code)', k = o.sop_id + '|' + r.section + '|' + code;
+      if (!dg[k]) { dg[k] = { sop_id: o.sop_id, sec: Number(r.section), section: secName(o, r.section), code: code, name: names[code] || '', count: 0, at: '', last_seen: '' }; dord.push(k); }
+      const e = dg[k], when = x.operator_at || x.day || r.day || '';
+      e.count++;
+      if (!e.at || when >= e.at) { e.at = when; e.last_seen = (x.day || dayOf(x.operator_at) || r.day || '') + ' ' + (o.serial || ''); }
+    }
+    const drows = dord.map(k => dg[k]).sort((a, b) => b.count - a.count || (a.sop_id < b.sop_id ? -1 : 1) || a.sec - b.sec || (a.code < b.code ? -1 : 1))
+      .map(e => ({ sop_id: e.sop_id, section: e.section, code: e.code, name: e.name, count: e.count, last_seen: e.last_seen }));
+    const dtot = totalOf(DEFECT_COLS, drows);
+    const dl = !drows.length ? 'No rows for these filters' : dtot.count + ' NOT OK in ' + drows.length + ' code' + word(drows.length) + ' · most: ' + drows[0].code + ', ' + drows[0].count;
+    return { yield: { cols: YIELD_COLS, rows: rows, total: total, line: yl }, defects: { cols: DEFECT_COLS, rows: drows, total: dtot, line: dl } };
+  }
+
+  const PLAN_COLS = [C('SOP', 'sop_id', 'text'), C('Section', 'section', 'text'), C('Runs', 'runs', 'number', 'sum'), C('Est min', 'est_min', 'number', null, true),
+    C('Skilled', 'skilled', 'number'), C('Helper', 'helper', 'number'), C('Standard min', 'standard_min', 'number', null, true), C('Average Actual min', 'avg_actual_min', 'number', null, true),
+    C('Average Labour min', 'avg_labour_min', 'number', null, true), C('Labour ÷ Standard', 'ratio', 'number', null, true), C('Best Labour min', 'best_labour_min', 'number', null, true),
+    C('Worst Labour min', 'worst_labour_min', 'number', null, true)];
+  const avg = xs => { const v = xs.reduce((n, x) => n + x, 0) / xs.length; return v < 10 ? Math.round(v * 10) / 10 : r0(v); };
+  function rpPlan(D0, F, now) {
+    if (!D0.see_time) { return null; }
+    const D = rpFilter(D0, F);
+    const groups = {}, order = [];
+    for (const r of D.runs) {
+      if (r.status !== 'Finished' || Number(r.section) < 3) { continue; }
+      const o = orderOf(D, r.wo_id), k = o.sop_id + '|' + r.section;
+      if (!groups[k]) { groups[k] = { sop_id: o.sop_id, sec: Number(r.section), o: o, list: [] }; order.push(k); }
+      const e = groups[k];
+      if ((o.released_day || '') >= (e.o.released_day || '')) { e.o = o; }
+      e.list.push(rpRunTimes(r, D, now));
+    }
+    const rows = order.map(k => groups[k]).sort((a, b) => (a.sop_id < b.sop_id ? -1 : a.sop_id > b.sop_id ? 1 : a.sec - b.sec)).map(function (e) {
+      const p = planSec(e.o, e.sec), std = standardOf(p), lab = e.list.map(x => x.labour), al = avg(lab);
+      return { sop_id: e.sop_id, section: secName(e.o, e.sec), runs: e.list.length, est_min: has(p.est_min) ? Number(p.est_min) : 'needed',
+        skilled: has(p.skilled) ? Number(p.skilled) : null, helper: has(p.helper) ? Number(p.helper) : null, standard_min: std === null ? 'needed' : std,
+        avg_actual_min: avg(e.list.map(x => x.actual)), avg_labour_min: al, ratio: std ? Math.round(al / std * 100) / 100 : null,
+        best_labour_min: Math.min.apply(null, lab), worst_labour_min: Math.max.apply(null, lab) };
+    });
+    const total = totalOf(PLAN_COLS, rows);
+    const line = !rows.length ? 'No rows for these filters' : rows.length + ' section' + word(rows.length) + ' · ' + total.runs + ' finished run' + word(total.runs);
+    return { cols: PLAN_COLS, rows: rows, total: total, line: line };
+  }
+
+  /* the Excel sheets: Filters first, then the reports in order; a cell is the row's value in the column's type (a date as YYYY-MM-DD,
+     made an Excel date by xlsxBook); "needed" stays text in a number column (xlsxBook writes it as text) */
+  function rpBook(D, F, now, meta) {
+    F = F || {}; meta = meta || {};
+    const see = !!D.see_time;
+    const S = rpSections(D, F, now), P = rpPeople(D, F, now), R = rpSerials(D, F, now), Y = rpYield(D, F, now), L = rpPlan(D, F, now);
+    const sheet = (name, table, rep) => ({ name: name, table: table, cols: rep.cols.map(c => ({ name: c.name, type: c.type, total: c.total })),
+      rows: rep.rows.map(r => rep.cols.map(c => (r[c.key] === undefined ? null : r[c.key]))) });
+    const tick = v => (v ? 'yes' : 'no');
+    const fl = [['From', F.from || ''], ['To', F.to || ''], ['SOP', F.sop || 'all'], ['Serial', F.serial || 'all'], ['Section', has(F.section) ? String(F.section) : 'all'],
+      ['Person', F.person || 'all'], ['Test work orders', tick(F.test)], ['Cancelled work orders', tick(F.cancelled)], ['Stopped runs', tick(F.stopped)],
+      ['Made by', meta.made_by || ''], ['Made at', meta.made_at || ''], ['Builder build', String(meta.build || '')]];
+    const out = [{ name: 'Filters', table: 'tFilters', cols: [{ name: 'Filter', type: 'text' }, { name: 'Value', type: 'text' }], rows: fl }];
+    out.push(sheet('Sections', 'tSections', S));
+    if (P && see) { out.push(sheet('People', 'tPeople', P)); }
+    out.push(sheet('Serials', 'tSerials', R));
+    out.push(sheet('Yield', 'tYield', Y.yield));
+    out.push(sheet('Defects', 'tDefects', Y.defects));
+    if (L && see) { out.push(sheet('Plan vs actual', 'tPlanActual', L)); }
+    return out;
+  }
+
+  return { rpRunTimes, rpFirstPass, rpFilter, rpSections, rpPeople, rpSerials, rpYield, rpPlan, rpBook };
+})();
+if (typeof module !== 'undefined') module.exports = ENGINE_REPORTS;
