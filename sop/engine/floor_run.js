@@ -283,7 +283,58 @@ const ENGINE_FLOOR_RUN = (function () {
   function flWhyIcon(why) { return WHY[String(why || '')] || '⚠️'; }
 
 
+  /* ---- build 79c, the photo hook (spec/example_photos_79c.md part 2; FLOOR_PEOPLE.md part 10: the read door floor-photo-read takes file
+     names of source/Photos alone, or a floor path; send file names only, the ERP chat's finding 6 on erp_sop79) ---- */
+  const PHOTO_FILE = /^[A-Za-z0-9][A-Za-z0-9._-]*\.(jpe?g|png|webp)$/i;
+  /* flPhotoFiles(text or list) → the file names in it, in order, each once; "source/Photos/" cut; words, other folders and types left out */
+  function flPhotoFiles(v) {
+    /* a list holds one name per element (a space makes it no file name); a text is words: split at spaces too; brackets cut both */
+    const list = Array.isArray(v), words = list ? v.map(x => String(x === null || x === undefined ? '' : x)) : (typeof v === 'string' ? [v] : []);
+    const out = [];
+    words.forEach(function (t) {
+      t.split(list ? /[|,;()]+/ : /[\s|,;()]+/).forEach(function (w) {
+        let x = w.trim();
+        if (x.indexOf('source/Photos/') === 0) { x = x.slice('source/Photos/'.length); }
+        if (PHOTO_FILE.test(x) && out.indexOf(x) < 0) { out.push(x); }
+      });
+    });
+    return out;
+  }
+  /* flPhotoNames(plan) → the card photo, the steps' photo_ref by Seq, the defect codes' photos by code: each name once */
+  function flPhotoNames(plan) {
+    const P = plan || {}, out = [];
+    const add = list => list.forEach(n => { if (out.indexOf(n) < 0) { out.push(n); } });
+    add(flPhotoFiles(P.sop && P.sop.card_photo));
+    (P.steps || []).slice().sort((a, b) => Number(a.seq) - Number(b.seq)).forEach(s => add(flPhotoFiles(s.photo_ref)));
+    (P.defects || []).slice().sort((a, b) => String(a.code).localeCompare(String(b.code))).forEach(d => add(flPhotoFiles(d.photo)));
+    return out;
+  }
+  /* flStepPhoto(step) → the photo F4 shows: the OK photo first, else the first; none = null */
+  function flStepPhoto(step) {
+    const l = flPhotoFiles(step && step.photo_ref);
+    return l.find(n => /-OK\./i.test(n)) || l[0] || null;
+  }
+  /* flDefectPhoto(defect) → the first file name in the code's photo words, else null */
+  function flDefectPhoto(defect) { return flPhotoFiles(defect && defect.photo)[0] || null; }
+  /* flPhotoAsk(names, kept, now) → parts of up to 200 names to ask the door for: not kept, and not missing in the last 12 hours */
+  const MISSING_MS = 12 * 3600 * 1000;
+  function flPhotoAsk(names, kept, now) {
+    const K = kept || {}, have = K.have || {}, miss = K.missing || {}, t = new Date(now).getTime();
+    const ask = (names || []).filter((n, i, a) => a.indexOf(n) === i && !have[n] && !(miss[n] && t - new Date(miss[n]).getTime() < MISSING_MS));
+    const out = []; for (let i = 0; i < ask.length; i += 200) { out.push(ask.slice(i, i + 200)); }
+    return out;
+  }
+  /* flPhotoKeep(kept, answer, now) → { have: name → path, missing: name → time }; a refused call changes nothing */
+  function flPhotoKeep(kept, answer, now) {
+    const K = kept || {}, have = Object.assign({}, K.have || {}), missing = Object.assign({}, K.missing || {});
+    if (!answer || !answer.ok) { return { have: have, missing: missing }; }
+    (answer.photos || []).forEach(p => { have[p.name] = p.path; delete missing[p.name]; });
+    (answer.missing || []).forEach(n => { missing[n] = now; });
+    (answer.refused || []).forEach(r => { missing[r.name] = now; });
+    return { have: have, missing: missing };
+  }
+
   return { flNeeds, flCards, flSteps, flView, flNext, flSkip, flAsks, flRepeat, flRepairs, flSetups, flJudge, flWarnIcons, flDefects, flSummary, flSuper, flCanSign,
-    flLine, flQueue, flCanUndo, flWhyIcon, PAUSE_REASONS };
+    flLine, flQueue, flCanUndo, flWhyIcon, flPhotoFiles, flPhotoNames, flStepPhoto, flDefectPhoto, flPhotoAsk, flPhotoKeep, PAUSE_REASONS };
 })();
 if (typeof module !== 'undefined') module.exports = ENGINE_FLOOR_RUN;

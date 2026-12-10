@@ -8,13 +8,17 @@
    decides; YES or NO on a step others skip on (4.2) with the serial of the set-up of this shift; after a failed test 🔧 the If fail line
    and 🔁 the steps again (the full test where the section says so); 🛑 at the limit of repairs (the supervisor is called); ✍ on a hold:
    a Supervisor or QC person signs on this phone with their own PIN; a Supervisor's or QC person's own My jobs lists the limit stops, the
-   holds and the bells (tests/golden56.js). */
+   holds and the bells (tests/golden56.js).
+   Build 79c (spec/example_photos_79c.md): the photo hook. After My jobs, the names of the plans' photos (card photo, steps' photo_ref,
+   defect codes' photos) go to the read door floor-photo-read (FLOOR_PEOPLE.md part 10) once; each photo is kept on the phone by its path
+   (IndexedDB "pics"), so it shows with no network: the card photo on F2 and F3, the step's photo on F4 (tap = full screen), the code's
+   photo on F4d (tests/golden58.js, tests/photos79c_check.js). */
 (function () {
   'use strict';
   const E = ENGINE_FLOOR_RUN;
   const O = CONFIG.online;
   const K = { token: 'fz.floor.token', person: 'fz.floor.person', lang: 'fz.floor.lang', dev: 'fz.floor.device', n: 'fz.floor.n', queue: 'fz.floor.queue',
-    jobs: 'fz.floor.jobs', people: 'fz.floor.people' };
+    jobs: 'fz.floor.jobs', people: 'fz.floor.people', pics: 'fz.floor.pics' };
   const WORDS = {
     start: { en: 'Start', gu: 'શરૂ કરો', hi: 'शुरू करें' }, finish: { en: 'Finish', gu: 'પૂરું કરો', hi: 'पूरा करें' },
     hold: { en: 'Hold started', gu: 'હોલ્ડ શરૂ', hi: 'होल्ड शुरू' }, serial: { en: 'Serial', gu: 'સીરીયલ', hi: 'सीरियल' },
@@ -32,16 +36,20 @@
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { console.log('[floor] store: ' + e.message); } },
     del(k) { try { localStorage.removeItem(k); } catch (e) { /* nothing */ } }
   };
-  const photos = (function () {
+  /* the phone's files: "photos" = photos taken here, waiting to be sent; "pics" (79c) = the SOP's photos read through the door, by path */
+  const idb = (function () {
     let dbp = null;
     const open = () => dbp || (dbp = new Promise(function (ok, no) {
-      const r = indexedDB.open('fz-floor', 1);
-      r.onupgradeneeded = () => r.result.createObjectStore('photos');
+      const r = indexedDB.open('fz-floor', 2);
+      r.onupgradeneeded = function () { ['photos', 'pics'].forEach(n => { if (!r.result.objectStoreNames.contains(n)) { r.result.createObjectStore(n); } }); };
       r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
     }));
-    const tx = (mode, fn) => open().then(db => new Promise(function (ok, no) { const t = db.transaction('photos', mode); const q = fn(t.objectStore('photos')); t.oncomplete = () => ok(q && q.result); t.onerror = () => no(t.error); }));
-    return { put: (id, blob) => tx('readwrite', s => s.put(blob, id)), get: id => tx('readonly', s => s.get(id)), del: id => tx('readwrite', s => s.delete(id)) };
+    return function (store) {
+      const tx = (mode, fn) => open().then(db => new Promise(function (ok, no) { const t = db.transaction(store, mode); const q = fn(t.objectStore(store)); t.oncomplete = () => ok(q && q.result); t.onerror = () => no(t.error); }));
+      return { put: (id, blob) => tx('readwrite', s => s.put(blob, id)), get: id => tx('readonly', s => s.get(id)), del: id => tx('readwrite', s => s.delete(id)) };
+    };
   })();
+  const photos = idb('photos'), pics = idb('pics');
   let dev = ls.get(K.dev, null);
   if (!dev) { dev = 'P' + Math.random().toString(36).slice(2, 6).toUpperCase(); ls.set(K.dev, dev); }
   const nextId = function () { const n = ls.get(K.n, 0) + 1; ls.set(K.n, n); return { id: dev + '-' + String(n).padStart(6, '0'), n: n }; };
@@ -51,7 +59,8 @@
   const S = {
     token: ls.get(K.token, null), person: ls.get(K.person, null), lang: ls.get(K.lang, 'gu'), jobs: ls.get(K.jobs, null), queue: ls.get(K.queue, []),
     people: ls.get(K.people, []), screen: 'jobs', pick: null, pin: '', pinBad: false, wo: null, section: null, run: null, crewPick: [], entry: '', slip: false,
-    flash: null, defect: null, shot: null, shotUrl: null, noPhotoOk: false, overlay: null, syncing: false, online: true, summary: null, sign: null
+    flash: null, defect: null, shot: null, shotUrl: null, noPhotoOk: false, overlay: null, syncing: false, online: true, summary: null, sign: null,
+    kept: ls.get(K.pics, { have: {}, missing: {} }), picUrl: {}, picBusy: false, photoName: null
   };
   const w = k => (WORDS[k] && (WORDS[k][S.lang] || WORDS[k].en)) || k;
   const esc = t => String(t === null || t === undefined ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -68,6 +77,48 @@
     return fetch(O.url + '/functions/v1/floor-photo', { method: 'POST', headers: { apikey: O.key, Authorization: 'Bearer ' + O.key }, body: fd })
       .then(r => r.json().then(j => ({ status: r.status, j: j })));
   };
+
+  /* ---- 79c: the SOP's photos through the read door, kept on the phone by path ---- */
+  const readDoor = function (names) {
+    return fetch(O.url + '/functions/v1/floor-photo-read', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: O.key, Authorization: 'Bearer ' + O.key },
+      body: JSON.stringify({ p_token: S.token, p_names: names }) }).then(r => r.json().then(j => ({ status: r.status, j: j })));
+  };
+  /* the photos kept on this phone, as links the page can show */
+  async function showKept() {
+    const have = S.kept.have || {};
+    for (const n of Object.keys(have)) {
+      if (S.picUrl[n]) { continue; }
+      try { const b = await pics.get(have[n]); if (b) { S.picUrl[n] = URL.createObjectURL(b); } } catch (e) { console.log('[floor] pics: ' + e.message); }
+    }
+  }
+  /* after My jobs: ask the door once for the names not kept yet; fetch each link (1 hour) and keep the file */
+  async function fetchPics() {
+    if (S.picBusy || !S.token || !S.jobs) { return; }
+    S.picBusy = true;
+    try {
+      const names = [];
+      (S.jobs.work_orders || []).forEach(x => E.flPhotoNames(x.plan).forEach(n => { if (names.indexOf(n) < 0) { names.push(n); } }));
+      for (const part of E.flPhotoAsk(names, S.kept, nowIso())) {
+        const a = await readDoor(part);
+        if (a.status === 401) { S.picBusy = false; return signInAgain(); }
+        if (!a.j || !a.j.ok) { console.log('[floor] photo door: ' + ((a.j && a.j.why) || a.status)); break; }
+        const got = [];
+        for (const p of a.j.photos || []) {
+          try {
+            const r = await fetch(p.url); if (!r.ok) { continue; }
+            const b = await r.blob(); await pics.put(p.path, b);
+            S.picUrl[p.name] = URL.createObjectURL(b); got.push(p);
+          } catch (e) { console.log('[floor] photo: ' + p.name + ' ' + e.message); }
+        }
+        S.kept = E.flPhotoKeep(S.kept, Object.assign({}, a.j, { photos: got }), nowIso()); ls.set(K.pics, S.kept);
+        draw();
+      }
+    } catch (e) { console.log('[floor] photo door: ' + e.message); }
+    S.picBusy = false;
+  }
+  const picOf = n => (n && S.picUrl[n]) || null;
+  const cardPic = wo => { const u = picOf(E.flPhotoFiles(wo && wo.plan && wo.plan.sop && wo.plan.sop.card_photo)[0]); return u ? '<img src="' + u + '" alt="">' : '🛢️'; };
+  const stepPic = step => { const n = E.flStepPhoto(step), u = picOf(n); return u ? '<div class="photo" data-act="photo" data-n="' + esc(n) + '"><img src="' + u + '" alt=""></div>' : ''; };
 
   /* ---- the view: the server's last answer and the rows waiting on this phone ---- */
   function view() {
@@ -162,7 +213,7 @@
       }
       const j = await rpc('sop_floor_jobs', { p_token: S.token });
       if (!j.ok && j.why === 'sign_in') { return signInAgain(); }
-      if (j.ok) { S.jobs = j; ls.set(K.jobs, j); S.person = j.person; ls.set(K.person, j.person); S.queue = S.queue.filter(r => !r.sent); saveQueue(); }
+      if (j.ok) { S.jobs = j; ls.set(K.jobs, j); S.person = j.person; ls.set(K.person, j.person); S.queue = S.queue.filter(r => !r.sent); saveQueue(); setTimeout(fetchPics, 0); }
       S.online = true;
     } catch (e) {
       S.online = false; console.log('[floor] sync: ' + e.message);
@@ -212,7 +263,7 @@
       const wo = woOf(c.wo_id), s = secOf(wo, c.section);
       const icon = c.state === 'running' ? '▶' : c.state === 'hold' ? '⏳' : c.state === 'paused' ? '⏸' : c.state === 'stopped' ? '🛑' : '✓';
       return '<button class="card ' + c.state + '" data-act="card" data-wo="' + esc(c.wo_id) + '" data-sec="' + c.section + '" data-run="' + esc(c.run_id || '') + '">' +
-        '<span class="pic">🛢️</span><span><div class="serial">' + esc(c.serial || '') + '</div><div class="sec">' + c.section + ' · ' + esc(secName(s)) + '</div></span>' +
+        '<span class="pic">' + cardPic(wo) + '</span><span><div class="serial">' + esc(c.serial || '') + '</div><div class="sec">' + c.section + ' · ' + esc(secName(s)) + '</div></span>' +
         '<span class="state">' + icon + (c.state !== 'ready' ? '<div class="count">' + c.done + ' / ' + c.of + '</div>' : '') + '</span></button>';
     }).join('') : '<div class="empty">⏳</div>';
     return top(false) + body;
@@ -225,7 +276,7 @@
     const ppe = (wo.plan.safety || []).map(a => { const m = PPE_ICON.find(p => p[0].test(a.item)); return '<span>' + (m ? m[1] : '🦺') + '</span>'; }).join('');
     const me = S.person.id;
     const others = (S.jobs.people || []).filter(p => p.id !== me);
-    return top(true) + '<div class="head"><span class="pic">🛢️</span><span><div class="serial">' + esc(wo.serial || '') + '</div><div class="sec">' + s.section + ' · ' + esc(secName(s)) + '</div></span></div>' +
+    return top(true) + '<div class="head"><span class="pic">' + cardPic(wo) + '</span><span><div class="serial">' + esc(wo.serial || '') + '</div><div class="sec">' + s.section + ' · ' + esc(secName(s)) + '</div></span></div>' +
       '<div class="ppe">' + ppe + '<span data-act="tools">🧰</span></div>' +
       '<div class="crew"><button class="person in">' + esc(S.person.name) + '</button>' +
       others.map(p => '<button class="person' + (S.crewPick.indexOf(p.id) >= 0 ? ' in' : '') + '" data-act="crew" data-id="' + esc(p.id) + '">' + esc(p.name) + '</button>').join('') + '</div>' +
@@ -268,16 +319,17 @@
       return top(true) + bar + helpers + '<div class="grow"></div><div class="bottom"><button class="main go" data-act="finish">✓ ' + esc(w('finish')) + '</button></div>';
     }
     const warn = E.flWarnIcons(step.warning);
+    const pic = stepPic(step);
     const head = (warn.length ? '<div class="warn">' + warn.map(x => WARN_ICON[x]).join(' ') + '</div>' : '') +
       '<div class="line"><span class="num">' + esc(step.step_no) + '</span> ' + esc(E.flLine(step, S.lang)).replace(/\n/g, '<br>') +
       (step.tool ? '<span class="tool">🔧</span>' : '') + '</div>';
-    if (c.next.skip === 'auto') { return top(true) + bar + helpers + head + '<div class="grow"></div><div class="bottom"><button class="main skipping" disabled>⏭</button></div>'; }
+    if (c.next.skip === 'auto') { return top(true) + bar + helpers + pic + head + '<div class="grow"></div><div class="bottom"><button class="main skipping" disabled>⏭</button></div>'; }
     if (step.step_type === 'Hold') {
       if (c.next.wait) {   /* the hold's line big, as on F4: what the supervisor checks (FLOOR_TRY_10DEC finding 3) */
-        return top(true) + bar + helpers + '<div class="holdcard"><div class="big">⏳</div>' + head + '</div>' +
+        return top(true) + bar + helpers + pic + '<div class="holdcard"><div class="big">⏳</div>' + head + '</div>' +
           '<div class="bottom"><button class="main sign" data-act="sign-here">✍</button></div>';
       }
-      return top(true) + bar + helpers + '<div class="holdcard"><div class="big">⏳</div>' + head + '</div><div class="bottom"><button class="main stop" data-act="hold">' + esc(w('hold')) + '</button></div>';
+      return top(true) + bar + helpers + pic + '<div class="holdcard"><div class="big">⏳</div>' + head + '</div><div class="bottom"><button class="main stop" data-act="hold">' + esc(w('hold')) + '</button></div>';
     }
     if (step.step_type === 'Reading') {
       const has = x => x !== null && x !== undefined;
@@ -285,7 +337,8 @@
       const tgt = lim ? '<div class="target"><b>' + (has(step.min) ? esc(step.min) : '') + '</b><span class="scale"><span class="ok"></span>' + markOf(step) + '</span><b>' + (has(step.max) ? esc(step.max) : '') + '</b> ' + esc(step.unit || '') + '</div>'
         : '<div class="target">' + esc(step.unit || '') + '</div>';
       const cls = S.flash ? (S.flash === 'OK' || S.flash === 'RECORDED' ? 'good' : 'bad') : S.slip ? 'slip' : '';
-      return top(true) + bar + helpers + head + tgt + '<div class="entry ' + cls + '">' + esc(S.entry || ' ') + (S.flash ? (cls === 'good' ? ' ✓' : ' ✗') : '') + '</div>' + pad('num') +
+      const pb = pic ? '<button class="icon-btn picbtn" data-act="photo" data-n="' + esc(E.flStepPhoto(step)) + '">🖼</button>' : '';
+      return top(true) + bar.replace(/<\/div>$/, pb + '</div>') + helpers + head + tgt + '<div class="entry ' + cls + '">' + esc(S.entry || ' ') + (S.flash ? (cls === 'good' ? ' ✓' : ' ✗') : '') + '</div>' + pad('num') +
         '<div class="bottom"><button class="main go" data-act="enter">⏎</button></div>';
     }
     if (E.flAsks(step, c.list) === 'yesno') {
@@ -294,9 +347,9 @@
         return top(true) + bar + head + '<div class="tiles">' + su.map(x => '<button class="tile" data-act="setup-from" data-wo="' + esc(x.wo_id) + '">' + esc(x.serial || x.wo_id) + '</button>').join('') +
           (su.length ? '' : '<div class="empty">✗</div>') + '</div><div class="bottom"><button class="icon-btn" data-act="setup-back">‹</button></div>';
       }
-      return top(true) + bar + helpers + head + '<div class="grow"></div><div class="bottom yesno"><button class="no" data-act="ans-no">' + esc(w('no')) + '</button><button class="yes" data-act="ans-yes">' + esc(w('yes')) + '</button></div>';
+      return top(true) + bar + helpers + pic + head + '<div class="grow"></div><div class="bottom yesno"><button class="no" data-act="ans-no">' + esc(w('no')) + '</button><button class="yes" data-act="ans-yes">' + esc(w('yes')) + '</button></div>';
     }
-    return top(true) + bar + helpers + head + '<div class="grow"></div><div class="bottom"><button class="no" data-act="notok">✗</button>' +
+    return top(true) + bar + helpers + pic + head + '<div class="grow"></div><div class="bottom"><button class="no" data-act="notok">✗</button>' +
       (c.next.skip === 'may' ? '<button class="skipbtn" data-act="skip">⏭</button>' : '') + '<button class="yes" data-act="ok">✓</button></div>';
   }
   function markOf(step) {
@@ -314,11 +367,16 @@
     });
     return out;
   }
+  /* F4d: a code with a photo shows it small in place of ✗ (79c) */
+  function codeIcon(wo, code) {
+    const d = ((wo && wo.plan.defects) || []).find(x => x.code === code), u = picOf(E.flDefectPhoto(d));
+    return u ? '<span class="ic"><img src="' + u + '" alt=""></span>' : '<span class="ic">✗</span>';
+  }
   function drawDefect() {
-    const c = current(), step = c.list[c.next.index], s = secOf(c.wo, S.section);
+    const c = current(), step = c.list[c.next.index], s = secOf(c.wo, S.section), wo0 = c.wo;
     const codes = E.flDefects(c.wo.plan.defects || [], s.name);
     return top(true) + '<div class="line"><span class="num">' + esc(step.step_no) + '</span> ✗' + (S.entry ? ' ' + esc(S.entry) + ' ' + esc(step.unit || '') : '') + '</div>' +
-      '<div class="codes">' + codes.map(k => '<button class="code' + (S.defect === k ? ' on' : '') + '" data-act="code" data-k="' + esc(k) + '"><span class="ic">✗</span><small>' + esc(k) + '</small></button>').join('') + '</div>' +
+      '<div class="codes">' + codes.map(k => '<button class="code' + (S.defect === k ? ' on' : '') + '" data-act="code" data-k="' + esc(k) + '">' + codeIcon(wo0, k) + '<small>' + esc(k) + '</small></button>').join('') + '</div>' +
       '<label class="shot" style="display:flex;align-items:center;justify-content:center;border-radius:14px">' + (S.shotUrl ? '<img src="' + S.shotUrl + '" alt="">' : '📷') +
       '<input id="cam" type="file" accept="image/*" capture="environment" hidden></label>' +
       '<div class="bottom"><button class="yes" data-act="save-notok"' + (S.defect ? '' : ' disabled style="opacity:.4"') + '>✓' + (S.defect && !S.shot && S.noPhotoOk ? ' ✓' : '') + '</button></div>';
@@ -340,8 +398,8 @@
       return head + '<div class="pin-name">' + esc(g.who.name) + '</div><div class="dots' + (g.bad ? ' bad' : '') + '">' + d + '</div>' + pad('sign') + back;
     }
     if (g.step === 'code') {
-      const s = secOf(wo, g.section), codes = E.flDefects(wo.plan.defects || [], s.name);
-      return head + '<div class="codes">' + codes.map(k => '<button class="code' + (g.defect === k ? ' on' : '') + '" data-act="sign-code" data-k="' + esc(k) + '"><span class="ic">✗</span><small>' + esc(k) + '</small></button>').join('') + '</div>' +
+      const s = secOf(wo, g.section), codes = E.flDefects(wo.plan.defects || [], s.name), wo0 = wo;
+      return head + '<div class="codes">' + codes.map(k => '<button class="code' + (g.defect === k ? ' on' : '') + '" data-act="sign-code" data-k="' + esc(k) + '">' + codeIcon(wo0, k) + '<small>' + esc(k) + '</small></button>').join('') + '</div>' +
         '<div class="bottom"><button class="icon-btn" data-act="sign-cancel">‹</button><button class="yes" data-act="sign-save"' + (g.defect ? '' : ' disabled style="opacity:.4"') + '>✓</button></div>';
     }
     return head + (g.by ? '<div class="pin-name">' + esc(g.by) + '</div>' : '') + (g.err ? '<div class="empty bad">☁ ✗</div>' : '') + '<div class="grow"></div>' +
@@ -383,6 +441,10 @@
     }
     if (S.overlay === 'pause') {
       inner = '<div class="reasons">' + E.PAUSE_REASONS.map(r => '<button class="reason" data-act="pause-why" data-k="' + esc(r[0]) + '"><span class="ic">' + r[1] + '</span>' + esc(w(r[0])) + '</button>').join('') + '</div>';
+    }
+    if (S.overlay === 'photo') {   /* the photo full screen; the page allows pinch to zoom */
+      const u = picOf(S.photoName);
+      inner = u ? '<img class="full" src="' + u + '" alt="">' : '';
     }
     if (S.overlay === 'tools') { inner = '<div class="list">' + (wo.plan.tools || []).map(t => '<div>🔧 ' + esc(t.name) + '</div>').join('') + '</div>'; }
     if (S.overlay === 'steps') {
@@ -522,6 +584,7 @@
     if (a === 'crew') { const id = el.dataset.id, i = S.crewPick.indexOf(id); if (i >= 0) { S.crewPick.splice(i, 1); } else { S.crewPick.push(id); } return draw(); }
     if (a === 'tools' || a === 'steps') { S.overlay = a; return draw(); }
     if (a === 'close') { S.overlay = null; return draw(); }
+    if (a === 'photo') { S.photoName = el.dataset.n; S.overlay = 'photo'; return draw(); }
     if (a === 'start') {
       const r = queue({ kind: 'start', wo_id: S.wo, section: S.section, helpers: S.crewPick.slice() });
       S.run = r.id; return go('step');
@@ -591,6 +654,7 @@
     return rpc('floor_people_list', {}).then(function (p) { S.people = p; ls.set(K.people, p); S.online = true; draw(); }).catch(function () { S.online = false; draw(); });
   }
   async function begin() {
+    await showKept().catch(() => null);
     if (S.token) {
       draw();
       try {
@@ -608,6 +672,6 @@
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
     navigator.serviceWorker.register('../sw_sop.js', { scope: '../' }).catch(function (e) { console.log('[floor] worker: ' + e.message); });
   }
-  window.FLOOR = { state: S, sync: sync, view: view };
+  window.FLOOR = { state: S, sync: sync, view: view, fetchPics: fetchPics };
   begin();
 })();

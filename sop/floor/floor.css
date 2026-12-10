@@ -130,3 +130,11 @@ button { font: inherit; color: inherit; border: 0; border-radius: 14px; cursor: 
 .list.refused .icon-btn { margin-left: auto; }
 .holdcard .line { font-size: 28px; margin: 10px 0 0; }
 .cloud.bad { cursor: pointer; }
+/* build 79c: the SOP's photos (spec/example_photos_79c.md part 3) */
+.head .pic { width: 64px; height: 64px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 34px; flex: none; }
+.head .pic img { width: 100%; height: 100%; object-fit: cover; border-radius: 10px; }
+.photo { margin: 10px 0 0; border-radius: 14px; overflow: hidden; background: var(--line); max-height: 38vh; display: flex; justify-content: center; }
+.photo img { width: 100%; max-height: 38vh; object-fit: contain; display: block; }
+.code .ic img { width: 56px; height: 56px; object-fit: cover; border-radius: 8px; display: block; }
+.overlay img.full { width: 100%; height: auto; display: block; touch-action: pinch-zoom; }
+.bar .picbtn { font-size: 28px; min-width: 52px; }
