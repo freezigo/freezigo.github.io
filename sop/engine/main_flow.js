@@ -485,6 +485,18 @@ const ENGINE_CHART = (function () {
     return r.refusals ? r : listDone(t, c, input.table, r.rows, r.history, input.ctx, null);
   }
 
+  /* applyBatchLists({ tables, sop_id, lists, history, ctx }) → { refusals: null, new_history, tables }: build 78c (spec/example_lists_78c.md
+     part 5 step 6): the list rows an Accept of a copy's batch wrote (ENGINE_BATCH.applyLists: lists = { table: rows }, history = its rows), with
+     the marks of a list edit (listDone: the revision back to Draft from Checked or Approved, Edited in Builder) */
+  function applyBatchLists(input) {
+    need(input, ['tables', 'sop_id', 'lists', 'history', 'ctx'], 'applyBatchLists');
+    const t = input.tables, c = current(t, input.sop_id, 'applyBatchLists');
+    const done = sopChanged(t, c, input.history, input.ctx);   /* done.hist = the list's rows, then the marks */
+    const tables = { sop_revisions: done.sop_revisions, sops: done.sops, history: done.history };
+    for (const k in input.lists) { tables[k] = input.lists[k]; }
+    return { refusals: null, new_history: done.hist, tables: tables };
+  }
+
   /* guDefectRow({ tables, sop_id, key, ctx }): "Gujarati checked" on a defect code (build 79c2): the Defects list is shared, changed from a
      good version any time, never from a copy */
   function guDefectRow(input) {
@@ -661,7 +673,7 @@ const ENGINE_CHART = (function () {
     return KS.chartPlan(input.chart, input.group, input.unticked || [], sop, input.tables.routing);
   }
 
-  return { flowView, stepsChartView, saveSection, arrow, moveSection, addSection, retirePreview, retireSection, retireStep, moveStepTo, notesOpen,
+  return { applyBatchLists, flowView, stepsChartView, saveSection, arrow, moveSection, addSection, retirePreview, retireSection, retireStep, moveStepTo, notesOpen,
     noteAdd, noteEdit, noteClose, noteReopen, noteDelete, noteMove, textsToCheck, kickstart, startBlank, chartPlan, chartGroups: KS.chartGroups,
     findSops, insertProcess, reviseLinked, useOf, saveHeader, saveRow, removeRow, guDefectRow, checkGujarati, checkGujaratiSection, photoName, photoRef, renumberPreview, renumber, saveText, keepText,
     applyFixes, applyFix, addPicture, removePicture };

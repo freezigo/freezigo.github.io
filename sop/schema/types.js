@@ -1,4 +1,4 @@
-/* SOP App contract 1.9: SOP tables (machine version of schema/contract.md
+/* SOP App contract 1.11: SOP tables (machine version of schema/contract.md
    parts 3 and 4). Every field: name, type, req (required), note and
    example (shown under the input on Builder screens). Types: text, int,
    number, bool, date, datetime, list_text, list_int, set (with set name).
@@ -286,9 +286,9 @@ const TYPES = (function () {
     f('batch', 'int', true, 'The Send it came in: the requests sent together share it (the "Request 5" of the Requests tab).', '5'),
     f('sop_id', 'text', true, 'The main SOP the request changes.', 'BMC-L1-TANK-01'),
     f('rev', 'text', true, 'The revision it changes.', 'Rev 02'),
-    f('kind', 'set', true, 'Field = one field of one row (build 77). Step added, Step retired, Step moved, Steps clubbed, Step split, Section added, Section retired and Section moved come with a copy\'s batch (build 78).', 'Field', { set: 'request_kind' }),
-    f('target_table', 'set', true, 'The table of the row: steps, sections, sops, sop_revisions or values_needed.', 'steps', { set: 'request_table' }),
-    f('target_id', 'text', true, 'The row: a step\'s Key, a section number, the SOP ID (sops and sop_revisions) or a VN number.', 'TANK01-2420'),
+    f('kind', 'set', true, 'Field = one field of one row (build 77). Step added, Step retired, Step moved, Steps clubbed, Step split, Section added, Section retired and Section moved come with a copy\'s batch (build 78; Section retired sent from build 78c, Section moved not used: sections are compared by number). Row added and Row removed: a row of a list (1.11, build 78c).', 'Field', { set: 'request_kind' }),
+    f('target_table', 'set', true, 'The table of the row: steps, sections, sops, sop_revisions or values_needed; from 1.11 a list: safety_items, materials, tools, worked_examples, ref_tables or pictures.', 'steps', { set: 'request_table' }),
+    f('target_id', 'text', true, 'The row: a step\'s Key, a section number, the SOP ID (sops and sop_revisions), a VN number, or a list row\'s number (1.11: 14, WE-12, W-1, Picture 17).', 'TANK01-2420'),
     f('field', 'text', true, 'The field that changes, as the contract names it.', 'max'),
     f('old_value', 'text', false, 'The value at Send, as History writes it. Empty = none.', '1295'),
     f('new_value', 'text', false, 'The value asked for, as History writes it. Empty = to be emptied.', '1300'),
@@ -302,7 +302,7 @@ const TYPES = (function () {
   ] };
 
   tables.meta = { key: [], fields: [
-    f('contract_version', 'text', true, 'Contract this data follows.', '1.10'),
+    f('contract_version', 'text', true, 'Contract this data follows.', '1.11'),
     f('data_build', 'int', true, 'Master build the data came from.', '14'),
     f('imported_at', 'datetime', true, 'When the import ran.', '2026-11-05T18:30:00+05:30'),
     f('import_note', 'text', true, 'What the import did.', '116 keys, 16 sections'),
@@ -316,6 +316,6 @@ const TYPES = (function () {
      (store.js; store/online.js on a page that only reads) */
   const added = { requests: '1.9' };
 
-  return { version: '1.10', tables: tables, removed: removed, added: added };
+  return { version: '1.11', tables: tables, removed: removed, added: added };
 })();
 if (typeof module !== 'undefined') module.exports = TYPES;

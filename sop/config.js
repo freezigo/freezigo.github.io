@@ -2,10 +2,10 @@
    written into code elsewhere. Classic script (global CONFIG). */
 const CONFIG = {
   app_name: 'SOP Builder',
-  builder_build: '79c3',      // raise by one on every delivery (build 74b was the plan's name, a label: no code compares it)
+  builder_build: '78c',      // raise by one on every delivery (build 74b was the plan's name, a label: no code compares it)
   floor_build: 5,              // Floor App (app/floor/), its own count: build 1 = SOP App build 79 (S3), build 2 = 79b (S4), build 3 = 79c (the photo hook), build 4 = 79c2 (the Gujarati names of the codes), build 5 = 79c3 (the pictures by Key)
-  contract: '1.10',
-  contract_reads: ['1.3', '1.4', '1.5', '1.6', '1.7', '1.8', '1.9', '1.10'], // an older file reads as 1.10 (the new fields empty: 1.10 defects.name_gu, manpower_people left out: TYPES.removed; no requests.json: no requests, TYPES.added); every write says 1.10
+  contract: '1.11',
+  contract_reads: ['1.3', '1.4', '1.5', '1.6', '1.7', '1.8', '1.9', '1.10', '1.11'], // an older file reads as 1.11 (the new fields empty: 1.10 defects.name_gu, manpower_people left out: TYPES.removed; no requests.json: no requests, TYPES.added; 1.11 only widens two sets); every write says 1.11
   data_dir: 'data',            // JSON tables, under the SOP App folder
   photos_dir: 'source/Photos',
   source_dir: 'source', // reference photos named by key

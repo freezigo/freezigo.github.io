@@ -65,6 +65,8 @@ const ENGINE_RIGHTS = (function () {
     return !!note && norm(note.written_by) === norm(who);
   }
   const PROMOTED = /^removed: copy .*, now (Rev \d+) of (.+)$/;
+  /* build 78c: the lists a copy's batch carries (engine/batch.js LIST_BATCH) */
+  const BATCH_LISTS = ['safety_items', 'materials', 'tools', 'worked_examples', 'ref_tables', 'pictures'];
 
   /* checkSave(tables, rows, who, after) → null, or [{ field: 'form', message }] (each line once): tables = before the save, rows = the History
      rows the save writes. A release passes whole (it may write into the main SOPs and copies that use a process SOP, build 31); Make
@@ -99,7 +101,9 @@ const ENGINE_RIGHTS = (function () {
       dec.some(q => names(q, r) && val(q.old_value) === val(r.new_value)) ||
       (r.table === 'sops' && r.field === 'edited_in' && acc.some(q => q.sop_id === r.sop_id)) ||
       ((r.table === 'steps' || r.table === 'sections') && shaped.some(q => q.sop_id === r.sop_id && q.rev === r.rev)) ||
-      (r.table === 'sops' && r.field === 'status' && r.old_value === 'Listed' && r.new_value === 'Built' && shaped.some(q => q.sop_id === r.sop_id));
+      (r.table === 'sops' && r.field === 'status' && r.old_value === 'Listed' && r.new_value === 'Built' && shaped.some(q => q.sop_id === r.sop_id)) ||
+      /* build 78c (spec/example_lists_78c.md part 5): a list row of a main SOP, when the save accepts a request on that revision naming that list */
+      (BATCH_LISTS.indexOf(r.table) >= 0 && acc.some(q => q.sop_id === r.sop_id && q.rev === r.rev && q.target_table === r.table));
     if (rows.some(r => r.table === 'sop_revisions' && r.field === 'status' && r.new_value === 'Released')) { return null; }
     const sopOf = id => tables.sops.find(s => s.sop_id === id) || null;
     const nameOf = id => { const s = sopOf(id); return s && !empty(s.copy_name) ? s.copy_name : id; };

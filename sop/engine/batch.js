@@ -35,10 +35,25 @@ const ENGINE_BATCH = (function () {
   const SEC_LABEL = { name: 'Name', name_gu: 'Gujarati name', needs_note: 'Needs', ends_with: 'Ends with', max_wait: 'Max wait', restart_step: 'Restart', manpower: 'Manpower',
     skilled: 'Skilled', helper: 'Helper', est_min: 'Est min', needs_sections: 'Needs sections', needs_sops: 'Needs SOPs', needs_setup: 'Needs set-up', wait_after: 'Wait after',
     wait_min: 'Wait min', any_time_steps: 'Any time steps' };
-  /* the lists of a revision a batch does not carry yet (part 1): table, name, the field that numbers a row */
-  const LATER = [['safety_items', 'Safety and PPE', 'no'], ['materials', 'Materials', 'sr'], ['tools', 'Tools', 'no'], ['worked_examples', 'Worked examples', 'we_id'],
-    ['ref_tables', 'Tables', 'table_id'], ['pictures', 'Pictures', 'picture_id']];
-  const STRUCT = ['Step added', 'Step split', 'Step retired', 'Steps clubbed', 'Step moved', 'Section added'];
+  /* build 78c (spec/example_lists_78c.md part 2): the lists of a revision a copy's batch carries, in Final change's order: table, the field that
+     numbers a row, the label of its place (P-1 6), the fields of its words; a table's Columns and Rows go as JSON text (guess 181) */
+  const LIST_BATCH = [
+    { table: 'safety_items', id: 'no', label: 'P-1', shown: ['item', 'status'] },
+    { table: 'materials', id: 'sr', label: 'M-1', shown: ['material', 'status'] },
+    { table: 'tools', id: 'no', label: 'T-1', shown: ['name', 'type'] },
+    { table: 'worked_examples', id: 'we_id', label: null, shown: ['what'] },
+    { table: 'ref_tables', id: 'table_id', label: null, shown: ['title'], json: ['columns', 'rows'] },
+    { table: 'pictures', id: 'picture_id', label: null, shown: ['caption'] }];
+  for (const l of LIST_BATCH) {
+    if (!TYPESX.tables[l.table]) { fail('LIST_BATCH', 'no table ' + l.table); }
+    l.fields = TYPESX.tables[l.table].fields.map(f => f.name).filter(n => n !== 'sop_id' && n !== 'rev' && n !== l.id);
+    l.json = l.json || [];
+  }
+  const LIST_OF = {};
+  for (const l of LIST_BATCH) { LIST_OF[l.table] = l; }
+  const LIST_LABEL = Object.assign({}, LI.LABEL, { title: 'Title', columns: 'Columns', rows: 'Rows', caption: 'Caption', file: 'File' });
+  const ROWK = ['Row added', 'Row removed'];
+  const STRUCT = ['Step added', 'Step split', 'Step retired', 'Steps clubbed', 'Step moved', 'Section added', 'Section retired'];
   const PLACED = ['Step added', 'Step split', 'Step moved'];
   const GONE = ['Step retired', 'Steps clubbed'];
   const ADDS = ['Step added', 'Step split'];
@@ -93,6 +108,51 @@ const ENGINE_BATCH = (function () {
   }
 
   function keyNo(key) { const m = /^([A-Z0-9]+)-(\d{4})$/.exec(String(key || '')); return m ? { short: m[1], n: Number(m[2]) } : null; }
+  /* ---- build 78c: a row of a list (spec/example_lists_78c.md part 2) ---- */
+  /* isListRequest(q) → true for a request on a list: Row added, Row removed, or a Field of a list's table */
+  function isListRequest(q) { return !!q && !!LIST_OF[q.target_table] && (q.kind === 'Field' || ROWK.indexOf(q.kind) >= 0); }
+  /* listText(table, field, v) → a list value as a request carries it: JSON text for a table's Columns and Rows, else as History writes it */
+  function listText(table, field, v) {
+    const l = LIST_OF[table] || fail('listText', 'no list ' + table);
+    if (l.json.indexOf(field) >= 0) { return v === null || v === undefined ? null : JSON.stringify(v); }
+    return txt(v);
+  }
+  /* listValue(table, field, text) → the value back in the field's type */
+  function listValue(table, field, v) {
+    const l = LIST_OF[table] || fail('listValue', 'no list ' + table);
+    if (l.json.indexOf(field) >= 0) {
+      if (v === null || v === undefined || String(v).trim() === '') { return null; }
+      try { return JSON.parse(v); } catch (x) { return fail('listValue', table + ' ' + field + ' is not JSON text: ' + v); }
+    }
+    return fieldValue(table, field, v);
+  }
+  /* listPlace(table, id) → "P-1 6", "WE-12", "W-1", "Picture 17" */
+  function listPlace(table, id) { const l = LIST_OF[table] || fail('listPlace', 'no list ' + table); return (l.label ? l.label + ' ' : '') + id; }
+  /* listShown(table, row) → the row in a few words: "Gloves (Available)", "Try square (Tool)", a picture's caption */
+  function listShown(table, row) {
+    const l = LIST_OF[table];
+    const a = row[l.shown[0]], b = l.shown[1] ? row[l.shown[1]] : null;
+    const main = a === null || a === undefined ? '' : String(a);
+    return (main + (empty(b) ? '' : ' (' + b + ')')).trim() || String(row[l.id]);
+  }
+  /* listWords(table, row) → History's words of a row: "M-1 16 Gloves (Available)" (as engine/lists.js); a caption that starts with its
+     picture's name stands alone */
+  function listWords(table, row) {
+    const place = listPlace(table, row[LIST_OF[table].id]), shown = listShown(table, row);
+    return shown.indexOf(place) === 0 ? shown : place + ' ' + shown;
+  }
+  /* listLabel(table, field) → the form's word for a field of a list (a picture's used_at holds its steps' Keys, build 79c3: Steps) */
+  function listLabel(table, field) { return table === 'pictures' && field === 'used_at' ? 'Steps' : (LIST_LABEL[field] || field); }
+  /* listRowOf(tables, sopId, rev, table, id) → the row of a list, by its number, or null */
+  function listRowOf(tables, sopId, rev, table, id) {
+    const l = LIST_OF[table] || fail('listRowOf', 'no list ' + table);
+    return (tables[table] || []).find(r => r.sop_id === sopId && r.rev === rev && String(r[l.id]) === String(id)) || null;
+  }
+  /* listRowId(table, sopId, rev, id) → History's row_id of a list row: "<SOP> <rev> <number>" (engine/lists.js); a picture's is its name
+     (engine/main_flow.js addPicture) */
+  function listRowId(table, sopId, rev, id) { return table === 'pictures' ? String(id) : sopId + ' ' + rev + ' ' + id; }
+  const listFields = (l, r) => { const o = {}; for (const f of l.fields) { o[f] = r[f] === undefined ? null : r[f]; } return o; };
+
   /* the retired row that covers a key (one key or a range), or null (engine/copies.js retiredRow) */
   function retiredRow(key, rows) {
     const k = keyNo(key);
@@ -142,7 +202,7 @@ const ENGINE_BATCH = (function () {
     const from = SY.savedAt(t.history, cp.sop_id);
     if (from === null) { return null; }
     const done = SY.decisionsOf(t.history, cp.sop_id);
-    const out = { field: {}, added: {}, sections: {}, moved: {}, copy_moved: {} };
+    const out = { field: {}, added: {}, sections: {}, moved: {}, copy_moved: {}, lists: {} };
     for (const ch of SY.mainChanges(t.history, main.sop_id, from)) {
       const used = !!done[ch.change_id] && done[ch.change_id].state === 'applied';
       for (const h of ch.rows) {
@@ -152,6 +212,8 @@ const ENGINE_BATCH = (function () {
           if (h.table === 'steps' && /^added: /.test(v)) { out.added[h.row_id] = !used; }
           if (h.table === 'steps' && MOVED.test(v)) { out.moved[h.row_id] = !used; }
           if (h.table === 'sections' && /^added: /.test(v)) { out.sections[h.row_id] = !used; }
+          /* build 78c: a list row the main SOP added or removed after the copy was saved */
+          if (LIST_OF[h.table] && /^(added|removed): /.test(v) && !used) { out.lists[h.table + '|' + h.row_id] = /^added: /.test(v) ? 'added' : 'removed'; }
           continue;
         }
         const k = h.table + '|' + h.row_id + '|' + h.field;
@@ -247,7 +309,13 @@ const ENGINE_BATCH = (function () {
       } else if (bs && bs.sections[main.sop_id + ' ' + rev + ' ' + n]) {
         mainOnly++;   /* build 78b: a section the main SOP added after the copy was saved */
       } else {
-        later.push('Section ' + n + ' retired');
+        /* build 78c (spec/example_lists_78c.md part 2): a section the copy retired; its reason the copy's own retire, else "Not in copy" */
+        const name = empty(ms.name) ? '' : String(ms.name);
+        const own = (t.history || []).filter(h => h.sop_id === cp.sop_id && h.table === 'sections' && h.field === 'row' &&
+          new RegExp('^retired: \\d+ ' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$').test(String(h.new_value || ''))).pop();
+        const reason = own && !empty(own.reason) ? String(own.reason) : 'Not in copy ' + cp.copy_name;
+        push({ gid: 'section|' + n, kind: 'Section retired', table: 'sections', id: String(n), field: 'row', place: 'Section ' + n, label: 'Retire section', old: name || null,
+          new: 'retired: ' + reason, old_value: n + ' ' + name, new_value: reason, section: n, lost_section: n }, [1, n, 0, 0]);
       }
       /* the copy's steps of the section, in the copy's order */
       const cSec = cSteps.filter(s => s.section === n), mSec = mSteps.filter(s => s.section === n);
@@ -285,7 +353,7 @@ const ENGINE_BATCH = (function () {
         }
         if (m.section !== n || moved.indexOf(s.key) >= 0 || isSub(m.step_no) !== isSub(s.step_no)) {
           push({ gid: 'step|' + s.key, kind: 'Step moved', table: 'steps', id: s.key, field: 'place', place: s.step_no, label: 'Move', old: whereOf(mSteps, m), new: where,
-            old_value: placeText(mSteps, s.key), new_value: placeText(cSteps, s.key), after: pred ? pred.key : null, section: n }, o.concat([99]));
+            old_value: placeText(mSteps, s.key), new_value: placeText(cSteps, s.key), after: pred ? pred.key : null, section: n, from_section: m.section }, o.concat([99]));
         }
       }
       /* the main's steps of the section that the copy has not: retired in the copy, where the main has them */
@@ -301,21 +369,46 @@ const ENGINE_BATCH = (function () {
         const r = { gid: 'step|' + m.key, kind: club ? 'Steps clubbed' : 'Step retired', table: 'steps', id: m.key, field: 'row', place: m.step_no,
           label: club ? 'Clubbed into ' + club[1] : 'Retire', old: T.firstPart(m.action) || null, new: club ? null : 'retired: ' + reason,
           old_value: m.step_no + ' ' + T.firstPart(m.action), new_value: reason, section: n, into: club ? club[2] : null, main_no: m.step_no };
-        if (!cs) { r.state = 'blocked'; r.why = 'Section ' + n + ' is not in the copy: a section retired goes in a later build.'; r.lost_section = n; }
+        if (!cs) { r.lost_section = n; }   /* build 78c: with its section's retire */
         push(r, o);
       }
     }
-    /* the lists the batch does not carry yet (part 1) */
-    for (const l of LATER) {
-      const a = SEL.rowsOf(t, l[0], main.sop_id).filter(r => r.rev === rev), b = SEL.rowsOf(t, l[0], cp.sop_id).filter(r => r.rev === crev);
-      const strip = r => { const x = Object.assign({}, r); delete x.sop_id; delete x.rev; return JSON.stringify(Object.keys(x).sort().map(k => [k, txt(x[k])])); };
-      const ids = a.map(r => String(r[l[2]])).concat(b.map(r => String(r[l[2]]))).filter((v, i, z) => z.indexOf(v) === i);
-      const diff = ids.filter(function (id) {
-        const x = a.find(r => String(r[l[2]]) === id), y = b.find(r => String(r[l[2]]) === id);
-        return !x || !y || strip(x) !== strip(y);
-      }).length;
-      if (diff) { later.push(l[1] + ' (' + diff + (diff === 1 ? ' row)' : ' rows)')); }
-    }
+    /* build 78c (spec/example_lists_78c.md part 2): the lists, by number, three ways as the fields */
+    LIST_BATCH.forEach(function (l, li) {
+      const a = (t[l.table] || []).filter(r => r.sop_id === main.sop_id && r.rev === rev), b = (t[l.table] || []).filter(r => r.sop_id === cp.sop_id && r.rev === crev);
+      const num = v => { const m = /(\d+)$/.exec(String(v)); return m ? Number(m[1]) : 0; };
+      const ids = a.map(r => String(r[l.id])).concat(b.map(r => String(r[l.id]))).filter((v, i, z) => z.indexOf(v) === i)
+        .sort((x, y) => (num(x) - num(y)) || (x < y ? -1 : x > y ? 1 : 0));
+      ids.forEach(function (id, ii) {
+        const x = a.find(r => String(r[l.id]) === id), y = b.find(r => String(r[l.id]) === id);
+        const rowId = listRowId(l.table, main.sop_id, rev, id), gone = bs ? bs.lists[l.table + '|' + rowId] : undefined;
+        const place = listPlace(l.table, id), o = [2, li, ii];
+        if (x && y) {
+          const differs = l.fields.filter(f => listText(l.table, f, x[f]) !== listText(l.table, f, y[f]));
+          if (!differs.length) { return; }
+          if (gone === 'added') {
+            push({ gid: 'row|' + l.table + '|' + id, kind: 'Row added', table: l.table, id: id, field: 'row', place: place, label: 'New row', old: null, new: listShown(l.table, y),
+              old_value: null, new_value: JSON.stringify({ fields: listFields(l, y) }), state: 'blocked',
+              why: place + ' was added in ' + main.sop_id + ' too since this copy was saved: remove the copy\'s row and add it again (it takes the next number).' }, o);
+            return;
+          }
+          l.fields.forEach(function (f, fi) {
+            const A = listText(l.table, f, x[f]), B = listText(l.table, f, y[f]);
+            if (A === B) { return; }
+            pushField(l.table + '|' + rowId + '|' + f, { gid: 'f|' + l.table + '|' + id + '|' + f, kind: 'Field', table: l.table, id: id, field: f, place: place,
+              label: listLabel(l.table, f), old: A, new: B, old_value: A, new_value: B }, o.concat([fi]));
+          });
+        } else if (y) {
+          if (gone === 'removed') { mainOnly++; return; }
+          push({ gid: 'row|' + l.table + '|' + id, kind: 'Row added', table: l.table, id: id, field: 'row', place: place, label: 'New row', old: null, new: listShown(l.table, y),
+            old_value: null, new_value: JSON.stringify({ fields: listFields(l, y) }) }, o);
+        } else {
+          if (gone === 'added') { mainOnly++; return; }
+          push({ gid: 'row|' + l.table + '|' + id, kind: 'Row removed', table: l.table, id: id, field: 'row', place: place, label: 'Remove', old: listShown(l.table, x), new: null,
+            old_value: listWords(l.table, x), new_value: null }, o);
+        }
+      });
+    });
     const proc = rows.filter(r => r.process).length;
     if (proc) { later.push('Process SOP steps (' + proc + ')'); }
     out.later = later;
@@ -332,6 +425,11 @@ const ENGINE_BATCH = (function () {
       if (PLACED.indexOf(r.kind) >= 0) { for (const j of idxOf(x => x.kind === 'Section added' && Number(x.id) === r.section)) { uf.join(i, j); } }
       if (GONE.indexOf(r.kind) >= 0) { for (const j of idxOf(x => GONE.indexOf(x.kind) >= 0 && x !== r && String(r.main_no).indexOf(x.main_no + '.') === 0)) { uf.join(i, j); } }
       if (r.lost_section) { for (const j of idxOf(x => x.lost_section === r.lost_section)) { uf.join(i, j); } }
+      /* build 78c: a step that leaves a retired section goes with it; a picture added with the step fields that name it */
+      if (r.kind === 'Step moved' && r.from_section !== undefined) { for (const j of idxOf(x => x.kind === 'Section retired' && x.section === r.from_section)) { uf.join(i, j); } }
+      if (r.kind === 'Row added' && r.table === 'pictures') {
+        for (const j of idxOf(x => x.kind === 'Field' && x.table === 'steps' && String(x.new_value || '').indexOf('(' + r.id + ')') >= 0)) { uf.join(i, j); }
+      }
     });
     const firstOf = {};
     rows.forEach(function (r, i) { const root = uf.find(i); if (firstOf[root] === undefined) { firstOf[root] = i; } });
@@ -410,7 +508,7 @@ const ENGINE_BATCH = (function () {
 
   /* the machine facts of a request of a batch: { after, section, from, into, no } */
   function factsOf(q) {
-    const f = { after: null, section: null, from: null, into: null, no: null, fields: null, place: null };
+    const f = { after: null, section: null, from: null, into: null, no: null, fields: null, place: null, old_section: null, gone_section: null };
     if (ADDS.indexOf(q.kind) >= 0) {
       let j = null;
       try { j = JSON.parse(q.new_value); } catch (x) { fail('requestGroups', 'request ' + q.req_id + ' (' + q.kind + ') holds no place'); }
@@ -419,6 +517,9 @@ const ENGINE_BATCH = (function () {
     } else if (q.kind === 'Step moved') {
       const p = parsePlace(q.new_value);
       Object.assign(f, { after: p.after, section: p.section, no: p.step_no, place: p });
+      try { f.old_section = parsePlace(q.old_value).section; } catch (x) { f.old_section = null; }   /* build 78c: the section it leaves */
+    } else if (q.kind === 'Section retired') {
+      f.gone_section = Number(q.target_id);
     } else if (GONE.indexOf(q.kind) >= 0) {
       f.no = String(q.old_value || '').split(' ')[0];
       const m = /\(([A-Za-z0-9]+-\d{4})\)\s*$/.exec(String(q.new_value || ''));
@@ -448,6 +549,11 @@ const ENGINE_BATCH = (function () {
         if (PLACED.indexOf(q.kind) >= 0 && f.after && PLACED.indexOf(x.kind) >= 0 && String(x.target_id) === f.after) { uf.join(i, j); }
         if (PLACED.indexOf(q.kind) >= 0 && x.kind === 'Section added' && Number(x.target_id) === f.section) { uf.join(i, j); }
         if (GONE.indexOf(q.kind) >= 0 && GONE.indexOf(x.kind) >= 0 && g.no && f.no && String(f.no).indexOf(g.no + '.') === 0) { uf.join(i, j); }
+        /* build 78c: a section retired with its steps' retires and the steps that leave it; a picture added with the step fields that name it */
+        if (x.kind === 'Section retired' && GONE.indexOf(q.kind) >= 0 && f.no && String(f.no).indexOf(g.gone_section + '.') === 0) { uf.join(i, j); }
+        if (x.kind === 'Section retired' && q.kind === 'Step moved' && f.old_section === g.gone_section) { uf.join(i, j); }
+        if (q.kind === 'Row added' && q.target_table === 'pictures' && x.kind === 'Field' && x.target_table === 'steps' &&
+          String(x.new_value || '').indexOf('(' + q.target_id + ')') >= 0) { uf.join(i, j); }
       });
     });
     const out = [];
@@ -492,6 +598,25 @@ const ENGINE_BATCH = (function () {
       const secs = empty(sop.current_rev) ? [] : SEL.sectionsOf(tables, sop.sop_id, sop.current_rev);
       return { place: 'Section ' + q.target_id, label: 'New section', old: null, new: f.fields.name === undefined ? null : f.fields.name,
         stale: secs.some(s => String(s.section) === String(q.target_id)) };
+    }
+    /* build 78c (spec/example_lists_78c.md part 4) */
+    if (q.kind === 'Section retired') {
+      const secs = empty(sop.current_rev) ? [] : SEL.sectionsOf(tables, sop.sop_id, sop.current_rev);
+      const words = String(q.old_value || '').split(' ').slice(1).join(' ') || null;
+      return { place: 'Section ' + q.target_id, label: 'Retire section', old: words, new: 'retired: ' + q.new_value, stale: !secs.some(s => String(s.section) === String(q.target_id)) };
+    }
+    if (ROWK.indexOf(q.kind) >= 0 && LIST_OF[q.target_table]) {
+      const now = empty(sop.current_rev) ? null : listRowOf(tables, sop.sop_id, sop.current_rev, q.target_table, q.target_id);
+      const place = listPlace(q.target_table, q.target_id);
+      if (q.kind === 'Row added') {
+        let j = null;
+        try { j = JSON.parse(q.new_value); } catch (x) { fail('requestWords', 'request ' + q.req_id + ' (Row added) holds no fields'); }
+        const r = Object.assign({}, j.fields || {});
+        r[LIST_OF[q.target_table].id] = q.target_id;
+        return { place: place, label: 'New row', old: null, new: listShown(q.target_table, r), stale: !!now };
+      }
+      const w = String(q.old_value || '');
+      return { place: place, label: 'Remove', old: w.indexOf(place + ' ') === 0 ? w.slice(place.length + 1) : w, new: null, stale: !now };
     }
     return fail('requestWords', 'request ' + q.req_id + ' is ' + q.kind + ', not a request of a batch');
   }
@@ -579,6 +704,26 @@ const ENGINE_BATCH = (function () {
       touched[p.section] = true;
       places.push({ q: q, key: key, kind: p.kind });
     }
+    /* build 78c (spec/example_lists_78c.md part 5): a section retired, once its steps are retired or moved out: empty, and the last section(s) */
+    const goneSecs = [];
+    const goneReqs = reqs.filter(x => x.kind === 'Section retired');
+    for (const q of goneReqs) {
+      const n = Number(q.target_id);
+      const sec = secs.find(x => x.section === n);
+      if (!sec) { return refuse('Section ' + n + ' is not in ' + rev + ' now: decline it.'); }
+      const left = steps.find(x => x.section === n);
+      if (left) { return refuse('Section ' + n + ' still has ' + left.step_no + ' (' + left.key + '): tick its group or decline it.'); }
+      goneSecs.push(n);
+    }
+    for (const n of goneSecs) {
+      const kept = secs.map(x => x.section).concat(newSecs.map(x => x.section)).filter(x => goneSecs.indexOf(x) < 0);
+      if (kept.some(x => x > n)) { return refuse('Section ' + n + ' is not the last section of ' + rev + ': decline it.'); }
+    }
+    for (const q of goneReqs) {
+      const n = Number(q.target_id), sec = secs.find(x => x.section === n);
+      delete touched[n];
+      hist.push(h(q, { table: 'sections', row_id: sopId + ' ' + rev + ' ' + n, field: 'row', new_value: 'retired: ' + n + ' ' + (sec.name === null || sec.name === undefined ? '' : sec.name) }));
+    }
     /* 4. the numbers of each section touched */
     const renumbered = [], olds = {};
     for (const s of orig) { olds[s.key] = s.step_no; }
@@ -620,10 +765,70 @@ const ENGINE_BATCH = (function () {
     for (const x of hist) { x.hist_id = id++; }
     const ordered = hist.map(x => ({ hist_id: x.hist_id, at: x.at, who: x.who, sop_id: x.sop_id, rev: x.rev, table: x.table, row_id: x.row_id, field: x.field,
       old_value: x.old_value === undefined ? null : x.old_value, new_value: x.new_value, reason: x.reason }));
-    return { refusals: null, steps: steps, sections: newSecs, retired: retired, history: ordered, renumbered: renumbered,
+    return { refusals: null, steps: steps, sections: newSecs, sections_gone: goneSecs, retired: retired, history: ordered, renumbered: renumbered,
       touched: touchedList.map(n => ({ section: n, keys: steps.filter(x => x.section === n).map(x => x.key) })) };
   }
 
-  return { copyBatch, batchRequests, requestGroups, requestWords, applyStructure, placeText, parsePlace, fieldValue, BATCH_STEP, BATCH_SECTION, STRUCT };
+  /* applyLists(tables, sopId, rev, requests, ctx) → { refusals } or { refusals: null, tables, history }: build 78c (spec/example_lists_78c.md
+     part 5 step 6): what an Accept writes for the list requests of a batch (Row added, Row removed, a Field of a list), in the order asked,
+     History as a list edit writes it (engine/lists.js: "added: <words>", "removed: <words>", the field), row_id "<SOP> <rev> <number>";
+     ctx = { who, now, next_hist_id, reasons: { batch: reason } }; tables = the list tables that changed, whole */
+  function applyLists(tables, sopId, rev, requests, ctx) {
+    E.checkCtx(ctx, 'applyLists');
+    const t = tables;
+    const reqs = (requests || []).filter(isListRequest).slice().sort((a, b) => a.req_id - b.req_id);
+    const reasonOf = q => (ctx.reasons && ctx.reasons[q.batch]) || ('Request ' + q.batch + ' by ' + q.asked_by + (empty(q.why) ? '' : ': ' + String(q.why).trim()));
+    const out = {}, hist = [];
+    let id = ctx.next_hist_id;
+    const h = (q, over) => hist.push(Object.assign({ hist_id: id++, at: ctx.now, who: ctx.who, sop_id: sopId, rev: rev, table: q.target_table, row_id: listRowId(q.target_table, sopId, rev, q.target_id),
+      field: 'row', old_value: null, new_value: null, reason: reasonOf(q) }, over));
+    for (const q of reqs) {
+      const l = LIST_OF[q.target_table];
+      const rows = out[l.table] || (t[l.table] || []).slice();
+      const at = rows.findIndex(r => r.sop_id === sopId && r.rev === rev && String(r[l.id]) === String(q.target_id));
+      const place = listPlace(l.table, q.target_id);
+      if (q.kind === 'Row added') {
+        if (at >= 0) { return refuse(place + ' is in ' + rev + ' already: decline it.'); }
+        let j = null;
+        try { j = JSON.parse(q.new_value); } catch (x) { fail('applyLists', 'request ' + q.req_id + ' (Row added) holds no fields'); }
+        const idDef = TYPESX.tables[l.table].fields.find(f => f.name === l.id);
+        const row = { sop_id: sopId, rev: rev };
+        row[l.id] = idDef.type === 'int' ? Number(q.target_id) : String(q.target_id);
+        for (const f of l.fields) { row[f] = j.fields && j.fields[f] !== undefined ? j.fields[f] : null; }
+        rows.push(row);
+        h(q, { new_value: 'added: ' + listWords(l.table, row) });
+      } else if (at < 0) {
+        return refuse(place + ' is not in ' + rev + ' now: decline it.');
+      } else if (q.kind === 'Row removed') {
+        h(q, { new_value: 'removed: ' + listWords(l.table, rows[at]) });
+        rows.splice(at, 1);
+      } else {
+        if (l.fields.indexOf(q.field) < 0) { fail('applyLists', q.field + ' is not a field of ' + l.table + ' a request changes'); }
+        const was = rows[at], next = Object.assign({}, was);
+        next[q.field] = listValue(l.table, q.field, q.new_value === undefined ? null : q.new_value);
+        rows[at] = next;
+        h(q, { field: q.field, old_value: listText(l.table, q.field, was[q.field]), new_value: listText(l.table, q.field, next[q.field]) });
+      }
+      out[l.table] = rows;
+    }
+    return { refusals: null, tables: out, history: hist };
+  }
+
+  /* retiredNeeds(tables, sopId, rev, numbers) → null or [{ field: 'form', message }]: build 78c (part 5 step 7): after the fields of an Accept,
+     no section left in the revision needs a retired section (its Needs sections or Wait after) */
+  function retiredNeeds(tables, sopId, rev, numbers) {
+    const gone = (numbers || []).map(Number);
+    if (!gone.length) { return null; }
+    const left = SEL.sectionsOf(tables, sopId, rev).filter(s => gone.indexOf(s.section) < 0).sort((a, b) => a.section - b.section);
+    for (const s of left) {
+      const needs = Array.isArray(s.needs_sections) ? s.needs_sections.map(Number) : (empty(s.needs_sections) ? [] : String(s.needs_sections).split(/[,|]/).map(x => Number(x.trim())));
+      const n = gone.find(g => needs.indexOf(g) >= 0 || Number(s.wait_after) === g);
+      if (n !== undefined) { return [{ field: 'form', message: 'Section ' + s.section + ' needs section ' + n + ': decline it, or send section ' + s.section + '\'s Needs too.' }]; }
+    }
+    return null;
+  }
+
+  return { copyBatch, batchRequests, requestGroups, requestWords, applyStructure, applyLists, retiredNeeds, placeText, parsePlace, fieldValue, isListRequest, listText, listValue, listPlace,
+    listLabel, listRowOf, BATCH_STEP, BATCH_SECTION, STRUCT, LIST_BATCH };
 })();
 if (typeof module !== 'undefined') module.exports = ENGINE_BATCH;

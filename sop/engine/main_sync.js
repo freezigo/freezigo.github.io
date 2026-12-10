@@ -226,7 +226,11 @@ const ENGINE_SYNC_MAIN = (function () {
       const it = { id: 'sections|' + op.number + '|retired', kind: 'section_retired', where: 'Section ' + op.number, what: 'Retired', main_new: op.name, op: op,
         main_at: 'section ' + op.number + ' (' + op.name + ')', copy_at: cs(op.number) ? named(op.number, cs(op.number)) : 'no section ' + op.number + ' in the copy' };
       const a = cs(op.number);
-      if (!a) { it.state = 'absent'; return it; }
+      /* build 78c (spec/example_lists_78c.md part 5): a section the copy retired itself (its own History "retired: n <name>") is Same already,
+         as an Accept of the copy's own batch leaves it; a section the copy never had stays Not in the copy */
+      const own = !a && (t.history || []).some(h => h.sop_id === c.cp.sop_id && h.table === 'sections' && h.field === 'row' && new RegExp('^retired: \\d+ ').test(String(h.new_value || '')) &&
+        String(h.new_value).replace(/^retired: \d+ /, '') === op.name);
+      if (!a) { it.state = own ? 'same' : 'absent'; return it; }
       if (a.name !== op.name) { it.state = 'blocked'; it.why = 'The copy\'s section ' + op.number + ' is \'' + a.name + '\', not \'' + op.name + '\': retire it in the copy by hand, or skip this change.'; return it; }
       it.state = 'change';
       return it;

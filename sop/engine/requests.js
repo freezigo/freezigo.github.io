@@ -42,6 +42,7 @@ const ENGINE_REQUESTS = (function () {
     if (table === 'steps') { return E.LABEL[field] || field; }
     if (table === 'sections') { return SEC_LABEL[field] || field; }
     if (table === 'values_needed') { return field === 'value' ? 'Value' : field; }
+    if (BA.LIST_BATCH.some(l => l.table === table)) { return BA.listLabel(table, field); }   /* build 78c: a list's field */
     return LI.LABEL[field] || field;
   }
   /* the row of the screen a field sits in: the card row, the section details row, the About row */
@@ -125,21 +126,25 @@ const ENGINE_REQUESTS = (function () {
       case 'sops': return id === sop.sop_id ? sop : null;
       case 'sop_revisions': return id === sop.sop_id ? SEL.revisionOf(tables, sop.sop_id, rev) : null;
       case 'values_needed': return (tables.values_needed || []).find(v => v.vn_id === id && v.sop_id === sop.sop_id) || null;
-      default: return fail('askRow', 'table ' + table + ' takes no request');
+      default:
+        if (BA.LIST_BATCH.some(l => l.table === table)) { return BA.listRowOf(tables, sop.sop_id, rev, table, id); }   /* build 78c: a list's row */
+        return fail('askRow', 'table ' + table + ' takes no request');
     }
   }
   function missing(sop, table, id) {
     if (table === 'steps') { return sop.sop_id + ' ' + sop.current_rev + ' has no step ' + id; }
     if (table === 'sections') { return sop.sop_id + ' ' + sop.current_rev + ' has no section ' + id; }
     if (table === 'values_needed') { return sop.sop_id + ' has no Values Needed row ' + id; }
+    if (BA.LIST_BATCH.some(l => l.table === table)) { return sop.sop_id + ' ' + sop.current_rev + ' has no ' + BA.listPlace(table, id); }
     return id + ' is not ' + sop.sop_id;
   }
   /* where a row sits: { group, place, words, order } (Final change, the tab, the marks) */
   function placeOf(tables, sop, table, id, row) {
-    if (!row) { return { group: 'Not in ' + (sop.current_rev || 'the SOP'), place: String(id), words: 'not in ' + (sop.current_rev || 'the SOP') + ' now', order: [3, 0, 0, 0] }; }
+    if (!row) { return { group: 'Not in ' + (sop.current_rev || 'the SOP'), place: BA.LIST_BATCH.some(l => l.table === table) ? BA.listPlace(table, id) : String(id), words: 'not in ' + (sop.current_rev || 'the SOP') + ' now', order: [3, 0, 0, 0] }; }
     if (table === 'sops' || table === 'sop_revisions') { return { group: 'About', place: 'About', words: '', order: [0, 0, 0, 0] }; }
     if (table === 'sections') { return { group: 'Section ' + row.section, place: 'Section ' + row.section, words: row.name || '', order: [1, row.section, 0, 0] }; }
     if (table === 'steps') { return { group: 'Section ' + row.section, place: String(row.step_no), words: T.firstPart(row.action), order: [1, row.section, 1, row.seq] }; }
+    if (BA.LIST_BATCH.some(l => l.table === table)) { return { group: 'Lists', place: BA.listPlace(table, id), words: '', order: [2, 0, 0, 0] }; }   /* build 78c */
     return { group: 'Values Needed', place: row.vn_id, words: row.step_text || '', order: [2, Number(row.no) || 0, 0, 0] };
   }
   const fieldAt = (table, field) => { const l = FIELDS_OF[table === 'sop_revisions' ? 'sops' : table] || []; const i = (table === 'sop_revisions' ? LI.SOP_TYPED.length + LI.REV_TYPED.indexOf(field) : l.indexOf(field)); return i < 0 ? 999 : i; };
@@ -287,9 +292,10 @@ const ENGINE_REQUESTS = (function () {
         const w = BA.requestWords(tables, sop.sop_id, q);
         return { req_id: q.req_id, batch: q.batch, place: w.place, words: '', label: w.label, old: w.old, new: w.new, stale: w.stale, now_value: null, kind: q.kind };
       }
-      const r = FIELDS_OF[q.target_table] ? rowOf(tables, sop, q.target_table, String(q.target_id)) : null;
+      const isList = BA.isListRequest(q);
+      const r = FIELDS_OF[q.target_table] || isList ? rowOf(tables, sop, q.target_table, String(q.target_id)) : null;
       const p = placeOf(tables, sop, q.target_table, String(q.target_id), r);
-      const nowV = r ? txt(r[q.field]) : null, old = q.old_value === undefined ? null : q.old_value, nw = q.new_value === undefined ? null : q.new_value;
+      const nowV = r ? (isList ? BA.listText(q.target_table, q.field, r[q.field]) : txt(r[q.field])) : null, old = q.old_value === undefined ? null : q.old_value, nw = q.new_value === undefined ? null : q.new_value;
       return { req_id: q.req_id, batch: q.batch, place: p.place, words: p.words, label: labelOf(q.target_table, q.field), old: old,
         new: nw, stale: !r || nowV !== (live ? nw : old), now_value: nowV };
     };
@@ -363,12 +369,14 @@ const ENGINE_REQUESTS = (function () {
       const sop = SEL.sopOf(tables, q.sop_id), r = rowOf(tables, sop, q.target_table, String(q.target_id));
       const p = placeOf(tables, sop, q.target_table, String(q.target_id), r), label = labelOf(q.target_table, q.field);
       if (!r) { lines.push(p.place + ' ' + label + ' is not in ' + q.rev + ' now: decline it.'); continue; }
-      const nowV = txt(r[q.field]), old = q.old_value === undefined ? null : q.old_value;
+      const nowV = BA.isListRequest(q) ? BA.listText(q.target_table, q.field, r[q.field]) : txt(r[q.field]), old = q.old_value === undefined ? null : q.old_value;
       if (nowV !== old) { lines.push(p.place + ' ' + label + ' changed since it was asked (now ' + show(nowV) + '): decline it or ask again.'); }
     }
     if (lines.length) { return { refusals: lines.map(m => ({ field: 'form', message: m })) }; }
-    const sorted = reqs.filter(q => q.kind === 'Field').sort((a, b) => (a.batch - b.batch) || (a.req_id - b.req_id));
-    const structure = reqs.filter(q => q.kind !== 'Field').sort((a, b) => a.req_id - b.req_id);
+    /* build 78c (spec/example_lists_78c.md part 5): the lists' requests apart (engine/batch.js applyLists, after the fields) */
+    const lists = reqs.filter(q => BA.isListRequest(q)).sort((a, b) => a.req_id - b.req_id);
+    const sorted = reqs.filter(q => q.kind === 'Field' && !BA.isListRequest(q)).sort((a, b) => (a.batch - b.batch) || (a.req_id - b.req_id));
+    const structure = reqs.filter(q => q.kind !== 'Field' && !BA.isListRequest(q)).sort((a, b) => a.req_id - b.req_id);
     const groups = [], by = {};
     for (const q of sorted) {
       const k = q.batch + '|' + q.target_table + '|' + q.target_id;
@@ -381,7 +389,7 @@ const ENGINE_REQUESTS = (function () {
       by[k].changes[q.field] = q.new_value === undefined ? null : q.new_value;
       by[k].req_ids.push(q.req_id);
     }
-    return { refusals: null, groups: groups, structure: structure, structure_ids: structure.map(q => q.req_id) };
+    return { refusals: null, groups: groups, structure: structure, structure_ids: structure.map(q => q.req_id), lists: lists, list_ids: lists.map(q => q.req_id) };
   }
 
   /* decideRows(tables, reqIds, decision, ctx, approver) → { refusals } or { refusals: null, requests, history }: decision = { status:

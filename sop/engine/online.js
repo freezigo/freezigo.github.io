@@ -294,6 +294,8 @@ const ENGINE_ONLINE = (function () {
     /* build 78 (spec/example_batch_78.md part 10): a copy's changes as one batch */
     batch_only: 'Not saved: Make this the good version is gone: send the copy\'s changes with Final change.',
     batch_row: 'Not saved: {v} gets or loses a step or a section only as an accepted request of a copy\'s batch says (Requests tab).',
+    /* build 78c (spec/example_lists_78c.md part 7): a row of a list of a main SOP */
+    batch_list: 'Not saved: {v} gets or loses a row of its lists only as an accepted request of a copy\'s batch says (Requests tab).',
     copy_sign_78: 'Not saved: a copy is not signed or released: send its changes with Final change.',
     /* build 78b2 (spec/example_rev_78b2.md part 4): the next revision of a Released main SOP */
     next_rev: 'Not saved: only {v} makes the next revision of a Released main SOP, as a Draft copy of it, with its waiting requests moved to it.',

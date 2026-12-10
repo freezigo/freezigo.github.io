@@ -42,7 +42,7 @@ const ENGINE_REQUESTS_MAIN = (function () {
     const approver = RQ.approverOf(input.me, input.online);
     const plan = RQ.acceptPlan(t, input.req_ids, approver);
     if (plan.refusals) { return { refusals: plan.refusals }; }
-    const work = Object.assign({}, t), changed = {};
+    const work = Object.assign({}, t), changed = {}, gone = [];
     let hist = [], next = ctx.next_hist_id;
     /* build 78 (spec/example_batch_78.md part 4): the steps and sections of a batch first (retires, sections, steps in the order asked, the
        numbers), written as an edit writes them; then the fields, as 77 */
@@ -59,6 +59,7 @@ const ENGINE_REQUESTS_MAIN = (function () {
       for (const t2 in r.tables) { work[t2] = r.tables[t2]; changed[t2] = true; }
       hist = hist.concat(r.new_history || []);
       next = lastId(r.new_history, next);
+      if (st.sections_gone && st.sections_gone.length) { gone.push({ sop_id: sopId, rev: rev, numbers: st.sections_gone }); }
     }
     for (const g of plan.groups) {
       const c2 = { who: ctx.who, now: ctx.now, next_hist_id: next, reason: RQ.reasonOf(g) };
@@ -78,6 +79,25 @@ const ENGINE_REQUESTS_MAIN = (function () {
       for (const k in r.tables) { work[k] = r.tables[k]; changed[k] = true; }
       hist = hist.concat(r.new_history || []);
       next = lastId(r.new_history, next);
+    }
+    /* build 78c (spec/example_lists_78c.md part 5 steps 6 and 7): the lists after the fields, with the marks of a list edit; then no section left
+       needs a section the batch retired */
+    const lshapes = (plan.lists || []).map(q => q.sop_id + '|' + q.rev).filter((k, i, a) => a.indexOf(k) === i);
+    for (const k of lshapes) {
+      const qs = plan.lists.filter(q => q.sop_id + '|' + q.rev === k), sopId = qs[0].sop_id, rev = qs[0].rev;
+      const reasons = {};
+      for (const q of qs) { reasons[q.batch] = RQ.reasonOf(q); }
+      const l = BA.applyLists(work, sopId, rev, qs, { who: ctx.who, now: ctx.now, next_hist_id: next, reasons: reasons });
+      if (l.refusals) { return { refusals: l.refusals }; }
+      const r = CHART().applyBatchLists({ tables: work, sop_id: sopId, lists: l.tables, history: l.history,
+        ctx: { who: ctx.who, now: ctx.now, next_hist_id: lastId(l.history, next), reason: RQ.reasonOf(qs[0]) } });
+      for (const t2 in r.tables) { work[t2] = r.tables[t2]; changed[t2] = true; }
+      hist = hist.concat(r.new_history || []);
+      next = lastId(r.new_history, next);
+    }
+    for (const g of gone) {
+      const needs = BA.retiredNeeds(work, g.sop_id, g.rev, g.numbers);
+      if (needs) { return { refusals: needs }; }
     }
     const d = RQ.decideRows(work, input.req_ids, { status: 'Accepted' }, { who: ctx.who, now: ctx.now, next_hist_id: next, reason: null }, approver);
     if (d.refusals) { return { refusals: d.refusals }; }

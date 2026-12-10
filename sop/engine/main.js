@@ -263,6 +263,10 @@ const ENGINE = (function () {
     const r = afterChange(t, sop, revision, st.steps, st.history, input.ctx, st.retired);
     if (r.refusals) { return { refusals: r.refusals }; }
     if (st.sections && st.sections.length) { r.tables.sections = t.sections.concat(st.sections); }
+    /* build 78c (spec/example_lists_78c.md part 5): a section retired by the batch goes */
+    if (st.sections_gone && st.sections_gone.length) {
+      r.tables.sections = (r.tables.sections || t.sections).filter(s => !(s.sop_id === input.sop_id && s.rev === input.rev && st.sections_gone.indexOf(s.section) >= 0));
+    }
     return { refusals: null, new_history: r.new_history, tables: r.tables };
   }
 

@@ -1,4 +1,4 @@
-# SOP App data contract, version 1.10 (1.0 frozen at Stage 2; 1.1 and 1.2 on 2026-11-07, 1.3 and 1.4 on 2026-11-12, 1.5 on 2026-11-13, 1.6 on 2026-11-16, 1.7 on 2026-11-27, 1.8 on 2026-12-02, 1.9 on 2026-12-09, 1.10 on 2026-12-10, see the end)
+# SOP App data contract, version 1.11 (1.0 frozen at Stage 2; 1.1 and 1.2 on 2026-11-07, 1.3 and 1.4 on 2026-11-12, 1.5 on 2026-11-13, 1.6 on 2026-11-16, 1.7 on 2026-11-27, 1.8 on 2026-12-02, 1.9 on 2026-12-09, 1.10 and 1.11 on 2026-12-10, see the end)
 
 Written 2026-11-05, Builder step 2. Machine version: schema\types.js,
 schema\types_floor.js, schema\sets.js, schema\source_map.json. Both say the
@@ -335,8 +335,10 @@ Stopped, Done, Cancelled · run_status: Running, Paused, Finished, Stopped
 result: OK, NOT OK, RECORDED, LIMIT NEEDED, NUMBER ONLY ·
 training_status: Trained, In training, Expired · request_kind (1.9): Field,
 Step added, Step retired, Step moved, Steps clubbed, Step split, Section
-added, Section retired, Section moved · request_table (1.9): steps,
-sections, sops, sop_revisions, values_needed · request_status (1.9): Open,
+added, Section retired, Section moved, Row added (1.11), Row removed (1.11)
+· request_table (1.9): steps, sections, sops, sop_revisions, values_needed,
+safety_items (1.11), materials (1.11), tools (1.11), worked_examples
+(1.11), ref_tables (1.11), pictures (1.11) · request_status (1.9): Open,
 Accepted, Declined, Live.
 
 An illegal value is refused by the Builder with a red line naming the
@@ -573,3 +575,24 @@ logged in spec.md's decision log with its reason.
   each code (a work order released after it; a running one keeps its plan).
   Data step fl3 (tools/data_fl3.js) writes the 23 drafts. A page whose
   layout differs from the database's only reads, as since 1.7.
+
+## Changes in 1.11 (2026-12-10, Vishal's standing order of 7 Dec 2026: decide, log, go on; contract changes logged with their reason; spec\example_lists_78c.md part 7)
+- request_kind adds Row added and Row removed: a row of a list a copy's
+  batch adds to or takes out of its main SOP (target_id the row's number,
+  field row; Row added's new_value is JSON {"fields": {...}} with the
+  values as stored; Row removed's old_value is the row's words). A field of
+  a list row is a Field request. Section retired, in the set since 1.9, is
+  sent from build 78c (old_value "12 <name>", new_value the reason);
+  Section moved stays unused: sections are compared by number, so a move
+  goes as the sections' fields and the steps' moves.
+- request_table adds the six lists of a revision: safety_items, materials,
+  tools, worked_examples, ref_tables, pictures. A table's Columns and Rows
+  go as JSON text.
+- Reason: a copy's lists, pictures and a retired section stayed in the copy
+  ("Not sent by a batch yet"); build 78c sends them (NEXT JOB 0u).
+- No table or field changes. 1.3 to 1.10 files read as 1.11; every write
+  says 1.11. The PC's \data stays as it is.
+- Online: the database step 20261210150000_sop_lists_78c sets sop_meta to
+  1.11 and makes the request rules take the new kinds and tables
+  (tools/online_sql.js listsBatchSql). A page whose layout differs from the
+  database's only reads, as since 1.7: the step and the page go together.
