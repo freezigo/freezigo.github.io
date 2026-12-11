@@ -316,6 +316,9 @@ when made) and synced_at (server clock when stored; null while offline).
   result (set result), done (bool), defect_code, operator, operator_at
   (for a hold: when the hold started), supervisor, supervisor_at (for a
   hold: when the result was signed), attempt (int), remark, photo_file.
+  Floor contract 1.8 (build 83): asked_at, asked_by (🙋: the lead asked a
+  Supervisor or QC person to let a NOT OK go ahead; sign_result OK =
+  passed by the supervisor, NOT OK = do it again).
 - operator_training (username, sop_id): role, trained_by, date_trained
   (date), status (set training_status), note.
 - validation_log (val_id): sop_id, rev, date, walked_by, watched_by,
@@ -635,3 +638,18 @@ logged in spec.md's decision log with its reason.
   as JSON with _after, the Key before it). Made and decided online by public.sop_live_edit and public.sop_live_decide; decided by another
   of the four SOP people (roles edit or approve), never the one who made it; a Waiting one by Samrat or Raj.
 - No table or field is added. 1.3 to 1.12 files read as 1.13. Every write says 1.13. The PC's \data stays as it is.
+
+## Changes in 1.14 (2026-12-11, Vishal 11 Dec 2026 12:38 to 12:45 IST, FROM_UI_CHAT_11DEC.md part 5: "yes" to all items and to the new code SET-OUT, "approved as a contract change by these answers; log each change with its reason"; spec\example_floor_83.md part 2)
+
+- defects.section_type (set defect_section_type): one more value, Set-up. Reason: a machine set-up reading out of range (TANK-01 4.4, gas
+  regulator 1 bar against 1.5 to 2) had no code that fits; the weld codes were all the phone offered. Data step data_83 adds the code
+  SET-OUT "Machine setting out of range" (Set-up; name_gu a draft for Divyal). The phone shows the Set-up codes first on a set-up section.
+- No field is added to the SOP tables. 1.3 to 1.13 files read as 1.14. Every write says 1.14. The PC's \data stays as it is.
+- Floor contract 1.8 (schema\types_floor.js; part 5): step_records add asked_at (when the lead asked a Supervisor or QC person to let a NOT
+  OK go ahead: 🙋) and asked_by (who asked). The sign of an asked NOT OK keeps its code: sign_result OK = passed by the supervisor (the
+  step stays NOT OK: first pass fails; the reports count it in "Passed by supervisor"), sign_result NOT OK = the lead must do it again
+  (🔁, a new record in the next attempt; the first NOT OK stays). Reason: the defect codes cannot be skipped by the lead or helper, but they
+  can ask the supervisor to move ahead in spite of the defect (Vishal 12:38 IST). The database step 20261211130000_sop_floor_83 adds the
+  two columns (empty on every row there) and sets sop_meta to 1.14: the page of 83 and the step go together.
+- Hindi (FROM_UI_CHAT_11DEC 5.8: the Hindi texts beside each Gujarati one) is not in 1.14: it comes as 1.15 with build 83b (spec.md
+  NEXT JOB 0t16).

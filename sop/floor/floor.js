@@ -15,7 +15,12 @@
    photo on F4d (tests/golden58.js, tests/photos79c_check.js).
    Build 79c3 (spec/example_pictures_79c3.md part 4): the plan's pictures (by the step's text or Key) go to the door too (source/Pictures; refused
    until the ERP chat opens that folder, then asked again after 12 hours); F4 shows the step's photo, else its first picture ("1/2" when more;
-   tap = all of them full screen); F3 a 📐 for the drawing views (tests/golden60.js, tests/pictures79c3_check.js). */
+   tap = all of them full screen); F3 a 📐 for the drawing views (tests/golden60.js, tests/pictures79c3_check.js).
+   Build 83 (FROM_UI_CHAT_11DEC.md part 5; spec/example_floor_83.md): the ✗ screen shows the reading against its target and the If fail line
+   as the instruction, a code always needed, ✓ alone saves, ‹ goes back with nothing recorded; after ✓ the lead picks 🔁 (do it again: a new
+   record, the first ✗ stays) or 🙋 (a Supervisor or QC person signs "go ahead" or no); F6 names the ✗ steps and has one 🏠 button; the tiles
+   ગ ह E in the top bar of every screen; a long press on a step opens ✏ (the Live edits page on that step) for an SOP person with edit or
+   approve (tests/golden73.js, tests/floor83_check.js). */
 (function () {
   'use strict';
   const E = ENGINE_FLOOR_RUN;
@@ -28,8 +33,12 @@
     out: { en: 'Sign out', gu: 'બહાર નીકળો', hi: 'बाहर निकलें' },
     yes: { en: 'YES', gu: 'હા', hi: 'हाँ' }, no: { en: 'NO', gu: 'ના', hi: 'नहीं' },
     'No material': { en: 'No material', gu: 'મટીરીયલ નથી', hi: 'मटीरियल नहीं' }, 'Waiting for QC': { en: 'Waiting for QC', gu: 'QC ની રાહ', hi: 'QC का इंतज़ार' },
-    'Machine down': { en: 'Machine down', gu: 'મશીન બંધ', hi: 'मशीन बंद' }, 'Called away': { en: 'Called away', gu: 'બીજે બોલાવ્યા', hi: 'कहीं और बुलाया' }
+    'Machine down': { en: 'Machine down', gu: 'મશીન બંધ', hi: 'मशीन बंद' }, 'Called away': { en: 'Called away', gu: 'બીજે બોલાવ્યા', hi: 'कहीं और बुलाया' },
+    next: { en: 'Next job', gu: 'આગળનું કામ', hi: 'अगला काम' }   /* 83: drafts, Divyal checks (guesses doc) */
   };
+  /* 83 (5.4): the three tiles of the top bar, Vishal 12:41 IST "not gu but ga, ha, e" */
+  const LANG_TILES = [['gu', 'ગ'], ['hi', 'ह'], ['en', 'E']];
+  const langTiles = () => '<span class="langtiles">' + LANG_TILES.map(l => '<button class="langtile' + (S.lang === l[0] ? ' on' : '') + '" data-act="lang" data-k="' + l[0] + '">' + l[1] + '</button>').join('') + '</span>';
   const WARN_ICON = { goggles: '🥽', fire: '🔥', fumes: '💨', cylinder: '🧯', lifting: '👥', wet: '💧', warning: '⚠️' };
   const PPE_ICON = [[/goggle|glass|eye/i, '🥽'], [/glove/i, '🧤'], [/shoe|boot/i, '🥾'], [/sleeve|apron|cloth/i, '🥼'], [/chain|cylinder/i, '⛓️'], [/mask|respirat/i, '😷'], [/ear/i, '🎧']];
 
@@ -151,8 +160,11 @@
         [me].concat(q.helpers || []).forEach(p => crew.push({ run_id: q.id, person_id: p, joined_at: q.at, left_at: null }));
       } else if (q.kind === 'step' && !records.some(r => r.rec_id === q.id)) {
         const r = runs.find(x => x.run_id === q.run_id);
-        records.push({ rec_id: q.id, run_id: q.run_id, key: q.key, result: q.result, reading: q.reading, answer: q.answer, attempt: (r && r.attempt) || 1, operator_at: q.at, local: true });
+        records.push({ rec_id: q.id, run_id: q.run_id, key: q.key, result: q.result, reading: q.reading, answer: q.answer, defect_code: q.defect_code, attempt: (r && r.attempt) || 1, operator_at: q.at, local: true });
         if (r && q.result === 'HOLD') { r.status = 'On hold'; }
+      } else if (q.kind === 'ask') {   /* 83: 🙋 waits for the sign at once on this phone */
+        const x = records.find(r => r.rec_id === q.rec_id);
+        if (x && !x.asked_at) { x.asked_at = q.at; const r = runs.find(y => y.run_id === q.run_id); if (r && r.status === 'Running') { r.status = 'On hold'; } }
       } else if (q.kind === 'repeat') {
         const r = runs.find(x => x.run_id === q.run_id);
         if (r && r.last_local !== q.id) {
@@ -244,19 +256,19 @@
     const q = S.queue, bad = E.flQueue(q).refused.length > 0, wait = q.some(r => !r.refused) || !S.online;
     return '<span class="cloud ' + (bad ? 'bad' : wait ? 'wait' : 'none') + '"' + (bad ? ' data-act="refused"' : '') + ' title="">☁</span>';
   }
-  function top(back) {
-    return '<div class="top">' + (back ? '<button class="icon-btn" data-act="home">‹</button>' : '') + '<span class="me">' + esc(S.person ? S.person.name : '') + '</span>' +
-      cloud() + (back ? '' : '<button class="icon-btn" data-act="bell">🔔</button><button class="icon-btn" data-act="settings">⚙</button>') + '</div>';
+  function top(back, backAct) {
+    return '<div class="top">' + (back ? '<button class="icon-btn" data-act="' + (backAct || 'home') + '">‹</button>' : '') + '<span class="me">' + esc(S.person ? S.person.name : '') + '</span>' +
+      langTiles() + cloud() + (back ? '' : '<button class="icon-btn" data-act="bell">🔔</button><button class="icon-btn" data-act="settings">⚙</button>') + '</div>';
   }
   function drawSignIn() {
     const last = ls.get(K.person, null);
     /* build 82b (NEXT JOB 0t12, the thumb zone): the names fill from the bottom, the person last signed in on this phone last (nearest the thumb) */
     const list = (S.people || []).slice().sort((a, b) => (last && a.id === last.id ? 1 : last && b.id === last.id ? -1 : b.name.localeCompare(a.name)));
-    return '<div class="grow"></div><div class="tiles">' + list.map(p => '<button class="tile' + (last && p.id === last.id ? ' last' : '') + '" data-act="pick" data-id="' + esc(p.id) + '">' + esc(p.name) + '</button>').join('') + '</div>';
+    return '<div class="top"><span class="me"></span>' + langTiles() + '</div><div class="grow"></div><div class="tiles">' + list.map(p => '<button class="tile' + (last && p.id === last.id ? ' last' : '') + '" data-act="pick" data-id="' + esc(p.id) + '">' + esc(p.name) + '</button>').join('') + '</div>';
   }
   function drawPin() {
     let d = ''; for (let i = 0; i < 4; i++) { d += '<i class="' + (i < S.pin.length ? 'on' : '') + '"></i>'; }
-    return '<div class="top"><button class="icon-btn" data-act="signin-list">‹</button></div><div class="grow"></div>' +   /* 82b: back is rare, at the top */
+    return '<div class="top"><button class="icon-btn" data-act="signin-list">‹</button><span class="me"></span>' + langTiles() + '</div><div class="grow"></div>' +   /* 82b: back is rare, at the top */
       '<div class="pin-name">' + esc(S.pick ? S.pick.name : '') + '</div><div class="dots' + (S.pinBad ? ' bad' : '') + '">' + d + '</div>' + pad('pin');
   }
   function pad(kind) {
@@ -305,7 +317,7 @@
     const run = v.runs.find(r => r.run_id === S.run);
     const list = E.flRunSteps(E.flSteps(wo.plan.steps, S.section), run);   /* 80b: from the run's restart step */
     const recs = v.records.filter(r => r.run_id === S.run);
-    return { v: v, wo: wo, run: run, list: list, recs: recs, next: E.flNext(list, recs, run) };
+    return { v: v, wo: wo, run: run, list: list, recs: recs, next: E.flNext(list, recs, run, secOf(wo, S.section)) };   /* 83: the choice after a ✗ */
   }
   function drawStep() {
     const c = current();
@@ -342,6 +354,20 @@
     const pic = stepPic(step, c.wo);
     const head = (warn.length ? '<div class="warn">' + warn.map(x => WARN_ICON[x]).join(' ') + '</div>' : '') +
       lineHtml(step) + '</div>';
+    /* 83 (5.1): after ✓ on the ✗ screen: 🔁 do it again or 🙋 ask the supervisor; ‹ unticks the ✗ (within the minute, as ↩️) */
+    if (c.next.choose || (c.next.wait && c.next.ask)) {
+      const rec = E.flView([step], c.recs, c.run)[0] || {};
+      const fv = E.flFailView(step, rec.reading === undefined || rec.reading === null ? '' : rec.reading);
+      const failBox = '<div class="failbox">' + (fv.reading ? '<div class="failread"><b class="bad">' + esc(fv.reading) + ' ✗</b>' + (fv.target ? '<span class="tgt">' + esc(fv.target) + '</span>' : '') + '</div>' : '') +
+        '<div class="failcode">✗ ' + esc(rec.defect_code || '') + codeName(c.wo, rec.defect_code) + '</div>' +
+        (E.flIfFail(step, S.lang) ? '<div class="iffail">🔧 ' + esc(E.flIfFail(step, S.lang)).replace(/\n/g, '<br>') + '</div>' : '') + '</div>';
+      if (c.next.ask) {
+        return top(true) + bar + helpers + pic + head + failBox + '<div class="grow"></div><div class="bottom"><span class="asked">🙋 ⏳</span><button class="main sign" data-act="sign-here">✍</button></div>';
+      }
+      const lim = E.flRepairs(c.list, c.run);
+      return top(true, 'fail-undo') + bar + helpers + pic + head + failBox + '<div class="grow"></div><div class="bottom choose">' + pz +
+        '<button class="ask" data-act="ask">🙋</button><button class="again ' + (lim.stop ? 'stop' : '') + '" data-act="again">' + (lim.stop ? '🛑 🔔' : '🔁') + '</button></div>';
+    }
     if (c.next.skip === 'auto') { return top(true) + bar + helpers + pic + head + '<div class="grow"></div><div class="bottom"><button class="main skipping" disabled>⏭</button></div>'; }
     if (step.step_type === 'Hold') {
       if (c.next.wait) {   /* the hold's line big, as on F4: what the supervisor checks (FLOOR_TRY_10DEC finding 3) */
@@ -389,11 +415,11 @@
     const q = E.flCheckText(step, S.lang) ? '<button class="icon-btn qbtn" data-act="check">?</button>' : '';
     if (p.parts.length === 1 && !p.parts[0].label) {
       const x = p.parts[0];
-      return '<div class="line"><span class="num">' + esc(step.step_no) + '</span>' + newMark(step) + ' ' + esc(x.text) + tool + q +
+      return '<div class="line" data-key="' + esc(step.key) + '"><span class="num">' + esc(step.step_no) + '</span>' + newMark(step) + ' ' + esc(x.text) + tool + q +
         (x.values.length || x.ask ? '<div class="vals">' + val(x) + '</div>' : '');
     }
     const many = p.parts.length >= 5 ? ' many' : '';
-    return '<div class="line parted' + many + '"><span class="num">' + esc(step.step_no) + '</span>' + newMark(step) + ' ' + (p.verb ? '<span class="verb">' + esc(p.verb) + '</span>' : '') + tool + q +
+    return '<div class="line parted' + many + '" data-key="' + esc(step.key) + '"><span class="num">' + esc(step.step_no) + '</span>' + newMark(step) + ' ' + (p.verb ? '<span class="verb">' + esc(p.verb) + '</span>' : '') + tool + q +
       '<div class="parts">' + p.parts.map(x => '<div class="part"><span class="pt"><span class="pl">' + esc(x.label) + '.</span>' + esc(x.text) + '</span>' +
         (x.values.length || x.ask ? '<span class="pv">' + val(x) + '</span>' : '') + '</div>').join('') + '</div>';
   }
@@ -423,14 +449,20 @@
     const n = E.flDefectName(d, S.lang);
     return n ? '<span class="nm">' + esc(n) + '</span>' : '';
   }
+  /* F4d (83, FROM_UI_CHAT_11DEC 5.1): ‹ back to the step with nothing recorded; the step and its line; the reading against its target, big
+     (the reading red); the If fail line as the instruction (🔧); the codes of the section's type (one must be picked: no ✓ without a code);
+     📷 asked, never forced; ✓ alone saves */
   function drawDefect() {
     const c = current(), step = c.list[c.next.index], s = secOf(c.wo, S.section), wo0 = c.wo;
     const codes = E.flDefects(c.wo.plan.defects || [], s.name);
-    return top(true) + '<div class="line"><span class="num">' + esc(step.step_no) + '</span> ✗' + (S.entry ? ' ' + esc(S.entry) + ' ' + esc(step.unit || '') : '') + '</div>' +
+    const fv = E.flFailView(step, S.entry), iff = E.flIfFail(step, S.lang);
+    return top(true, 'fail-back') + '<div class="line"><span class="num">' + esc(step.step_no) + '</span> ' + esc(E.flLine(step, S.lang)) + '</div>' +
+      (fv.reading ? '<div class="failread"><b class="bad">' + esc(fv.reading) + ' ✗</b>' + (fv.target ? '<span class="tgt">' + esc(fv.target) + '</span>' : '') + '</div>' : '') +
+      (iff ? '<div class="iffail">🔧 ' + esc(iff).replace(/\n/g, '<br>') + '</div>' : '') +
       '<div class="grow"></div><div class="codes">' + codes.map(k => '<button class="code' + (S.defect === k ? ' on' : '') + '" data-act="code" data-k="' + esc(k) + '">' + codeIcon(wo0, k) + '<small>' + esc(k) + '</small>' + codeName(wo0, k) + '</button>').join('') + '</div>' +
-      '<label class="shot" style="display:flex;align-items:center;justify-content:center;border-radius:14px">' + (S.shotUrl ? '<img src="' + S.shotUrl + '" alt="">' : '📷') +
+      '<div class="bottom"><label class="shot camin">' + (S.shotUrl ? '<img src="' + S.shotUrl + '" alt="">' : '📷') +   /* 83: 📷 beside ✓, so ✓ stays on the screen */
       '<input id="cam" type="file" accept="image/*" capture="environment" hidden></label>' +
-      '<div class="bottom"><button class="yes" data-act="save-notok"' + (S.defect ? '' : ' disabled style="opacity:.4"') + '>✓' + (S.defect && !S.shot && S.noPhotoOk ? ' ✓' : '') + '</button></div>';
+      '<button class="yes" data-act="save-notok"' + (S.defect ? '' : ' disabled style="opacity:.4"') + '>✓</button></div>';
   }
   /* ✍ the sign of a hold: on the lead's phone a Supervisor or QC person picks their name and types their PIN (their own token, signed
      out after); on their own phone they come from My jobs. Then ✓ or ✗ with a code */
@@ -439,21 +471,22 @@
     const head = '<div class="head"><span class="pic">✍</span><span><div class="serial">' + esc(wo ? wo.serial : '') + '</div><div class="sec">' + esc(step ? step.step_no : '') + ' · ' +
       esc(step ? E.flLine(step, S.lang) : '') + '</div></span></div>';
     const back = '<div class="bottom"><button class="icon-btn" data-act="sign-cancel">‹</button></div>';
+    const tt = '<div class="top"><span class="me"></span>' + langTiles() + '</div>';   /* 83: the tiles on every screen */
     if (g.step === 'pick') {
       const list = ((S.jobs && S.jobs.people) || []).filter(p => E.flCanSign(p, { lead: g.lead }));
-      return head + '<div class="grow"></div><div class="tiles">' + list.map(p => '<button class="tile" data-act="sign-who" data-id="' + esc(p.id) + '">' + esc(p.name) + '</button>').join('') + '</div>' +
+      return tt + head + '<div class="grow"></div><div class="tiles">' + list.map(p => '<button class="tile" data-act="sign-who" data-id="' + esc(p.id) + '">' + esc(p.name) + '</button>').join('') + '</div>' +
         (list.length ? '' : '<div class="empty">✗</div>') + back;
     }
     if (g.step === 'pin') {
       let d = ''; for (let i = 0; i < 4; i++) { d += '<i class="' + (i < g.pin.length ? 'on' : '') + '"></i>'; }
-      return head + '<div class="grow"></div><div class="pin-name">' + esc(g.who.name) + '</div><div class="dots' + (g.bad ? ' bad' : '') + '">' + d + '</div>' + pad('sign') + back;
+      return tt + head + '<div class="grow"></div><div class="pin-name">' + esc(g.who.name) + '</div><div class="dots' + (g.bad ? ' bad' : '') + '">' + d + '</div>' + pad('sign') + back;
     }
     if (g.step === 'code') {
       const s = secOf(wo, g.section), codes = E.flDefects(wo.plan.defects || [], s.name), wo0 = wo;
-      return head + '<div class="grow"></div><div class="codes">' + codes.map(k => '<button class="code' + (g.defect === k ? ' on' : '') + '" data-act="sign-code" data-k="' + esc(k) + '">' + codeIcon(wo0, k) + '<small>' + esc(k) + '</small>' + codeName(wo0, k) + '</button>').join('') + '</div>' +
+      return tt + head + '<div class="grow"></div><div class="codes">' + codes.map(k => '<button class="code' + (g.defect === k ? ' on' : '') + '" data-act="sign-code" data-k="' + esc(k) + '">' + codeIcon(wo0, k) + '<small>' + esc(k) + '</small>' + codeName(wo0, k) + '</button>').join('') + '</div>' +
         '<div class="bottom"><button class="icon-btn" data-act="sign-cancel">‹</button><button class="yes" data-act="sign-save"' + (g.defect ? '' : ' disabled style="opacity:.4"') + '>✓</button></div>';
     }
-    return head + (g.by ? '<div class="pin-name">' + esc(g.by) + '</div>' : '') + (g.err ? '<div class="empty bad">☁ ✗</div>' : '') + '<div class="grow"></div>' +
+    return tt + head + (g.by ? '<div class="pin-name">' + esc(g.by) + '</div>' : '') + (g.err ? '<div class="empty bad">☁ ✗</div>' : '') + '<div class="grow"></div>' +
       '<div class="bottom"><button class="icon-btn" data-act="sign-cancel">‹</button><button class="no" data-act="sign-no">✗</button><button class="yes" data-act="sign-ok">✓</button></div>';
   }
   async function sendSign(result, code) {
@@ -471,16 +504,19 @@
   }
   /* F6 after Finish: the names and ✓ ✗ only (79d, FLOOR RULES "No work time on the floor": no minutes on any floor screen; the times stay
      recorded on every tap and in the summary, shown later only to a person with See time) */
+  /* 83 (5.3): the ✗ steps named (number and code) and one 🏠 button "next job" at the bottom; no hidden "tap anywhere" */
   function drawFinish() {
     const m = E.flDoneView(S.summary);
-    return '<div class="done" data-act="home"><div class="big">✓</div><div>' + m.people.map(p => esc(nameOf(p))).join(' · ') + '</div><div style="margin-top:12px">✓ ' + m.ok + ' · ✗ ' + m.notok + '</div></div>';
+    return top(false) + '<div class="done"><div class="big">✓</div><div>' + m.people.map(p => esc(nameOf(p))).join(' · ') + '</div><div style="margin-top:12px">✓ ' + m.ok + ' · ✗ ' + m.notok + '</div>' +
+      ((S.doneFails || []).length ? '<div class="fails">' + S.doneFails.map(x => '<div>✗ ' + esc(x.step_no) + ' ' + esc(x.code) + '</div>').join('') + '</div>' : '') +
+      '<div class="grow"></div><div class="bottom"><button class="main go" data-act="home">🏠 ' + esc(w('next')) + '</button></div></div>';
   }
   function drawSettings() {
     const L = [['gu', 'ગુજરાતી'], ['en', 'English'], ['hi', 'हिंदी']];
     /* 82b (0t12): Sign out (rare) at the top, the languages at the bottom */
     return top(true) + '<button class="out-btn" data-act="signout">' + esc(w('out')) + '</button>' +
       '<div class="builds">Floor App ' + esc(CONFIG.floor_build) + ' · SOP Builder ' + esc(CONFIG.builder_build) + ' · ' + esc(dev) + '</div><div class="grow"></div>' +
-      '<div class="langs">' + L.map(l => '<button class="lang' + (S.lang === l[0] ? ' on' : '') + '" data-act="lang" data-k="' + l[0] + '"' + (l[0] === 'hi' ? ' disabled' : '') + '>' + l[1] + '</button>').join('') + '</div>';
+      '<div class="langs">' + L.map(l => '<button class="lang' + (S.lang === l[0] ? ' on' : '') + '" data-act="lang" data-k="' + l[0] + '"' + '>' + l[1] + '</button>').join('') + '</div>';
   }
   function drawOverlay() {
     if (!S.overlay) { return ''; }
@@ -507,6 +543,11 @@
       const c = current(), st = c.list[c.next.index];
       inner = st ? '<div class="checktext"><span class="num">' + esc(st.step_no) + '</span><br>' + esc(E.flCheckText(st, S.lang)).replace(/\n/g, '<br>') + '</div>' : '';
     }
+    if (S.overlay === 'edit') {   /* 83: ✏ the Live edits page on this step (its rules stay: FROM_UI_CHAT_11DEC part 4) */
+      const st = wo && wo.plan.steps.find(x => x.key === S.editKey);
+      const href = new URL('../live/?sop=' + encodeURIComponent(wo.sop_id) + '&rev=' + encodeURIComponent(wo.rev) + '&key=' + encodeURIComponent(S.editKey || ''), location.href).href;
+      inner = st ? '<div class="editmenu"><div><span class="num">' + esc(st.step_no) + '</span> ' + esc(E.flLine(st, S.lang)) + '</div><a class="main go linkbtn" data-act="edit-step" href="' + esc(href) + '">✏</a></div>' : '';
+    }
     if (S.overlay === 'tools') { inner = '<div class="list">' + (wo.plan.tools || []).map(t => '<div>🔧 ' + esc(t.name) + '</div>').join('') + '</div>'; }
     if (S.overlay === 'steps') {
       const c = current();
@@ -514,7 +555,7 @@
         const r = E.flView([s], c.recs, c.run)[0];
         const m = !r ? '○' : r.result === 'NOT OK' || r.sign_result === 'NOT OK' ? '✗' : r.result === 'HOLD' ? '⏳' : r.result === 'SKIPPED' ? '⏭' : '✓';
         const can = r && E.flCanUndo(Object.assign({ operator_at: r.operator_at || r.at }, r), c.run, nowIso());   /* untick within a minute (finding 4) */
-        return '<div' + (can ? ' class="undo" data-act="undo" data-rec="' + esc(r.rec_id) + '"' : '') + '><b>' + m + '</b> ' + esc(s.step_no) + ' ' + esc(E.flLine(s, S.lang)) + (can ? ' <span class="ic">↩️</span>' : '') + '</div>';
+        return '<div data-key="' + esc(s.key) + '"' + (can ? ' class="undo" data-act="undo" data-rec="' + esc(r.rec_id) + '"' : '') + '><b>' + m + '</b> ' + esc(s.step_no) + ' ' + esc(E.flLine(s, S.lang)) + (can ? ' <span class="ic">↩️</span>' : '') + '</div>';
       }).join('') + '</div>';
     }
     return '<div class="overlay' + (S.overlay === 'check' ? ' solid' : '') + (S.overlay === 'pause' ? ' low' : '') + '"><button class="icon-btn close" data-act="close">✕</button><div style="margin-top:64px">' + inner + '</div></div>';
@@ -613,13 +654,13 @@
       const v = view();
       if (el.dataset.kind === 'call') { queue({ kind: 'answer', call_id: el.dataset.id }); return draw(); }
       const h = v.holds.find(x => x.rec_id === el.dataset.id); if (!h) { return; }
-      S.sign = { rec_id: h.rec_id, wo: h.wo_id, section: h.section, key: h.key, lead: h.lead, own: true, step: 'result' };
+      S.sign = { rec_id: h.rec_id, wo: h.wo_id, section: h.section, key: h.key, lead: h.lead, own: true, step: 'result', ask: !!h.ask };
       return go('sign');
     }
     if (a === 'sign-here') {
       const c0 = current(), st = c0.list[c0.next.index], rec = E.flView([st], c0.recs, c0.run)[0];
       if (!rec || rec.local || !rec.rec_id) { return sync(); }   /* the hold must reach the server before it is signed */
-      S.sign = { rec_id: rec.rec_id, wo: S.wo, section: S.section, key: st.key, lead: S.person.id, own: false, step: 'pick', pin: '' };
+      S.sign = { rec_id: rec.rec_id, wo: S.wo, section: S.section, key: st.key, lead: S.person.id, own: false, step: 'pick', pin: '', ask: rec.result === 'NOT OK' };
       return go('sign');
     }
     if (a === 'sign-who') { const p = ((S.jobs && S.jobs.people) || []).find(x => x.id === el.dataset.id); S.sign.who = p; S.sign.step = 'pin'; S.sign.pin = ''; return draw(); }
@@ -629,7 +670,7 @@
       return go(g && g.own ? 'jobs' : 'step');
     }
     if (a === 'sign-ok') { return sendSign('OK'); }
-    if (a === 'sign-no') { S.sign.step = 'code'; S.sign.defect = null; return draw(); }
+    if (a === 'sign-no') { if (S.sign.ask) { return sendSign('NOT OK'); } S.sign.step = 'code'; S.sign.defect = null; return draw(); }   /* 83: an asked ✗ keeps its code */
     if (a === 'sign-code') { S.sign.defect = el.dataset.k; return draw(); }
     if (a === 'sign-save') { if (!S.sign.defect) { return; } return sendSign('NOT OK', S.sign.defect); }
     if (a === 'check') { S.overlay = 'check'; return draw(); }
@@ -690,7 +731,18 @@
     if (a === 'ans-yes') { S.setupPick = true; return draw(); }
     if (a === 'setup-back') { S.setupPick = false; return draw(); }
     if (a === 'setup-from') { S.setupPick = false; queue({ kind: 'step', run_id: S.run, key: step.key, result: 'OK', answer: 'YES', setup_from_wo: el.dataset.wo }); return draw(); }
-    if (a === 'repeat') {
+    if (a === 'ask') {   /* 83: 🙋 the step stays NOT OK with its code; a Supervisor or QC person signs "go ahead" or no */
+      const rec = E.flView([step], c.recs, c.run)[0];
+      if (!rec || !rec.rec_id) { return; }
+      queue({ kind: 'ask', run_id: S.run, rec_id: rec.rec_id }); return draw();
+    }
+    if (a === 'fail-back') { S.entry = ''; S.defect = null; S.shot = null; S.shotUrl = null; S.slip = false; return go('step'); }   /* 83: nothing recorded */
+    if (a === 'fail-undo') {   /* 83: ‹ after ✓: the ✗ unticked within the minute (as ↩️), else My jobs */
+      const rec = step && E.flView([step], c.recs, c.run)[0];
+      if (rec && E.flCanUndo(Object.assign({ operator_at: rec.operator_at || rec.at }, rec), c.run, nowIso()) && !rec.asked_at) { queue({ kind: 'undo', run_id: S.run, rec_id: rec.rec_id }); return draw(); }
+      S.summary = null; return go('jobs');
+    }
+    if (a === 'repeat' || a === 'again') {   /* 83: 🔁 after a ✗ is the repeat of 79b (the step again in the next attempt; a test section: its repair path) */
       const rp = E.flRepeat(secOf(c.wo, S.section), c.list, c.recs, c.run); if (!rp) { return; }
       queue({ kind: 'repeat', run_id: S.run, keys: rp.keys, stop: E.flRepairs(c.list, c.run).stop || undefined }); return draw();
     }
@@ -715,7 +767,6 @@
     if (a === 'code') { S.defect = el.dataset.k; return draw(); }
     if (a === 'save-notok') {
       if (!S.defect) { return; }
-      if (!S.shot && !S.noPhotoOk) { S.noPhotoOk = true; return draw(); }
       const row = { kind: 'step', run_id: S.run, key: step.key, result: 'NOT OK', defect_code: S.defect };
       if (step.step_type === 'Reading') { row.reading = Number(S.entry); }
       const id = nextId();
@@ -729,9 +780,22 @@
       const v = view(), run = v.runs.find(r => r.run_id === S.run);
       S.summary = E.flSummary({ started_at: run.started_at, finished_at: t }, v.crew.filter(x => x.run_id === S.run), v.records.filter(r => r.run_id === S.run),
         v.pauses.filter(x => x.run_id === S.run));
+      S.doneFails = E.flDoneFails(c.list, v.records.filter(r => r.run_id === S.run));   /* 83: F6 names the ✗ steps */
       return go('finish');
     }
   }
+  /* 83 (5.5): a long press (0.6 s) on a step (F4's line, the 3 / 12 list) opens ✏ for an SOP person with edit or approve; anyone else:
+     nothing happens */
+  let pressT = null;
+  const pressEnd = () => { if (pressT) { clearTimeout(pressT); pressT = null; } };
+  app.addEventListener('pointerdown', function (e) {
+    const el = e.target.closest('.line[data-key], .list [data-key]');
+    pressEnd();
+    if (!el || !E.flCanEdit(S.person)) { return; }
+    const key = el.dataset.key;
+    pressT = setTimeout(function () { pressT = null; S.editKey = key; S.overlay = 'edit'; draw(); }, 600);
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => app.addEventListener(n, pressEnd));
   app.addEventListener('click', function (e) {
     const el = e.target.closest('[data-act]');
     if (!el || el.disabled) { return; }

@@ -15,7 +15,7 @@ const SETS = {
   tool_type: ['Tool', 'Machine'],
   vn_owner: ['Divyal', 'Hazrat', 'Raj', 'Samrat'],
   defect_section_type: ['Incoming', 'Fit-up', 'Weld', 'Dimension',
-    'Leak test', 'Paint', 'Insulation', 'Final'],
+    'Leak test', 'Paint', 'Insulation', 'Final', 'Set-up'],   // 1.14 (build 83): Set-up (SET-OUT, a machine setting out of range)
   editor: ['Samrat', 'Raj', 'Divyal'],
   role: ['Editor', 'Approver', 'Production Manager', 'Supervisor', 'QC',
     'Lead operator', 'Helper'],

@@ -173,3 +173,31 @@ button { font: inherit; color: inherit; border: 0; border-radius: 14px; cursor: 
 .ios-taps { display: flex; align-items: center; justify-content: center; gap: 18px; font-size: 48px; margin-top: auto; padding: 24px 0 40px; }
 .ios-taps .tap { background: var(--card); border-radius: 16px; padding: 10px 18px; min-height: 80px; display: flex; align-items: center; }
 .ios-taps .arrow { color: var(--dim); font-size: 36px; }
+
+/* build 83 (FROM_UI_CHAT_11DEC part 5): the language tiles in the top bar (rare: small, at the top), the ✗ screen's reading against its
+   target and its If fail line, the choice 🔁 or 🙋 in the bottom row, F6's ✗ steps and its one 🏠 button, the ✏ menu of the long press */
+.langtiles { display: flex; gap: 4px; }
+.langtile { min-width: 40px; min-height: 40px; padding: 0 6px; font-size: 20px; font-weight: 800; background: var(--card); color: #9aa4b2; border-radius: 10px; }
+.langtile.on { background: var(--blue); color: #fff; }
+.failread { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 16px; font-size: 34px; margin: 6px 0; }
+.failread .bad { color: var(--red); font-weight: 800; }
+.failread .tgt { font-size: 30px; font-weight: 700; }
+.iffail { font-size: 26px; font-weight: 700; line-height: 1.3; background: var(--card); border-left: 6px solid var(--red); border-radius: 10px; padding: 10px 12px; margin: 8px 0; }
+.failbox .failcode { font-size: 24px; font-weight: 800; color: var(--red); margin: 4px 0; }
+.failbox .failcode .nm { color: inherit; font-weight: 600; margin-left: 8px; }
+.bottom.choose .ask, .bottom.choose .again { flex: 1; min-height: 88px; font-size: 40px; font-weight: 800; }
+.bottom.choose .ask { background: var(--card); border: 3px solid var(--line); }
+.bottom.choose .again { background: var(--green); }
+.bottom.choose .again.stop { background: var(--red); }
+.bottom .asked { font-size: 34px; display: flex; align-items: center; padding: 0 8px; }
+.done { display: flex; flex-direction: column; min-height: calc(100vh - 90px); }
+.done .fails { margin-top: 14px; font-size: 28px; font-weight: 800; color: var(--red); }
+.done .bottom .main { flex: 1; }
+.editmenu { display: flex; flex-direction: column; gap: 18px; font-size: 24px; }
+.editmenu .main { text-align: center; font-size: 44px; min-height: 88px; display: flex; align-items: center; justify-content: center; text-decoration: none; }
+.bottom .shot.camin { display: flex; align-items: center; justify-content: center; border-radius: 14px; width: 96px; min-height: 76px; height: auto; margin: 0; font-size: 36px; flex: none; overflow: hidden; }
+.bottom .shot.camin img { width: 100%; height: 100%; object-fit: cover; }
+[data-screen="defect"] .iffail { font-size: 22px; }
+[data-screen="defect"] .line { font-size: 24px; margin: 8px 0; }
+[data-screen="defect"] .failread { font-size: 30px; }
+[data-screen="defect"] .code { min-height: 88px; }

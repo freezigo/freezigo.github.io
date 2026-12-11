@@ -23,6 +23,8 @@ const ENGINE_REPORTS = (function () {
   const dayOf = s => { if (!s) { return ''; } return new Date(t(s) + IST).toISOString().slice(0, 10); };
   const live = r => !has(r.undone_at);
   const notOk = r => live(r) && (r.result === 'NOT OK' || r.sign_result === 'NOT OK');
+  /* build 83 (FROM_UI_CHAT_11DEC 5.1): a NOT OK the supervisor let go ahead (🙋): still NOT OK (first pass = fail), counted apart too */
+  const passed = r => live(r) && r.result === 'NOT OK' && r.sign_result === 'OK';
 
   /* the union of intervals [a, b] clipped to [lo, hi], in ms */
   function union(list, lo, hi) {
@@ -122,13 +124,14 @@ const ENGINE_REPORTS = (function () {
     C('Lead', 'lead', 'text'), C('Crew', 'crew', 'number'), C('Started', 'started', 'text', null, true), C('Finished', 'finished', 'text', null, true),
     C('Elapsed min', 'elapsed_min', 'number', 'sum', true), C('Paused min', 'paused_min', 'number', 'sum', true), C('Hold wait min', 'hold_wait_min', 'number', 'sum', true),
     C('Actual min', 'actual_min', 'number', 'sum', true), C('Est min', 'est_min', 'number', 'sum', true), C('Labour min', 'labour_min', 'number', 'sum', true),
-    C('Standard min', 'standard_min', 'number', 'sum', true), C('Diff min', 'diff_min', 'number', 'sum', true), C('Status', 'status', 'text'), C('NOT OK', 'not_ok', 'number', 'sum')];
+    C('Standard min', 'standard_min', 'number', 'sum', true), C('Diff min', 'diff_min', 'number', 'sum', true), C('Status', 'status', 'text'), C('NOT OK', 'not_ok', 'number', 'sum'),
+    C('Passed by supervisor', 'passed', 'number', 'sum')];
   function rpSections(D0, F, now) {
     const see = !!D0.see_time, D = rpFilter(D0, F), cols = keep(SECTION_COLS, see);
     const rows = D.runs.map(function (r) {
       const o = orderOf(D, r.wo_id), p = planSec(o, r.section);
       const row = { date: r.day || dayOf(r.started_at), serial: o.serial || '', sop_id: o.sop_id, section: secName(o, r.section), attempt: Number(r.attempt), lead: r.lead || '',
-        status: WORD[r.status] || r.status, not_ok: notOkOf(D, r.run_id) };
+        status: WORD[r.status] || r.status, not_ok: notOkOf(D, r.run_id), passed: (D.records || []).filter(x => x.run_id === r.run_id && passed(x)).length };
       const tm = rpRunTimes(r, D, now);
       row.crew = tm.crew;
       if (see) {
@@ -210,24 +213,26 @@ const ENGINE_REPORTS = (function () {
   }
 
   const YIELD_COLS = [C('SOP', 'sop_id', 'text'), C('Section', 'section', 'text'), C('Runs', 'runs', 'number', 'sum'), C('First pass', 'first_pass', 'number', 'sum'),
-    C('FPY %', 'fpy_pct', 'number'), C('NOT OK', 'not_ok', 'number', 'sum'), C('Repeats', 'repeats', 'number', 'sum'), C('Stopped', 'stopped', 'number', 'sum')];
+    C('FPY %', 'fpy_pct', 'number'), C('NOT OK', 'not_ok', 'number', 'sum'), C('Passed by supervisor', 'passed', 'number', 'sum'), C('Repeats', 'repeats', 'number', 'sum'),
+    C('Stopped', 'stopped', 'number', 'sum')];
   const DEFECT_COLS = [C('SOP', 'sop_id', 'text'), C('Section', 'section', 'text'), C('Code', 'code', 'text'), C('Name', 'name', 'text'), C('Count', 'count', 'number', 'sum'),
-    C('Last seen', 'last_seen', 'text')];
+    C('Passed by supervisor', 'passed', 'number', 'sum'), C('Last seen', 'last_seen', 'text')];
   function rpYield(D0, F, now) {
     const D = rpFilter(D0, Object.assign({}, F, { stopped: true }));
     const groups = {}, order = [];
-    const g = (o, s) => { const k = o.sop_id + '|' + s; if (!groups[k]) { groups[k] = { sop_id: o.sop_id, sec: Number(s), section: secName(o, s), runs: 0, first_pass: 0, not_ok: 0, repeats: 0, stopped: 0 }; order.push(k); } return groups[k]; };
+    const g = (o, s) => { const k = o.sop_id + '|' + s; if (!groups[k]) { groups[k] = { sop_id: o.sop_id, sec: Number(s), section: secName(o, s), runs: 0, first_pass: 0, not_ok: 0, passed: 0, repeats: 0, stopped: 0 }; order.push(k); } return groups[k]; };
     for (const r of D.runs) {
       if (Number(r.section) < 3) { continue; }
       const o = orderOf(D, r.wo_id), e = g(o, r.section);
       const recs = D.records.filter(x => x.run_id === r.run_id);
       e.not_ok += recs.filter(notOk).length;
+      e.passed += recs.filter(passed).length;
       if (r.status === 'Stopped') { e.stopped++; }
       if (Number(r.attempt) > 1 || recs.some(x => Number(x.attempt) > 1)) { e.repeats++; }
       if (Number(r.attempt) === 1 && r.status === 'Finished') { e.runs++; if (rpFirstPass(r, D)) { e.first_pass++; } }
     }
     const rows = order.map(k => groups[k]).sort((a, b) => (a.sop_id < b.sop_id ? -1 : a.sop_id > b.sop_id ? 1 : a.sec - b.sec))
-      .map(e => ({ sop_id: e.sop_id, section: e.section, runs: e.runs, first_pass: e.first_pass, fpy_pct: e.runs ? r0(e.first_pass / e.runs * 100) : null, not_ok: e.not_ok, repeats: e.repeats, stopped: e.stopped }));
+      .map(e => ({ sop_id: e.sop_id, section: e.section, runs: e.runs, first_pass: e.first_pass, fpy_pct: e.runs ? r0(e.first_pass / e.runs * 100) : null, not_ok: e.not_ok, passed: e.passed, repeats: e.repeats, stopped: e.stopped }));
     const total = totalOf(YIELD_COLS, rows);
     total.fpy_pct = total.runs ? r0(total.first_pass / total.runs * 100) : null;
     const yl = !rows.length ? 'No rows for these filters' : 'FPY ' + (total.fpy_pct === null ? 'none yet' : total.fpy_pct + '%') + ' · ' + total.first_pass + ' of ' + total.runs +
@@ -239,13 +244,14 @@ const ENGINE_REPORTS = (function () {
       const r = D.runs.find(y => y.run_id === x.run_id);
       if (!r) { continue; }
       const o = orderOf(D, r.wo_id), code = x.defect_code || '(no code)', k = o.sop_id + '|' + r.section + '|' + code;
-      if (!dg[k]) { dg[k] = { sop_id: o.sop_id, sec: Number(r.section), section: secName(o, r.section), code: code, name: names[code] || '', count: 0, at: '', last_seen: '' }; dord.push(k); }
+      if (!dg[k]) { dg[k] = { sop_id: o.sop_id, sec: Number(r.section), section: secName(o, r.section), code: code, name: names[code] || '', count: 0, passed: 0, at: '', last_seen: '' }; dord.push(k); }
       const e = dg[k], when = x.operator_at || x.day || r.day || '';
       e.count++;
+      if (passed(x)) { e.passed++; }
       if (!e.at || when >= e.at) { e.at = when; e.last_seen = (x.day || dayOf(x.operator_at) || r.day || '') + ' ' + (o.serial || ''); }
     }
     const drows = dord.map(k => dg[k]).sort((a, b) => b.count - a.count || (a.sop_id < b.sop_id ? -1 : 1) || a.sec - b.sec || (a.code < b.code ? -1 : 1))
-      .map(e => ({ sop_id: e.sop_id, section: e.section, code: e.code, name: e.name, count: e.count, last_seen: e.last_seen }));
+      .map(e => ({ sop_id: e.sop_id, section: e.section, code: e.code, name: e.name, count: e.count, passed: e.passed, last_seen: e.last_seen }));
     const dtot = totalOf(DEFECT_COLS, drows);
     const dl = !drows.length ? 'No rows for these filters' : dtot.count + ' NOT OK in ' + drows.length + ' code' + word(drows.length) + ' · most: ' + drows[0].code + ', ' + drows[0].count;
     return { yield: { cols: YIELD_COLS, rows: rows, total: total, line: yl }, defects: { cols: DEFECT_COLS, rows: drows, total: dtot, line: dl } };

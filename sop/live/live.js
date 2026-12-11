@@ -214,8 +214,10 @@
         $('lv').innerHTML = '<div class="lv-card"><b>Live edits are made by Divyal, Samrat, Raj and Vishal.</b><p>' + esc(S.me.name) + ' reads the SOPs in the SOP Builder.</p></div>';
         return;
       }
-      await load();
       const q = new URLSearchParams(location.search);
+      if (q.get('sop')) { S.sop = q.get('sop'); }   /* build 83 (FROM_UI_CHAT_11DEC 5.5): ✏ from the floor's long press opens that step */
+      await load();
+      if (q.get('key') && S.sop === q.get('sop') && S.tables.steps.some(x => x.sop_id === S.sop && x.key === q.get('key'))) { S.key = q.get('key'); }
       if (q.get('tab') === 'confirm') { S.tab = 'confirm'; }
       draw();
     } catch (e) { banner('The live edits were not read: ' + e.message + '.'); console.log('[live] ' + (e.stack || e)); }

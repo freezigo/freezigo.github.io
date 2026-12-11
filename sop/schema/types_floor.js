@@ -12,6 +12,9 @@
    1.7 (build 80, S5; spec/example_pm_80.md; the standing order of 7 Dec 2026, Vishal's Change of row 211): work_orders closed_why,
    closed_by, closed_at (a work order Cancelled before it started or Stopped after, with the reason), added at the end by the step
    20261210160000_sop_pm_80; section_runs.stop_why takes work_order (the run stopped with its work order).
+   1.8 (build 83; FROM_UI_CHAT_11DEC.md part 5, Vishal 11 Dec 2026 12:38 to 12:45 IST): step_records asked_at and asked_by (🙋 the lead asks
+   a Supervisor or QC person to let a NOT OK go ahead; the sign keeps the code: sign_result OK = passed by the supervisor), added at the end
+   by the step 20261211130000_sop_floor_83.
    Every floor row carries recorded_at (device clock when made) and
    synced_at (server clock when stored; null while offline).
    Classic script in the browser (global TYPES_FLOOR); module in Node. */
@@ -113,7 +116,9 @@ const TYPES_FLOOR = (function () {
   ].concat(STAMP, [
     f('answer', 'text', false, 'YES or NO on a step other steps skip on (TANK-01 4.2: machine set this shift).', 'YES', { since: '1.6' }),
     f('sign_result', 'text', false, 'OK or NOT OK, signed on a hold by a Supervisor or QC person.', 'OK', { since: '1.6' }),
-    f('undone_at', 'datetime', false, 'When the lead unticked it (within one minute of the tick); the record stays and floor_edits keeps the edit.', '', { since: '1.6' })
+    f('undone_at', 'datetime', false, 'When the lead unticked it (within one minute of the tick); the record stays and floor_edits keeps the edit.', '', { since: '1.6' }),
+    f('asked_at', 'datetime', false, 'When the lead asked a Supervisor or QC person to let this NOT OK go ahead (🙋).', '', { since: '1.8' }),
+    f('asked_by', 'uuid', false, 'Who asked: ' + PERSON, '', { since: '1.8' })
   ]) };
 
   /* 1.6: an edit of a floor record (spec FLOOR RULES: edits keep old value, new value, who, when); the untick of 79b is the first */
@@ -163,6 +168,6 @@ const TYPES_FLOOR = (function () {
     f('fixed_in_rev', 'text', false, 'Revision that fixed them.', '')
   ] };
 
-  return { version: '1.7', tables: tables };
+  return { version: '1.8', tables: tables };
 })();
 if (typeof module !== 'undefined') module.exports = TYPES_FLOOR;

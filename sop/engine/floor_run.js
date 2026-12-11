@@ -69,14 +69,22 @@ const ENGINE_FLOOR_RUN = (function () {
       return mine.reduce((a, r) => (!a || (r.attempt || 1) >= (a.attempt || 1) ? r : a), null);
     });
   }
-  const failedOf = (list, view) => list.filter((s, i) => view[i] && (view[i].result === 'NOT OK' || view[i].sign_result === 'NOT OK')).map(s => s.key);
+  /* build 83: a NOT OK the supervisor let go ahead (🙋, sign_result OK) is passed: no failed step (it stays a fail in the reports) */
+  const passedRec = r => !!r && r.result === 'NOT OK' && r.sign_result === 'OK';
+  const failedOf = (list, view) => list.filter((s, i) => view[i] && ((view[i].result === 'NOT OK' && !passedRec(view[i])) || view[i].sign_result === 'NOT OK')).map(s => s.key);
+  /* a test section (its Restart step says "full test": TANK-01 9) keeps the repair path of 79b: a ✗ goes on to the repair step */
+  const isTestSection = sec => !!sec && /full test/i.test(String(sec.restart_step || ''));
 
   /* flNext(list, records, run) → { index, wait, skip, end, repair, failed }: the first step not done; a hold whose record has no
      supervisor_at is waited on (the steps after it wait: spec FLOOR RULES); a hold signed NOT OK stops there for the repeat; a step with
      no record shows its skip rule (flSkip: auto = the phone skips it, may = the lead may). At the end, failed = the steps whose record
      that counts is NOT OK: the section cannot finish until they are done again (repair: true; flRepeat) */
-  function flNext(list, records, run) {
+  /* build 83 (FROM_UI_CHAT_11DEC 5.1): with the section given, a NOT OK of an Action or Reading step outside a test section stops there:
+     choose (🔁 do again or 🙋 ask the supervisor); asked and not signed: wait (ask); signed "go ahead": passed, on to the next step; signed
+     no: the repeat of that step (repair). With no section (the callers of 79b) a NOT OK counts as done, as before */
+  function flNext(list, records, run, section) {
     const view = flView(list, records, run);
+    const choose = !!section && !isTestSection(section);
     for (let i = 0; i < list.length; i++) {
       const r = view[i];
       if (!r) {
@@ -87,6 +95,11 @@ const ENGINE_FLOOR_RUN = (function () {
       }
       if (list[i].step_type === 'Hold' && !r.supervisor_at) { return { index: i, wait: true }; }
       if (list[i].step_type === 'Hold' && r.sign_result === 'NOT OK') { return { index: i, wait: false, repair: true, failed: [list[i].key] }; }
+      if (list[i].step_type !== 'Hold' && r.result === 'NOT OK' && !passedRec(r)) {
+        if (r.asked_at && !r.supervisor_at) { return { index: i, wait: true, ask: true }; }
+        if (r.asked_at && r.sign_result === 'NOT OK') { return { index: i, wait: false, repair: true, failed: [list[i].key] }; }
+        if (choose && !r.asked_at) { return { index: i, wait: false, choose: true }; }
+      }
     }
     const failed = failedOf(list, view);
     const out = { index: list.length, wait: false, end: true, failed: failed };
@@ -189,7 +202,7 @@ const ENGINE_FLOOR_RUN = (function () {
   /* flDefects(defects, sectionName) → up to six codes for a section (F4d, part 6: the section's type from its name, 85%); codes with a photo
      first, then table order. Set-up: the test weld codes; leak test: leak, pinhole and root; final: final and a lifted edge */
   const KINDS = [
-    [/incoming/i, [['Incoming']]], [/set-?up/i, [['Weld', ['WLD-LOW', 'WLD-HIGH', 'WLD-BURN']]]],
+    [/incoming/i, [['Incoming']]], [/set-?up/i, [['Set-up'], ['Weld', ['WLD-LOW', 'WLD-HIGH', 'WLD-BURN']]]],   /* 83: the Set-up codes first (SET-OUT) */
     [/leak/i, [['Leak test'], ['Weld', ['WLD-PIN', 'WLD-ROOT']]]], [/paint/i, [['Paint']]], [/insulation/i, [['Insulation']]],
     [/final|handover/i, [['Final'], ['Insulation', ['INS-LIFT']]]], [/fit-?up/i, [['Fit-up'], ['Weld']]], [/marking/i, [['Dimension'], ['Weld']]],
     [/weld/i, [['Weld']]]
@@ -300,17 +313,17 @@ const ENGINE_FLOOR_RUN = (function () {
 
   /* flLine(step, lang) → one language on the screen (F9): Gujarati when the step has a line (the "(draft)" mark is for the Builder, not
      the floor), else English; Hindi shows English until Hindi lines exist */
+  const undraft = t => String(t).replace(/\s*\(draft\)\s*$/i, '').trim();
+  const inLang = (o, en, gu, hi, lang) => { const f = lang === 'gu' ? gu : lang === 'hi' ? hi : null; return f && o[f] && String(o[f]).trim() ? undraft(o[f]) : o[en]; };
   function flLine(step, lang) {
-    if (lang === 'gu' && step.action_gu && String(step.action_gu).trim()) { return String(step.action_gu).replace(/\s*\(draft\)\s*$/i, '').trim(); }
-    return step.action;
+    return inLang(step, 'action', 'action_gu', 'action_hi', lang);   /* build 83: ह shows action_hi when it exists (contract of 83b), else English */
   }
 
   /* flDefectName(defect, lang) → the name under the code on F4d (build 79c2): a Gujarati phone shows name_gu with the "(draft)" mark off
      (the mark is for the Builder, as flLine), else the English name; no code: empty */
   function flDefectName(d, lang) {
     if (!d) { return ''; }
-    if (lang === 'gu' && d.name_gu && String(d.name_gu).trim()) { return String(d.name_gu).replace(/\s*\(draft\)\s*$/i, '').trim(); }
-    return d.name || '';
+    return inLang(d, 'name', 'name_gu', 'name_hi', lang) || '';
   }
 
   /* flQueue(rows) → { send, refused, dropped }: the rows waiting on the phone, in the order they were made (n), the refused ones kept apart;
@@ -500,10 +513,46 @@ const ENGINE_FLOOR_RUN = (function () {
   /* flCheckText(step, lang) → the Check the ? button shows: the Gujarati Check (check_gu, build 80c2) on a Gujarati phone when given, the
      "(draft)" mark off (as flLine), else the English Check */
   function flCheckText(step, lang) {
-    if (lang === 'gu' && step.check_gu && String(step.check_gu).trim()) { return String(step.check_gu).replace(/\s*\(draft\)\s*$/i, '').trim(); }
-    return step.check ? String(step.check) : '';
+    const t = inLang(step, 'check', 'check_gu', 'check_hi', lang);
+    return t ? String(t) : '';
   }
-  return { flValues, flParts, flCheckText, flRestartNext, flRunSteps, flNeeds, flCards, flSteps, flView, flNext, flSkip, flAsks, flRepeat, flRepairs, flSetups, flJudge, flWarnIcons, flDefects, flSummary, flSuper, flCanSign, flRoles, flNewMark, flInstallCase,
+
+  /* ---- build 83 (FROM_UI_CHAT_11DEC part 5) ---- */
+  /* flFailView(step, entry) → { reading, target }: the ✗ screen's reading against its target ("1 bar", "1.5 – 2 bar"; "≥ 5 mm" with only a
+     Min, "≤ 0.5 mm" with only a Max); a plain step or no reading: null; a limit not given: the reading only */
+  function flFailView(step, entry) {
+    const has = x => x !== null && x !== undefined && x !== '';
+    const u = step && step.unit ? ' ' + step.unit : '';
+    const reading = step && step.step_type === 'Reading' && has(entry) ? String(entry) + u : null;
+    let target = null;
+    if (step && step.step_type === 'Reading' && step.limit_status === 'Given') {
+      if (has(step.min) && has(step.max)) { target = step.min + ' – ' + step.max + u; }
+      else if (has(step.min)) { target = '≥ ' + step.min + u; } else if (has(step.max)) { target = '≤ ' + step.max + u; }
+    }
+    return { reading: reading, target: target };
+  }
+  /* flIfFail(step, lang) → the If fail line in the phone's language: if_fail_gu or if_fail_hi when given (the "(draft)" mark off), else the
+     English line; none: empty */
+  function flIfFail(step, lang) {
+    if (!step) { return ''; }
+    const t = inLang(step, 'if_fail', 'if_fail_gu', 'if_fail_hi', lang);
+    return t ? String(t) : '';
+  }
+  /* flDoneFails(list, records) → F6: the steps that were ✗ in the run (a NOT OK, or a hold signed NOT OK; an untick left out), number and
+     code, once each step and code, in step order */
+  function flDoneFails(list, records) {
+    const out = [];
+    list.forEach(function (s) {
+      records.filter(r => r.key === s.key && !r.undone_at && (r.result === 'NOT OK' || r.sign_result === 'NOT OK')).forEach(function (r) {
+        const code = r.defect_code || '';
+        if (!out.some(x => x.step_no === s.step_no && x.code === code)) { out.push({ step_no: s.step_no, code: code }); }
+      });
+    });
+    return out;
+  }
+  /* flCanEdit(person) → the long press ✏ (5.5): only a floor person the database marks sop_edit (an SOP person with edit or approve) */
+  function flCanEdit(person) { return !!(person && person.sop_edit === true); }
+  return { flFailView, flIfFail, flDoneFails, flCanEdit, flValues, flParts, flCheckText, flRestartNext, flRunSteps, flNeeds, flCards, flSteps, flView, flNext, flSkip, flAsks, flRepeat, flRepairs, flSetups, flJudge, flWarnIcons, flDefects, flSummary, flSuper, flCanSign, flRoles, flNewMark, flInstallCase,
     flLine, flDefectName, flDoneView, flTimeShown, flQueue, flCanUndo, flWhyIcon, flPhotoFiles, flPhotoNames, flStepPhoto, flDefectPhoto, flPhotoAsk, flPhotoKeep, flStepPictures, flDrawings, PAUSE_REASONS };
 })();
 if (typeof module !== 'undefined') module.exports = ENGINE_FLOOR_RUN;
