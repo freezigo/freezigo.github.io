@@ -12,6 +12,8 @@
    1.7 (build 80, S5; spec/example_pm_80.md; the standing order of 7 Dec 2026, Vishal's Change of row 211): work_orders closed_why,
    closed_by, closed_at (a work order Cancelled before it started or Stopped after, with the reason), added at the end by the step
    20261210160000_sop_pm_80; section_runs.stop_why takes work_order (the run stopped with its work order).
+   1.9 (build 84; FROM_UI_CHAT_11DEC.md part 6, Vishal 11 Dec 2026 15:55 IST): the tables floor_help and floor_help_log (🙋), step_records taps,
+   section_runs no_helper_by, the pause reason Safety.
    1.8 (build 83; FROM_UI_CHAT_11DEC.md part 5, Vishal 11 Dec 2026 12:38 to 12:45 IST): step_records asked_at and asked_by (🙋 the lead asks
    a Supervisor or QC person to let a NOT OK go ahead; the sign keeps the code: sign_result OK = passed by the supervisor), added at the end
    by the step 20261211130000_sop_floor_83.
@@ -70,10 +72,11 @@ const TYPES_FLOOR = (function () {
     f('setup_from_wo', 'text', false, 'Work order whose machine set-up was used when section 4 is skipped.', 'WO-0001')
   ].concat(STAMP, [
     f('round_keys', 'list_text', false, 'Keys done again in this attempt (after a failed test). Empty on attempt 1.', '["TANK01-2200", "TANK01-2420"]', { since: '1.6' }),
-    f('stop_why', 'text', false, 'Why the run Stopped: repair_limit, or work_order (the Production Manager stopped the work order, 1.7).', 'repair_limit', { since: '1.6' }),
+    f('stop_why', 'text', false, 'Why the run Stopped: repair_limit, work_order (the Production Manager stopped the work order, 1.7), or safety (🛡️, 1.9).', 'repair_limit', { since: '1.6' }),
     f('released_at', 'datetime', false, 'When the supervisor answered the repair-limit call: the section may start again.', '', { since: '1.6' }),
     f('released_by', 'uuid', false, 'Who answered it: ' + PERSON, '', { since: '1.6' }),
-    f('last_repeat', 'text', false, 'Id of the last repeat row taken (a row sent twice is taken once).', 'P01-000140', { since: '1.6' })
+    f('last_repeat', 'text', false, 'Id of the last repeat row taken (a row sent twice is taken once).', 'P01-000140', { since: '1.6' }),
+    f('no_helper_by', 'uuid', false, 'The Supervisor or QC person who let the section start with fewer helpers than it needs: ' + PERSON, '', { since: '1.9' })
   ]) };
 
   tables.run_people = { key: ['run_id', 'person_id', 'joined_at'], fields: [
@@ -86,7 +89,7 @@ const TYPES_FLOOR = (function () {
   tables.pauses = { key: ['pause_id'], fields: [
     f('pause_id', 'text', true, 'Device id + running number.', 'P01-000124'),
     f('run_id', 'text', true, 'Section run.', 'P01-000123'),
-    f('reason', 'set', true, 'No material, Waiting for QC, Machine down, Called away.', 'Waiting for QC', { set: 'pause_reason' }),
+    f('reason', 'set', true, 'No material, Waiting for QC, Machine down, Called away; Safety (1.9: 🛡️ stopped the section).', 'Waiting for QC', { set: 'pause_reason' }),
     f('paused_at', 'datetime', true, 'Pause tap.', '2026-11-20T14:20:00+05:30'),
     f('resumed_at', 'datetime', false, 'Resume tap.', ''),
     f('by', 'uuid', true, 'Who paused: ' + PERSON, '7332f89d-8cd7-4166-adb8-8323bad44ab1')
@@ -118,8 +121,43 @@ const TYPES_FLOOR = (function () {
     f('sign_result', 'text', false, 'OK or NOT OK, signed on a hold by a Supervisor or QC person.', 'OK', { since: '1.6' }),
     f('undone_at', 'datetime', false, 'When the lead unticked it (within one minute of the tick); the record stays and floor_edits keeps the edit.', '', { since: '1.6' }),
     f('asked_at', 'datetime', false, 'When the lead asked a Supervisor or QC person to let this NOT OK go ahead (🙋).', '', { since: '1.8' }),
-    f('asked_by', 'uuid', false, 'Who asked: ' + PERSON, '', { since: '1.8' })
+    f('asked_by', 'uuid', false, 'Who asked: ' + PERSON, '', { since: '1.8' }),
+    f('taps', 'json', false, 'A step with Repeat count over 1: the time of each ✓ (one record for the set).', '["2026-12-12T10:00:05+05:30", "2026-12-12T10:01:40+05:30"]', { since: '1.9' })
   ]) };
+
+  /* 1.9 (build 84; FROM_UI_CHAT_11DEC.md part 6.3, Vishal 11 Dec 2026 15:55 IST): 🙋 a help request and every change of it */
+  tables.floor_help = { key: ['help_id'], fields: [
+    f('help_id', 'text', true, 'Device id + running number.', 'PJE0M-000201', { since: '1.9' }),
+    f('person_id', 'uuid', true, 'Who asked: ' + PERSON, '7332f89d-8cd7-4166-adb8-8323bad44ab1', { since: '1.9' }),
+    f('wo_id', 'text', false, 'Work order.', 'WO-0001', { since: '1.9' }),
+    f('section', 'int', false, 'Section.', '5', { since: '1.9' }),
+    f('run_id', 'text', false, 'Section run.', 'PJE0M-000123', { since: '1.9' }),
+    f('key', 'text', false, 'Step key, when asked on a step.', 'TANK01-1220', { since: '1.9' }),
+    f('reason', 'text', true, 'unclear, tool, material, machine, safety or other.', 'unclear', { since: '1.9' }),
+    f('auto', 'text', false, 'store or supervisor: made by a ✗ whose If fail says "tell the store" or "tell the supervisor".', '', { since: '1.9' }),
+    f('defect_code', 'text', false, 'The code of that ✗.', '', { since: '1.9' }),
+    f('to_role', 'text', true, 'Supervisor, Store, Maintenance or All (safety).', 'Supervisor', { since: '1.9' }),
+    f('photo_file', 'text', false, 'Path of a photo from the photo door.', '', { since: '1.9' }),
+    f('at', 'datetime', true, 'The tap.', '2026-12-12T10:05:00+05:30', { since: '1.9' })
+  ].concat(STAMP.map(x => Object.assign({}, x, { since: '1.9' })), [
+    f('seen_at', 'datetime', false, 'When a person who answers it opened it.', '', { since: '1.9' }),
+    f('seen_by', 'uuid', false, 'Who: ' + PERSON, '', { since: '1.9' }),
+    f('done_at', 'datetime', false, 'When it was marked done.', '', { since: '1.9' }),
+    f('done_by', 'uuid', false, 'Who: ' + PERSON, '', { since: '1.9' }),
+    f('solved', 'bool', false, 'The worker\'s answer to "solved?": true; ✗ reopens it.', '', { since: '1.9' }),
+    f('solved_at', 'datetime', false, 'When.', '', { since: '1.9' }),
+    f('passed_to', 'uuid', false, 'Passed to: ' + PERSON, '', { since: '1.9' }),
+    f('passed_at', 'datetime', false, 'When.', '', { since: '1.9' })
+  ]) };
+  tables.floor_help_log = { key: ['log_id'], fields: [
+    f('log_id', 'text', true, 'Device id + running number of the row that made the change.', 'PJE0M-000205', { since: '1.9' }),
+    f('help_id', 'text', true, 'The request.', 'PJE0M-000201', { since: '1.9' }),
+    f('field', 'text', true, 'seen, done, solved or passed_to.', 'done', { since: '1.9' }),
+    f('old_value', 'text', false, 'Before.', '', { since: '1.9' }),
+    f('new_value', 'text', false, 'After.', '2026-12-12T10:09:00+05:30', { since: '1.9' }),
+    f('by', 'uuid', true, 'Who: ' + PERSON, '', { since: '1.9' }),
+    f('at', 'datetime', true, 'The tap.', '2026-12-12T10:09:00+05:30', { since: '1.9' })
+  ].concat(STAMP.map(x => Object.assign({}, x, { since: '1.9' }))) };
 
   /* 1.6: an edit of a floor record (spec FLOOR RULES: edits keep old value, new value, who, when); the untick of 79b is the first */
   tables.floor_edits = { key: ['edit_id'], fields: [
@@ -168,6 +206,6 @@ const TYPES_FLOOR = (function () {
     f('fixed_in_rev', 'text', false, 'Revision that fixed them.', '')
   ] };
 
-  return { version: '1.8', tables: tables };
+  return { version: '1.9', tables: tables };
 })();
 if (typeof module !== 'undefined') module.exports = TYPES_FLOOR;

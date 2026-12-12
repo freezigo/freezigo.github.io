@@ -288,6 +288,38 @@ const ENGINE_REPORTS = (function () {
 
   /* the Excel sheets: Filters first, then the reports in order; a cell is the row's value in the column's type (a date as YYYY-MM-DD,
      made an Excel date by xlsxBook); "needed" stays text in a number column (xlsxBook writes it as text) */
+  /* build 84 (FROM_UI_CHAT_11DEC 6.5 item 26): rpHelp(H, F) → the help requests per step and reason (most first), the steps with "not clear"
+     requests ("Steps to make clearer", for Divyal) and the requests per 100 steps per person. H: the answer of sop_report_help (help rows,
+     steps done per person). The page filters Section and Person apply here; From, To, SOP, Serial and the ticks in the database. */
+  const HELP_COLS = [{ key: 'sop_id', name: 'SOP', type: 'text' }, { key: 'section', name: 'Section', type: 'number' }, { key: 'step_no', name: 'Step', type: 'text' },
+    { key: 'line', name: 'Step line', type: 'text' }, { key: 'reason', name: 'Reason', type: 'text' }, { key: 'requests', name: 'Requests', type: 'number', total: true }];
+  const CLEAR_COLS = [{ key: 'sop_id', name: 'SOP', type: 'text' }, { key: 'step_no', name: 'Step', type: 'text' }, { key: 'line', name: 'Step line', type: 'text' },
+    { key: 'requests', name: 'Not clear requests', type: 'number', total: true }];
+  const PER_COLS = [{ key: 'person', name: 'Person', type: 'text' }, { key: 'requests', name: 'Help requests', type: 'number', total: true },
+    { key: 'steps', name: 'Steps done', type: 'number', total: true }, { key: 'per_100', name: 'Per 100 steps', type: 'number' }];
+  const REASON_WORDS = { unclear: 'Not clear', tool: 'Tool', material: 'Material', machine: 'Machine', safety: 'Safety', other: 'Other' };
+  function rpHelp(H, F) {
+    F = F || {};
+    const all = ((H && H.help) || []).filter(q => (!has(F.section) || Number(q.section) === Number(F.section)) && (!F.person || q.person === F.person));
+    const by = {}, order = [];
+    all.forEach(function (q) {
+      const k = [q.sop_id || '', q.section || '', q.step_no || '', q.reason].join('|');
+      if (!by[k]) { by[k] = { sop_id: q.sop_id || '', section: has(q.section) ? Number(q.section) : null, step_no: q.step_no || '', line: q.line || '', reason: REASON_WORDS[q.reason] || q.reason, requests: 0 }; order.push(k); }
+      by[k].requests++;
+    });
+    const rows = order.map(k => by[k]).sort((a, b) => b.requests - a.requests || String(a.sop_id).localeCompare(String(b.sop_id)) || (a.section || 0) - (b.section || 0) || String(a.step_no).localeCompare(String(b.step_no), undefined, { numeric: true }));
+    const cl = {}, co = [];
+    all.filter(q => q.reason === 'unclear' && q.step_no).forEach(function (q) { const k = q.sop_id + '|' + q.step_no; if (!cl[k]) { cl[k] = { sop_id: q.sop_id, step_no: q.step_no, line: q.line || '', requests: 0 }; co.push(k); } cl[k].requests++; });
+    const clear = co.map(k => cl[k]).sort((a, b) => b.requests - a.requests || String(a.step_no).localeCompare(String(b.step_no), undefined, { numeric: true }));
+    const people = {};
+    all.forEach(q => { const n = q.person || '?'; people[n] = people[n] || { person: n, requests: 0, steps: 0 }; people[n].requests++; });
+    ((H && H.steps) || []).filter(s => !F.person || s.person === F.person).forEach(s => { const n = s.person || '?'; people[n] = people[n] || { person: n, requests: 0, steps: 0 }; people[n].steps += Number(s.steps) || 0; });
+    const per = Object.keys(people).sort().map(n => Object.assign(people[n], { per_100: people[n].steps ? Math.round(people[n].requests * 1000 / people[n].steps) / 10 : null }));
+    const sum = (list, k) => list.reduce((a, r) => a + (Number(r[k]) || 0), 0);
+    return { cols: HELP_COLS, rows: rows, total: { requests: sum(rows, 'requests') }, line: all.length + ' help request' + (all.length === 1 ? '' : 's') + (F.from || F.to ? ' from ' + (F.from || '…') + ' to ' + (F.to || '…') : ''),
+      clear: { cols: CLEAR_COLS, rows: clear, total: { requests: sum(clear, 'requests') }, line: 'Steps to make clearer (not clear requests), for Divyal' },
+      per100: { cols: PER_COLS, rows: per, total: { requests: sum(per, 'requests'), steps: sum(per, 'steps') }, line: 'Help requests per 100 steps per person' } };
+  }
   function rpBook(D, F, now, meta) {
     F = F || {}; meta = meta || {};
     const see = !!D.see_time;
@@ -305,9 +337,13 @@ const ENGINE_REPORTS = (function () {
     out.push(sheet('Yield', 'tYield', Y.yield));
     out.push(sheet('Defects', 'tDefects', Y.defects));
     if (L && see) { out.push(sheet('Plan vs actual', 'tPlanActual', L)); }
+    if (D.help) {   /* 84 (item 26): the Help sheets, each a named table */
+      const Hh = rpHelp(D.help, F);
+      out.push(sheet('Help', 'tHelp', Hh), sheet('Steps to make clearer', 'tClearer', Hh.clear), sheet('Help per person', 'tHelpPeople', Hh.per100));
+    }
     return out;
   }
 
-  return { rpRunTimes, rpFirstPass, rpFilter, rpSections, rpPeople, rpSerials, rpYield, rpPlan, rpBook };
+  return { rpRunTimes, rpFirstPass, rpFilter, rpSections, rpPeople, rpSerials, rpYield, rpPlan, rpBook, rpHelp };
 })();
 if (typeof module !== 'undefined') module.exports = ENGINE_REPORTS;

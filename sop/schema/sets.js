@@ -22,7 +22,7 @@ const SETS = {
   wo_status: ['Released', 'In progress', 'Stopped', 'Done', 'Cancelled'],
   run_status: ['Running', 'Paused', 'Finished', 'Stopped', 'On hold'],   /* On hold: floor contract 1.5 (build 79), the lead's Hold started */
   pause_reason: ['No material', 'Waiting for QC', 'Machine down',
-    'Called away'],
+    'Called away', 'Safety'],   /* Safety: floor contract 1.9 (build 84), 🛡️ stops the section until a Supervisor or QC person releases it */
   result: ['OK', 'NOT OK', 'RECORDED', 'LIMIT NEEDED', 'NUMBER ONLY', 'HOLD', 'SKIPPED'],   /* HOLD: a hold step's record on the floor (build 79) */
   training_status: ['Trained', 'In training', 'Expired'],
   note_chart: ['sections', 'steps'],

@@ -166,7 +166,7 @@
     const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     const nice = d => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d || '')); return m ? Number(m[3]) + ' ' + MON[Number(m[2]) - 1] + ' ' + m[1] : String(d || ''); };
     const KINDS = [['sections', 'Time per section', false], ['people', 'Time per person', true], ['serials', 'Labour per serial', false], ['yield', 'Quality: first-pass yield and defects', false],
-      ['plan', 'Standard vs actual', true]];
+      ['plan', 'Standard vs actual', true], ['help', 'Help requests', false]];   /* 84 (items 20 and 26): the 🙋 requests */
     const st = { kind: 'sections', data: {}, read_at: '', f: null };
     function filters() {
       if (!st.f) { const d = today(); st.f = { from: d.slice(0, 8) + '01', to: d, sop: '', serial: '', section: '', person: '', test: false, cancelled: false, stopped: false }; }
@@ -182,6 +182,7 @@
       const got = await Promise.all(list.map(k => rpc('sop_report_' + k, { p: dbF() })));
       st.data = {};
       list.forEach((k, i) => { st.data[k] = got[i]; });
+      try { st.data.help = await rpc('sop_report_help', { p: dbF() }); } catch (e) { st.data.help = null; }   /* 84: before the step of 84 the Help tab says so */
       const n = new Intl.DateTimeFormat('en-GB', { timeZone: CONFIG.timezone || 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date());
       st.read_at = n;
       S.rep = st;
@@ -220,6 +221,17 @@
         return '<h3>First-pass yield</h3>' + table(y.yield, 'rp-yield') + '<h3>Defects</h3>' + table(x.defects, 'rp-defects');
       }
       if (k === 'plan') { const p = R.rpPlan(d.plan, f, d.plan.now); return p ? table(p, 'rp-plan') : ''; }
+      if (k === 'help') {   /* 84: per step and reason, the steps to make clearer, per 100 steps per person, then every request (minutes only with See time) */
+        if (!d.help) { return '<p class="muted">The help requests come with the database step of build 84.</p>'; }
+        const h = R.rpHelp(d.help, f), see0 = !!d.help.see_time;
+        const ALL = [{ key: 'day', name: 'Day', type: 'date' }, { key: 'serial', name: 'Serial', type: 'text' }, { key: 'section', name: 'Section', type: 'number' }, { key: 'step_no', name: 'Step', type: 'text' },
+          { key: 'reason', name: 'Reason', type: 'text' }, { key: 'person', name: 'Person', type: 'text' }, { key: 'state', name: 'State', type: 'text' }].concat(see0 ? [{ key: 'done_min', name: 'Minutes to done', type: 'number' }] : []);
+        const rows = (d.help.help || []).filter(q => (f.section === null || Number(q.section) === f.section) && (!f.person || q.person === f.person))
+          .map(q => Object.assign({}, q, { reason: ({ unclear: 'Not clear', tool: 'Tool', material: 'Material', machine: 'Machine', safety: 'Safety', other: 'Other' })[q.reason] || q.reason,
+            state: q.solved ? 'solved' : q.done ? 'done' : q.seen ? 'seen' : 'open' }));
+        return '<h3>Help per step and reason</h3>' + table(h, 'rp-help') + '<h3>Steps to make clearer</h3>' + table(h.clear, 'rp-clearer') +
+          '<h3>Help per 100 steps per person</h3>' + table(h.per100, 'rp-help-people') + '<h3>All requests</h3>' + table({ cols: ALL, rows: rows, total: { state: '', day: '' }, line: rows.length + (rows.length === 1 ? ' request' : ' requests') }, 'rp-help-all');
+      }
       return '';
     }
     function choices() {
@@ -256,7 +268,7 @@
     }
     function excel() {
       const d = st.data;
-      const all = Object.assign({}, d.sections, { defects: (d.yield && d.yield.defects) || [] });
+      const all = Object.assign({}, d.sections, { defects: (d.yield && d.yield.defects) || [], help: d.help || undefined });
       const f = enF();
       const at = new Intl.DateTimeFormat('en-CA', { timeZone: CONFIG.timezone || 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date()).replace(',', '');
       const bytes = ENGINE_XLSX.xlsxBook(R.rpBook(all, f, all.now, { made_by: S.me.name, made_at: at, build: CONFIG.builder_build }));

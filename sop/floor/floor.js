@@ -26,7 +26,7 @@
   const E = ENGINE_FLOOR_RUN;
   const O = CONFIG.online;
   const K = { token: 'fz.floor.token', person: 'fz.floor.person', lang: 'fz.floor.lang', dev: 'fz.floor.device', n: 'fz.floor.n', queue: 'fz.floor.queue',
-    jobs: 'fz.floor.jobs', people: 'fz.floor.people', pics: 'fz.floor.pics' };
+    jobs: 'fz.floor.jobs', people: 'fz.floor.people', pics: 'fz.floor.pics', taps: 'fz.floor.taps', ticks: 'fz.floor.ticks', waits: 'fz.floor.waits', heard: 'fz.floor.heard' };
   const WORDS = {
     start: { en: 'Start', gu: 'શરૂ કરો', hi: 'शुरू करें' }, finish: { en: 'Finish', gu: 'પૂરું કરો', hi: 'पूरा करें' },
     hold: { en: 'Hold started', gu: 'હોલ્ડ શરૂ', hi: 'होल्ड शुरू' }, serial: { en: 'Serial', gu: 'સીરીયલ', hi: 'सीरियल' },
@@ -34,13 +34,36 @@
     yes: { en: 'YES', gu: 'હા', hi: 'हाँ' }, no: { en: 'NO', gu: 'ના', hi: 'नहीं' },
     'No material': { en: 'No material', gu: 'મટીરીયલ નથી', hi: 'मटीरियल नहीं' }, 'Waiting for QC': { en: 'Waiting for QC', gu: 'QC ની રાહ', hi: 'QC का इंतज़ार' },
     'Machine down': { en: 'Machine down', gu: 'મશીન બંધ', hi: 'मशीन बंद' }, 'Called away': { en: 'Called away', gu: 'બીજે બોલાવ્યા', hi: 'कहीं और बुलाया' },
-    next: { en: 'Next job', gu: 'આગળનું કામ', hi: 'अगला काम' }   /* 83: drafts, Divyal checks (guesses doc) */
+    next: { en: 'Next job', gu: 'આગળનું કામ', hi: 'अगला काम' },   /* 83: drafts, Divyal checks (guesses doc) */
+    /* 84 (FROM_UI_CHAT_11DEC part 6, item 11 and 17 to 19): one word under each icon; drafts, Divyal checks (guesses doc) */
+    help: { en: 'Help', gu: 'મદદ', hi: 'मदद' }, pause: { en: 'Pause', gu: 'રોકો', hi: 'रोकें' }, tools: { en: 'Tools', gu: 'સાધનો', hi: 'औज़ार' },
+    drawing: { en: 'Drawing', gu: 'ડ્રોઇંગ', hi: 'ड्रॉइंग' }, sign: { en: 'Sign', gu: 'સહી', hi: 'साइन' }, skip: { en: 'Skip', gu: 'છોડો', hi: 'छोड़ें' },
+    again: { en: 'Again', gu: 'ફરી', hi: 'फिर से' }, waiting: { en: 'Waiting', gu: 'બાકી', hi: 'बाकी' }, refused: { en: 'Stuck', gu: 'અટક્યું', hi: 'अटका' },
+    callsup: { en: 'Call supervisor', gu: 'સુપરવાઇઝરને બોલાવો', hi: 'सुपरवाइज़र को बुलाएँ' }, nowork: { en: 'No work now', gu: 'હમણાં કામ નથી', hi: 'अभी काम नहीं' },
+    unclear: { en: 'Not clear', gu: 'સમજાતું નથી', hi: 'समझ नहीं आया' }, tool: { en: 'Tool', gu: 'સાધન', hi: 'औज़ार' }, material: { en: 'Material', gu: 'મટીરીયલ', hi: 'मटीरियल' },
+    machine: { en: 'Machine', gu: 'મશીન', hi: 'मशीन' }, safety: { en: 'Safety', gu: 'સલામતી', hi: 'सुरक्षा' }, other: { en: 'Other', gu: 'બીજું', hi: 'अन्य' },
+    saved: { en: 'Saved here', gu: 'અહીં સાચવ્યું', hi: 'यहाँ रखा' }, sent: { en: 'Sent', gu: 'મોકલ્યું', hi: 'भेजा' }, seen: { en: 'Seen', gu: 'જોયું', hi: 'देखा' },
+    done: { en: 'Done', gu: 'થઈ ગયું', hi: 'हो गया' }, solved: { en: 'Solved?', gu: 'ઉકેલાયું?', hi: 'हल हुआ?' }, nohelper: { en: 'No helper today', gu: 'આજે હેલ્પર નથી', hi: 'आज हेल्पर नहीं' },
+    pass: { en: 'Pass to', gu: 'આને આપો', hi: 'इसे दें' }, start_timer: { en: 'Start', gu: 'શરૂ', hi: 'शुरू' }, list: { en: 'Steps', gu: 'સ્ટેપ', hi: 'स्टेप' },
+    Safety: { en: 'Safety', gu: 'સલામતી', hi: 'सुरक्षा' },
+    goggles: { en: 'Goggles', gu: 'ગોગલ્સ', hi: 'चश्मा' }, gloves: { en: 'Gloves', gu: 'મોજા', hi: 'दस्ताने' }, shoes: { en: 'Safety shoes', gu: 'સેફ્ટી શૂઝ', hi: 'सेफ्टी जूते' },
+    sleeves: { en: 'Full sleeves', gu: 'આખી બાંય', hi: 'पूरी बाँह' }, chain: { en: 'Chain', gu: 'સાંકળ', hi: 'चेन' }, mask: { en: 'Mask', gu: 'માસ્ક', hi: 'मास्क' },
+    ear: { en: 'Ear plugs', gu: 'કાનના પ્લગ', hi: 'कान के प्लग' }, ppe: { en: 'Safety', gu: 'સલામતી', hi: 'सुरक्षा' }
   };
+  /* 84 (item 16): one word under each refusal icon of the red cloud (drafts) */
+  const WHY_WORD = { hold: 'waiting', run_paused: 'pause', run_stopped: 'refused', stopped: 'refused', needs: 'waiting', role: 'refused', not_yours: 'refused', taken: 'refused',
+    defect_code: 'refused', photo: 'refused', sign_in: 'refused', steps_open: 'waiting', asked: 'waiting' };
   /* 83 (5.4): the three tiles of the top bar, Vishal 12:41 IST "not gu but ga, ha, e" */
   const LANG_TILES = [['gu', 'ગ'], ['hi', 'ह'], ['en', 'E']];
   const langTiles = () => '<span class="langtiles">' + LANG_TILES.map(l => '<button class="langtile' + (S.lang === l[0] ? ' on' : '') + '" data-act="lang" data-k="' + l[0] + '">' + l[1] + '</button>').join('') + '</span>';
   const WARN_ICON = { goggles: '🥽', fire: '🔥', fumes: '💨', cylinder: '🧯', lifting: '👥', wet: '💧', warning: '⚠️' };
-  const PPE_ICON = [[/goggle|glass|eye/i, '🥽'], [/glove/i, '🧤'], [/shoe|boot/i, '🥾'], [/sleeve|apron|cloth/i, '🥼'], [/chain|cylinder/i, '⛓️'], [/mask|respirat/i, '😷'], [/ear/i, '🎧']];
+  const PPE_ICON = [[/goggle|glass|eye/i, '🥽', 'goggles'], [/glove/i, '🧤', 'gloves'], [/shoe|boot/i, '🥾', 'shoes'], [/sleeve|apron|cloth/i, '🥼', 'sleeves'], [/chain|cylinder/i, '⛓️', 'chain'], [/mask|respirat/i, '😷', 'mask'], [/ear/i, '🎧', 'ear']];
+  /* 84: an icon button with its one word under it (item 11) */
+  const lab = (act, icon, word, cls, extra) => '<button class="icon-btn lab' + (cls ? ' ' + cls : '') + '" data-act="' + act + '"' + (extra || '') + '><span class="ic">' + icon + '</span><small>' + esc(w(word)) + '</small></button>';
+  /* a text in the phone's language: <field>_gu / <field>_hi when given ("(draft)" off), else English */
+  const tx = (o, f) => { const v = o && S.lang !== 'en' ? o[f + '_' + S.lang] : null; return v && String(v).trim() ? String(v).replace(/\s*\(draft\)\s*$/i, '') : ((o && o[f]) || ''); };
+  /* the step number in its own chip (part 6.9: "6.5 3 થી 4" read as 6.53) */
+  const chip = no => '<span class="num chip">' + esc(no) + '</span>';
 
   /* ---- the phone's store ---- */
   const ls = {
@@ -72,7 +95,8 @@
     token: ls.get(K.token, null), person: ls.get(K.person, null), lang: ls.get(K.lang, 'gu'), jobs: ls.get(K.jobs, null), queue: ls.get(K.queue, []),
     people: ls.get(K.people, []), screen: 'jobs', pick: null, pin: '', pinBad: false, wo: null, section: null, run: null, crewPick: [], entry: '', slip: false,
     flash: null, defect: null, shot: null, shotUrl: null, noPhotoOk: false, overlay: null, syncing: false, online: true, summary: null, sign: null,
-    kept: ls.get(K.pics, { have: {}, missing: {} }), picUrl: {}, picBusy: false, photoName: null
+    kept: ls.get(K.pics, { have: {}, missing: {} }), picUrl: {}, picBusy: false, photoName: null,
+    taps: ls.get(K.taps, {}), ticks: ls.get(K.ticks, {}), waits: ls.get(K.waits, {}), heard: ls.get(K.heard, []), noHelperBy: null, helpPick: null, checkOpen: false
   };
   const w = k => (WORDS[k] && (WORDS[k][S.lang] || WORDS[k].en)) || k;
   const esc = t => String(t === null || t === undefined ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -152,6 +176,7 @@
     const crew = J.crew.map(c => Object.assign({}, c));
     const pauses = (J.pauses || []).map(p => Object.assign({}, p));
     const holds = (J.holds || []).slice(), calls = (J.calls || []).slice();
+    const help = (J.help || []).map(h => Object.assign({}, h));
     const me = S.person && S.person.id;
     const Q = E.flQueue(S.queue);
     for (const q of Q.sent.concat(Q.send).sort((a, b) => a.n - b.n)) {   /* a refused row is no record (79b, FLOOR_TRY_10DEC finding 1); a sent one is until My jobs has it */
@@ -195,6 +220,18 @@
         else if (!crew.some(x => x.run_id === q.run_id && x.person_id === q.person_id && x.joined_at === q.joined_at)) { crew.push({ run_id: q.run_id, person_id: q.person_id, joined_at: q.joined_at, left_at: null }); }
       } else if (q.kind === 'finish') {
         const r = runs.find(x => x.run_id === q.run_id); if (r) { r.status = 'Finished'; r.finished_at = q.at; }
+      } else if (q.kind === 'help') {   /* 84: ☁ saved here until the server has it; 🛡️ stops the section at once on this phone */
+        if (!help.some(h => h.help_id === q.id) && !(q.note === 'open_already')) {
+          help.push({ help_id: q.id, person_id: me, wo_id: q.wo_id, section: q.section, run_id: q.run_id, key: q.key, reason: q.reason, at: q.at, local: !q.sent });
+          const r = q.reason === 'safety' && runs.find(x => x.run_id === q.run_id);
+          if (r && r.status !== 'Finished') { r.status = 'Stopped'; r.stop_why = 'safety'; }
+        }
+      } else if (q.kind === 'help_seen' || q.kind === 'help_done' || q.kind === 'help_solved' || q.kind === 'help_pass') {
+        const h = help.find(x => x.help_id === q.help_id);
+        if (h && q.kind === 'help_seen') { h.seen_at = h.seen_at || q.at; }
+        if (h && q.kind === 'help_done') { h.done_at = h.done_at || q.at; const r = h.reason === 'safety' && runs.find(x => x.run_id === h.run_id && x.stop_why === 'safety'); if (r) { r.status = 'Running'; r.stop_why = null; } }
+        if (h && q.kind === 'help_pass') { h.passed_to = q.person_id; }
+        if (h && q.kind === 'help_solved') { if (q.solved) { h.solved = true; } else { h.done_at = null; } }
       }
     }
     runs.forEach(function (r) {
@@ -202,7 +239,7 @@
       const n = wo ? E.flView(E.flRunSteps(E.flSteps(wo.plan.steps, r.section), r), records.filter(x => x.run_id === r.run_id), r).filter(Boolean).length : records.filter(x => x.run_id === r.run_id).length;
       if (r.local || records.some(x => x.local && x.run_id === r.run_id) || n > (r.done || 0)) { r.done = n; }
     });
-    return { J: J, runs: runs, records: records, crew: crew, pauses: pauses, holds: holds, calls: calls };
+    return { J: J, runs: runs, records: records, crew: crew, pauses: pauses, holds: holds, calls: calls, help: help };
   }
   const woOf = id => ((S.jobs && S.jobs.work_orders) || []).find(x => x.wo_id === id);
   const secOf = (wo, n) => wo.plan.sections.find(s => s.section === n) || { section: n, name: '' };
@@ -254,11 +291,28 @@
   const app = document.getElementById('app');
   function cloud() {
     const q = S.queue, bad = E.flQueue(q).refused.length > 0, wait = q.some(r => !r.refused) || !S.online;
-    return '<span class="cloud ' + (bad ? 'bad' : wait ? 'wait' : 'none') + '"' + (bad ? ' data-act="refused"' : '') + ' title="">☁</span>';
+    /* 84 (item 11): a word under ☁ only when rows wait or were refused */
+    return '<span class="cloud ' + (bad ? 'bad' : wait ? 'wait' : 'none') + '"' + (bad ? ' data-act="refused"' : '') + ' title="">☁' + (bad || wait ? '<small>' + esc(w(bad ? 'refused' : 'waiting')) + '</small>' : '') + '</span>';
   }
-  function top(back, backAct) {
+  /* 84 (item 17): 🙋 Help with its word in the top bar of My jobs, the step, pause and ✗ screens (in place of 🔔); the tiles ગ ह E on every
+     screen (5.4: the name gives way, never the tiles) */
+  function top(back, backAct, noHelp) {
     return '<div class="top">' + (back ? '<button class="icon-btn" data-act="' + (backAct || 'home') + '">‹</button>' : '') + '<span class="me">' + esc(S.person ? S.person.name : '') + '</span>' +
-      langTiles() + cloud() + (back ? '' : '<button class="icon-btn" data-act="bell">🔔</button><button class="icon-btn" data-act="settings">⚙</button>') + '</div>';
+      langTiles() + cloud() + (noHelp ? '' : lab('help', '🙋', 'help', 'helpbtn')) + (back ? '' : '<button class="icon-btn" data-act="settings">⚙</button>') + '</div>' +
+      (S.token && S.jobs ? myHelp(view()) : '');   /* 84 (item 19): my open requests and their state under the top bar of every screen */
+  }
+  /* 84 (item 19): my open requests, each with its state: ☁ saved here, 📨 sent, 👀 seen, ✓ done ("solved?" ✓ ✗) */
+  const STATE_ICON = { saved: '☁', sent: '📨', seen: '👀', done: '✓' };
+  const reasonIcon = r => (E.HELP_REASONS.find(x => x[0] === r) || ['', '📝'])[1];
+  function myHelp(v) {
+    const me = S.person && S.person.id;
+    const mine = v.help.filter(h => h.person_id === me && !h.solved);
+    if (!mine.length) { return ''; }
+    return '<div class="myhelp">' + mine.map(function (h) {
+      const st = E.flHelpState(h);
+      return '<div class="hreq ' + st + (h.reason === 'safety' ? ' safety' : '') + '"><span class="ic">' + reasonIcon(h.reason) + '</span><span class="st">' + STATE_ICON[st] + '<small>' + esc(w(st)) + '</small></span>' +
+        (st === 'done' ? '<span class="solve"><small>' + esc(w('solved')) + '</small><button class="no" data-act="help-solved" data-id="' + esc(h.help_id) + '" data-k="0">✗</button><button class="yes" data-act="help-solved" data-id="' + esc(h.help_id) + '" data-k="1">✓</button></span>' : '') + '</div>';
+    }).join('') + '</div>';
   }
   function drawSignIn() {
     const last = ls.get(K.person, null);
@@ -287,15 +341,40 @@
         '<span class="pic">' + icon + '</span><span><div class="serial">' + esc(x.serial || '') + '</div><div class="sec">' + (x.section || '') + ' · ' + esc(secName(s)) + '</div></span>' +
         '<span class="state">' + sub + '</span></button>';
     }).join('\u0001') : '';
+    /* 84 (item 20): the open help requests on top of the list (🛡️ first, red; then oldest first; no minutes) */
+    const inbox = E.flHelpInbox(v.help, S.person && S.person.id, E.flRoles(S.person)).map(function (id) {
+      const h = v.help.find(x => x.help_id === id), wo = woOf(h.wo_id), st = wo && h.key ? stepNo(wo, h.key) : '';
+      return '<button class="card help' + (h.reason === 'safety' ? ' safety' : '') + '" data-act="inbox" data-id="' + esc(id) + '"><span class="pic">' + reasonIcon(h.reason) + '</span><span><div class="serial">' +
+        esc(wo ? wo.serial : '') + '</div><div class="sec">' + esc(nameOf(h.person_id)) + (h.section ? ' · ' + h.section : '') + (st ? ' · ' + esc(st) : '') + '</div></span><span class="state">' +
+        (h.seen_at ? '👀' : '🙋') + '</span></button>';
+    });
+    if (inbox.length) { ring(inbox.length ? E.flHelpInbox(v.help, S.person && S.person.id, E.flRoles(S.person)) : []); }
     /* 82b (0t12): the cards stack from the bottom up: the first of the list (the running section, then the holds and calls) lowest */
-    const body = (cards.length || sup) ? '<div class="grow"></div>' + (sup + '\u0001' + cards.map(function (c) {
+    const body = (cards.length || sup || inbox.length) ? '<div class="grow"></div>' + (sup + '\u0001' + cards.map(function (c) {
       const wo = woOf(c.wo_id), s = secOf(wo, c.section);
       const icon = c.state === 'running' ? '▶' : c.state === 'hold' ? '⏳' : c.state === 'paused' ? '⏸' : c.state === 'stopped' ? '🛑' : '✓';
       return '<button class="card ' + c.state + '" data-act="card" data-wo="' + esc(c.wo_id) + '" data-sec="' + c.section + '" data-run="' + esc(c.run_id || '') + '">' +
         '<span class="pic">' + cardPic(wo) + '</span><span><div class="serial">' + esc(c.serial || '') + '</div><div class="sec">' + c.section + ' · ' + esc(secName(s)) + '</div></span>' +
         '<span class="state">' + icon + (c.state !== 'ready' ? '<div class="count">' + c.done + ' / ' + c.of + '</div>' : '') + '</span></button>';
-    }).join('\u0001')).split('\u0001').filter(Boolean).reverse().join('') : '<div class="empty">⏳</div>';
+    }).join('\u0001')).split('\u0001').filter(Boolean).reverse().join('') + inbox.join('') :
+      /* 84 (item 15): no cards: the words for "No work now" and 🙋, in place of ⏳ */
+      '<div class="grow"></div><div class="nowork">' + esc(w('nowork')) + '</div><div class="bottom"><button class="main helpmain" data-act="help">🙋 ' + esc(w('help')) + '</button></div>';
     return top(false) + body;
+  }
+  /* 84 (item 20): sound and vibration while the app is open, once per new request */
+  function ring(ids) {
+    const fresh = ids.filter(id => S.heard.indexOf(id) < 0);
+    if (!fresh.length) { return; }
+    S.heard = S.heard.concat(fresh).slice(-200); ls.set(K.heard, S.heard);
+    beep();
+  }
+  function beep() {
+    try { if (navigator.vibrate) { navigator.vibrate([300, 150, 300]); } } catch (e) { /* none */ }
+    try {
+      const A = window.AudioContext || window.webkitAudioContext; if (!A) { return; }
+      const a = new A(), o = a.createOscillator(), g = a.createGain(); o.frequency.value = 880; g.gain.value = 0.2; o.connect(g); g.connect(a.destination);
+      o.start(); o.stop(a.currentTime + 0.6);
+    } catch (e) { /* no sound */ }
   }
   /* build 82: one person, several roles (engine flRoles) */
   const isSuper = () => !!S.person && E.flRoles(S.person).some(r => r === 'Supervisor' || r === 'QC');
@@ -303,14 +382,20 @@
   const stepCounts = function (x) { const o = {}; x.plan.steps.forEach(s => { o[s.section] = (o[s.section] || 0) + 1; }); return o; };
   function drawStart() {
     const wo = woOf(S.wo), s = secOf(wo, S.section);
-    const ppe = (wo.plan.safety || []).map(a => { const m = PPE_ICON.find(p => p[0].test(a.item)); return '<span>' + (m ? m[1] : '🦺') + '</span>'; }).join('');
+    /* 84 (item 16): a word under each PPE icon (drafts); no confirm button (item 13 refused) */
+    const ppe = (wo.plan.safety || []).map(a => { const m = PPE_ICON.find(p => p[0].test(a.item)); return '<span class="ppei"><span>' + (m ? m[1] : '🦺') + '</span><small>' + esc(w(m ? m[2] : 'ppe')) + '</small></span>'; }).join('');
     const me = S.person.id;
     const others = (S.jobs.people || []).filter(p => p.id !== me);
+    /* 84 (item 14): the helpers the section needs (👤 each); Start stays grey until that many are picked, or a Supervisor or QC person
+       lets it go with fewer ("no helper today", his PIN on this phone) */
+    const need = E.flHelpers(s), picked = S.crewPick.length, ready = picked >= need || !!S.noHelperBy;
+    const needRow = need ? '<div class="need">' + Array.from({ length: need }, (x, i) => '<span class="' + (i < picked ? 'in' : '') + '">👤</span>').join('<b>+</b>') +
+      (picked < need ? (S.noHelperBy ? '<span class="ok">✓ ' + esc(nameOf(S.noHelperBy)) + '</span>' : '<button class="nohelp" data-act="no-helper">' + esc(w('nohelper')) + '</button>') : '') + '</div>' : '';
     return top(true) + '<div class="head"><span class="pic">' + cardPic(wo) + '</span><span><div class="serial">' + esc(wo.serial || '') + '</div><div class="sec">' + s.section + ' · ' + esc(secName(s)) + '</div></span></div>' +
-      '<div class="ppe">' + ppe + '<span data-act="tools">🧰</span>' + (E.flDrawings(wo.plan).some(x => picOf(x)) ? '<span data-act="drawings">📐</span>' : '') + '</div>' +
-      '<div class="grow"></div><div class="crew"><button class="person in">' + esc(S.person.name) + '</button>' +
+      '<div class="ppe">' + ppe + lab('tools', '🧰', 'tools') + (E.flDrawings(wo.plan).some(x => picOf(x)) ? lab('drawings', '📐', 'drawing') : '') + '</div>' +
+      '<div class="grow"></div>' + needRow + '<div class="crew"><button class="person in">' + esc(S.person.name) + '</button>' +
       others.map(p => '<button class="person' + (S.crewPick.indexOf(p.id) >= 0 ? ' in' : '') + '" data-act="crew" data-id="' + esc(p.id) + '">' + esc(p.name) + '</button>').join('') + '</div>' +
-      '<div class="bottom"><button class="main go" data-act="start">▶ ' + esc(w('start')) + '</button></div>';
+      '<div class="bottom"><button class="main go" data-act="start"' + (ready ? '' : ' disabled') + '>▶ ' + esc(w('start')) + '</button></div>';
   }
   function current() {
     const v = view(), wo = woOf(S.wo);
@@ -326,78 +411,135 @@
     const crew = helpersOf(c.v, S.run);
     const helpers = crew.length ? '<div class="helpers">' + crew.map(h => '<button class="' + (h.in ? '' : 'out') + '" data-act="helper" data-id="' + esc(h.id) + '">' + esc(nameOf(h.id)) + '</button>').join('') + '</div>' : '';
     const canPause = c.run.status === 'Running' || c.run.status === 'On hold';
-    const bar = '<div class="bar"><button class="of" data-act="steps">' + Math.min(at + 1, c.list.length) + ' / ' + c.list.length + '</button><span class="num">' + esc(c.wo.serial || '') + '</span>' +
+    /* 84 (items 12 and 16): "3 / 12" with a thin progress bar; the serial big with the card photo on every step screen */
+    const done = Math.min(at, c.list.length), pct = c.list.length ? Math.round(done * 100 / c.list.length) : 0;
+    const bar = '<div class="bar"><button class="of" data-act="steps">' + Math.min(at + 1, c.list.length) + ' / ' + c.list.length + '<span class="prog"><i style="width:' + pct + '%"></i></span></button>' +
+      '<span class="serialbar"><span class="pic">' + cardPic(c.wo) + '</span><span class="num">' + esc(c.wo.serial || '') + '</span></span>' +
       (c.run.attempt > 1 ? '<span class="num">🔁 ' + (c.run.attempt - 1) + '</span>' : '') + '</div>';
-    /* 82b (0t12): ⏸ moves down beside ✗ (used every pause), in the bottom row of each step screen */
-    const pz = canPause ? '<button class="icon-btn pause" data-act="pause">⏸</button>' : '';
+    /* 82b (0t12): ⏸ moves down beside ✗ (used every pause), in the bottom row of each step screen; 84: its word under it */
+    const pz = canPause ? lab('pause', '⏸', 'pause', 'pause') : '';
     if (c.run.status === 'Paused') {
       const p = c.v.pauses.filter(x => x.run_id === S.run && !x.resumed_at).pop();
       const ic = p ? (E.PAUSE_REASONS.find(x => x[0] === p.reason) || ['', '⏸'])[1] : '⏸';
       return top(true) + '<div class="paused"><div class="big">⏸</div><div class="why">' + ic + ' ' + esc(p ? w(p.reason) : '') + '</div></div>' +
         '<div class="bottom"><button class="main go" data-act="resume">▶</button></div>';
     }
-    if (c.run.status === 'Stopped') {
-      return top(true) + bar + '<div class="paused stop"><div class="big">🛑</div><div class="why">🔔 ' + esc(c.wo.serial || '') + ' · ' + S.section + '</div></div>';
+    if (c.run.status === 'Stopped') {   /* 84: 🛡️ a safety stop waits for a Supervisor or QC person; the repair limit as 79b */
+      const safe = c.run.stop_why === 'safety';
+      return top(true) + bar + '<div class="paused stop"><div class="big">' + (safe ? '🛡️' : '🛑') + '</div><div class="why">' + (safe ? '⏳ ' + esc(signers(c.run).join(' · ')) : '🔔 ' + esc(c.wo.serial || '') + ' · ' + S.section) + '</div></div>';
     }
     if (c.next.repair) {
       const failed = c.list.filter(s => c.next.failed.indexOf(s.key) >= 0);
       const rp = E.flRepeat(secOf(c.wo, S.section), c.list, c.recs, c.run);
       const lim = E.flRepairs(c.list, c.run);
-      return top(true) + bar + helpers + '<div class="repair"><div class="big">🔧</div>' + failed.map(s => '<div class="fail"><span class="num">' + esc(s.step_no) + '</span> ✗ ' +
-        esc(s.if_fail || '').replace(/\n/g, '<br>') + '</div>').join('') + '</div>' +
+      return top(true) + bar + helpers + '<div class="repair"><div class="big">🔧</div>' + failed.map(s => '<div class="fail">' + chip(s.step_no) + ' ✗ ' +
+        esc(E.flIfFail(s, S.lang)).replace(/\n/g, '<br>') + '</div>').join('') + '</div>' +
         '<div class="bottom"><button class="main ' + (lim.stop ? 'stop' : 'go') + '" data-act="repeat">' + (lim.stop ? '🛑 🔔' : '🔁 ' + esc(rp ? rp.from : '')) + '</button></div>';
     }
     if (c.next.end) {
       return top(true) + bar + helpers + '<div class="grow"></div><div class="bottom"><button class="main go" data-act="finish">✓ ' + esc(w('finish')) + '</button></div>';
     }
     const warn = E.flWarnIcons(step.warning);
-    const pic = stepPic(step, c.wo);
-    const head = (warn.length ? '<div class="warn">' + warn.map(x => WARN_ICON[x]).join(' ') + '</div>' : '') +
-      lineHtml(step) + '</div>';
+    const gb = E.flGoodBad(step, c.wo.plan.defects || [], S.lang);
+    const pic = gb && picOf(gb.good) ? goodBad(gb) : stepPic(step, c.wo);
+    /* 84 (item 2): the warning's sentence under its icons, amber, in the phone's language */
+    const warnText = tx(step, 'warning');
+    const head = (warn.length ? '<div class="warn"><div class="wicons">' + warn.map(x => WARN_ICON[x]).join(' ') + '</div>' + (warnText ? '<div class="wtext">' + esc(warnText) + '</div>' : '') + '</div>' : '') +
+      lineHtml(step, c) + '</div>' + extraHtml(step, c);
     /* 83 (5.1): after ✓ on the ✗ screen: 🔁 do it again or 🙋 ask the supervisor; ‹ unticks the ✗ (within the minute, as ↩️) */
     if (c.next.choose || (c.next.wait && c.next.ask)) {
       const rec = E.flView([step], c.recs, c.run)[0] || {};
       const fv = E.flFailView(step, rec.reading === undefined || rec.reading === null ? '' : rec.reading);
-      const failBox = '<div class="failbox">' + (fv.reading ? '<div class="failread"><b class="bad">' + esc(fv.reading) + ' ✗</b>' + (fv.target ? '<span class="tgt">' + esc(fv.target) + '</span>' : '') + '</div>' : '') +
+      const failBox = '<div class="failbox">' + (fv.reading ? '<div class="failread"><b class="bad">' + esc(unitText(fv.reading, step)) + ' ✗</b>' + (fv.target ? '<span class="tgt">' + esc(unitText(fv.target, step)) + '</span>' : '') + '</div>' : '') +
         '<div class="failcode">✗ ' + esc(rec.defect_code || '') + codeName(c.wo, rec.defect_code) + '</div>' +
         (E.flIfFail(step, S.lang) ? '<div class="iffail">🔧 ' + esc(E.flIfFail(step, S.lang)).replace(/\n/g, '<br>') + '</div>' : '') + '</div>';
       if (c.next.ask) {
-        return top(true) + bar + helpers + pic + head + failBox + '<div class="grow"></div><div class="bottom"><span class="asked">🙋 ⏳</span><button class="main sign" data-act="sign-here">✍</button></div>';
+        return top(true) + bar + helpers + pic + head + failBox + '<div class="signers">⏳ ' + esc(signers(c.run).join(' · ')) + '</div><div class="grow"></div><div class="bottom"><span class="asked">🙋 ⏳</span>' + lab('sign-here', '✍', 'sign', 'main sign') + '</div>';
       }
       const lim = E.flRepairs(c.list, c.run);
       return top(true, 'fail-undo') + bar + helpers + pic + head + failBox + '<div class="grow"></div><div class="bottom choose">' + pz +
-        '<button class="ask" data-act="ask">🙋</button><button class="again ' + (lim.stop ? 'stop' : '') + '" data-act="again">' + (lim.stop ? '🛑 🔔' : '🔁') + '</button></div>';
+        '<button class="ask" data-act="ask">🙋<small>' + esc(w('callsup')) + '</small></button><button class="again ' + (lim.stop ? 'stop' : '') + '" data-act="again">' + (lim.stop ? '🛑 🔔' : '🔁<small>' + esc(w('again')) + '</small>') + '</button></div>';
     }
     if (c.next.skip === 'auto') { return top(true) + bar + helpers + pic + head + '<div class="grow"></div><div class="bottom"><button class="main skipping" disabled>⏭</button></div>'; }
     if (step.step_type === 'Hold') {
-      if (c.next.wait) {   /* the hold's line big, as on F4: what the supervisor checks (FLOOR_TRY_10DEC finding 3) */
-        return top(true) + bar + helpers + pic + '<div class="holdcard"><div class="big">⏳</div>' + head + '</div>' +
-          '<div class="bottom">' + pz + '<button class="main sign" data-act="sign-here">✍</button></div>';
+      if (c.next.wait) {   /* the hold's line big, as on F4: what the supervisor checks (FLOOR_TRY_10DEC finding 3); 84: ⏳ and who can sign */
+        return top(true) + bar + helpers + pic + '<div class="holdcard"><div class="big">⏳</div>' + head + '<div class="signers">' + esc(signers(c.run).join(' · ')) + '</div></div>' +
+          '<div class="bottom">' + pz + lab('sign-here', '✍', 'sign', 'main sign') + '</div>';
       }
-      return top(true) + bar + helpers + pic + '<div class="holdcard"><div class="big">⏳</div>' + head + '</div><div class="bottom">' + pz + '<button class="main stop" data-act="hold">' + esc(w('hold')) + '</button></div>';
+      /* 84 (item 11): "Hold started" becomes "🙋 call the supervisor" */
+      return top(true) + bar + helpers + pic + '<div class="holdcard"><div class="big">⏳</div>' + head + '</div><div class="bottom">' + pz + '<button class="main stop" data-act="hold">🙋 ' + esc(w('callsup')) + '</button></div>';
     }
-    if (step.step_type === 'Reading') {
+    const wt = E.flWait(step), wk = S.run + '|' + step.key, ws = S.waits[wk];
+    if (step.step_type === 'Reading' && !(wt && wt.reading && ws)) {
       const has = x => x !== null && x !== undefined;
+      const unit = E.flUnitWord(step.unit, S.lang);
       const lim = step.limit_status === 'Given' && (has(step.min) || has(step.max));
-      const tgt = lim ? '<div class="target"><b>' + (has(step.min) ? esc(step.min) : '') + '</b><span class="scale"><span class="ok"></span>' + markOf(step) + '</span><b>' + (has(step.max) ? esc(step.max) : '') + '</b> ' + esc(step.unit || '') + '</div>'
-        : '<div class="target">' + esc(step.unit || '') + '</div>';
+      const tgt = lim ? '<div class="target"><b>' + (has(step.min) ? esc(step.min) : '') + '</b><span class="scale"><span class="ok"></span>' + markOf(step) + '</span><b>' + (has(step.max) ? esc(step.max) : '') + '</b> ' + esc(unit) + '</div>'
+        : '<div class="target">' + esc(unit) + '</div>';
       const cls = S.flash ? (S.flash === 'OK' || S.flash === 'RECORDED' ? 'good' : 'bad') : S.slip ? 'slip' : '';
       const sh = stepShow(step, c.wo);
       const pb = !sh ? '' : sh.kind === 'photo' ? '<button class="icon-btn picbtn" data-act="photo" data-n="' + esc(sh.n) + '">🖼</button>'
         : '<button class="icon-btn picbtn" data-act="pics" data-key="' + esc(step.key) + '">🖼</button>';
+      if (wt && wt.reading) {   /* 84 (item 5): 9.5.1, ▶ starts the countdown; the phone writes the minutes held at zero */
+        return top(true) + bar.replace(/<\/div>$/, pb + '</div>') + helpers + head + '<div class="grow"></div>' + tgt + '<div class="bottom">' + pz +
+          '<button class="no" data-act="notok">✗</button><button class="main go" data-act="wait-start">▶ ' + wt.min + ' ' + esc(E.flUnitWord('min', S.lang)) + '</button></div>';
+      }
       return top(true) + bar.replace(/<\/div>$/, pb + '</div>') + helpers + head + '<div class="grow"></div>' + tgt + '<div class="entry ' + cls + '">' + esc(S.entry || ' ') + (S.flash ? (cls === 'good' ? ' ✓' : ' ✗') : '') + '</div>' + pad('num') +
         '<div class="bottom">' + pz + '<button class="main go" data-act="enter">⏎</button></div>';
     }
     if (E.flAsks(step, c.list) === 'yesno') {
+      /* 84 (item 9): the phone answers from the set-ups it knows: one exists → its serial with one ✓ (the newest); none → NO by itself */
+      const su = E.flSetups(c.v.J.setups || [], c.wo.sop_id, S.section, nowIso()), an = E.flSetupAnswer(su);
       if (S.setupPick) {
-        const su = E.flSetups(c.v.J.setups || [], c.wo.sop_id, S.section, nowIso());
         return top(true) + bar + head + '<div class="tiles">' + su.map(x => '<button class="tile" data-act="setup-from" data-wo="' + esc(x.wo_id) + '">' + esc(x.serial || x.wo_id) + '</button>').join('') +
           (su.length ? '' : '<div class="empty">✗</div>') + '</div><div class="bottom"><button class="icon-btn" data-act="setup-back">‹</button></div>';
       }
-      return top(true) + bar + helpers + pic + head + '<div class="grow"></div><div class="bottom yesno">' + pz + '<button class="no" data-act="ans-no">' + esc(w('no')) + '</button><button class="yes" data-act="ans-yes">' + esc(w('yes')) + '</button></div>';
+      if (an.auto) { return top(true) + bar + helpers + pic + head + '<div class="grow"></div><div class="bottom"><button class="main skipping autono" disabled>' + esc(w('no')) + ' ⏭</button></div>'; }
+      return top(true) + bar + helpers + pic + head + '<div class="setupuse"><span class="ic">🔧</span><b>' + esc(an.use.serial || an.use.wo_id) + '</b></div><div class="grow"></div><div class="bottom yesno">' + pz +
+        '<button class="no small" data-act="ans-no">' + esc(w('no')) + '</button><button class="yes" data-act="setup-from" data-wo="' + esc(an.use.wo_id) + '">✓</button></div>';
     }
-    return top(true) + bar + helpers + pic + head + '<div class="grow"></div><div class="bottom">' + pz + '<button class="no" data-act="notok">✗</button>' +
-      (c.next.skip === 'may' ? '<button class="skipbtn" data-act="skip">⏭</button>' : '') + '<button class="yes" data-act="ok">✓</button></div>';
+    /* 84 (item 5): a wait the SOP gives: ▶ starts it; ✓ comes at zero (by itself), or at once for "about" */
+    if (wt) {
+      if (!ws) {
+        return top(true) + bar + helpers + pic + head + '<div class="grow"></div><div class="bottom">' + pz + '<button class="no" data-act="notok">✗</button>' +
+          '<button class="main go" data-act="wait-start">▶ ' + (wt.about ? '≈' : '') + wt.min + ' ' + esc(E.flUnitWord('min', S.lang)) + '</button>' + (wt.about ? '<button class="yes" data-act="ok">✓</button>' : '') + '</div>';
+      }
+      const left = E.flWaitLeft(ws, wt.min, nowIso());
+      return top(true) + bar + helpers + pic + head + '<div class="grow"></div><div class="countdown' + (left ? '' : ' zero') + '" data-wait="' + esc(wk) + '">' + clock(left) + '</div><div class="bottom">' + pz +
+        '<button class="no" data-act="notok">✗</button>' + (wt.about || !left ? '<button class="yes" data-act="ok">✓</button>' : '') + '</div>';
+    }
+    /* 84 (item 4): Repeat count over 1: each ✓ counts one ("1 / 12"); the record goes at the count */
+    const rep = E.flRepeatOf(step) > 1 ? E.flTapView(step, S.taps[wk] || []) : null;
+    /* 84 (item 7): a list step: ✓ opens when every item is ticked */
+    const items = E.flListItems(step, S.lang), tk = S.ticks[wk] || [];
+    const allTicked = !items || items.every((x, i) => tk.indexOf(i) >= 0);
+    return top(true) + bar + helpers + pic + head + '<div class="grow"></div>' + (rep ? '<div class="reps"><b>' + (rep.n + 1 > rep.of ? rep.of : rep.n + 1) + '</b> / ' + rep.of + '</div>' : '') +
+      '<div class="bottom">' + pz + '<button class="no" data-act="notok">✗</button>' +
+      (c.next.skip === 'may' ? lab('skip', '⏭', 'skip', 'skipbtn') : '') + '<button class="yes" data-act="ok"' + (allTicked ? '' : ' disabled') + '>✓</button></div>';
+  }
+  const clock = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  /* the names of the people who can sign a hold or an asked ✗ of this run (84 item 11: while waiting) */
+  function signers(run) { return ((S.jobs && S.jobs.people) || []).filter(p => E.flCanSign(p, run)).map(p => p.name); }
+  const unitText = (t, step) => String(t).replace(new RegExp(' ' + String(step.unit || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$'), ' ' + E.flUnitWord(step.unit, S.lang));
+  /* 84 (item 6): GOOD with ✓ and each BAD with ✗ and its name, side by side; tap = full screen */
+  function goodBad(gb) {
+    return '<div class="goodbad"><div class="gb good" data-act="photo" data-n="' + esc(gb.good) + '"><img src="' + picOf(gb.good) + '" alt=""><b>✓</b></div>' +
+      gb.bad.filter(b => picOf(b.file)).map(b => '<div class="gb bad" data-act="photo" data-n="' + esc(b.file) + '"><img src="' + picOf(b.file) + '" alt=""><b>✗</b><small>' + esc(b.name) + '</small></div>').join('') + '</div>';
+  }
+  /* 84: under the line: the Check (item 1; 3 lines and … when long, a tap shows all), the tool's name (item 10), the serial to write (item 8),
+     the list to tick (item 7) */
+  function extraHtml(step, c) {
+    const ck = E.flCheckLine(step, S.lang), tool = E.flToolName(step, S.lang, c.wo.plan.glossary);
+    const items = E.flListItems(step, S.lang), wk = S.run + '|' + step.key, tk = S.ticks[wk] || [];
+    let h = '';
+    if (E.flSerialWrite(step)) { h += '<div class="serialbig">' + esc(c.wo.serial || '') + '</div>'; }
+    if (items) {
+      h += '<div class="items">' + items.map((x, i) => '<button class="item' + (tk.indexOf(i) >= 0 ? ' on' : '') + '" data-act="item" data-i="' + i + '"><span class="box">' + (tk.indexOf(i) >= 0 ? '✓' : '') + '</span>' + esc(x) + '</button>').join('') + '</div>';
+    } else if (ck.text) {
+      h += '<div class="checkline' + (ck.long && !S.checkOpen ? ' clamp' : '') + '"' + (ck.long ? ' data-act="check-more"' : '') + '>' + esc(ck.text) + '</div>';
+    }
+    if (tool) { h += '<div class="toolname">🔧 ' + esc(tool) + '</div>'; }
+    return h;
   }
   /* build 80c (FROM_UI_CHAT_11DEC.md): the step line as a newcomer needs it (engine flParts): the verb once, big, when the clubbed parts share
      it; each part with the numbers of its own Check part, big and bold; an amber ? where the SOP gives no value; the ? button (data-act
@@ -408,18 +550,18 @@
     const run = v && S.run ? v.runs.find(r => r.run_id === S.run) : null;
     return E.flNewMark(step, run) ? '<span class="newmark" title="">🆕</span>' : '';
   }
+  /* 84: the step number in its chip (6.9); the ? button and the 🔧 in the line go: the Check and the tool's name show under it (items 1, 10) */
   function lineHtml(step) {
     const p = E.flParts(step, S.lang);
     const val = x => (x.values.length ? x.values.map(v => '<b class="val">' + esc(v) + '</b>').join('') : '') + (x.ask ? '<b class="val ask">?</b>' : '');
-    const tool = step.tool ? '<span class="tool">🔧</span>' : '';
-    const q = E.flCheckText(step, S.lang) ? '<button class="icon-btn qbtn" data-act="check">?</button>' : '';
+    const tool = '', q = '';
     if (p.parts.length === 1 && !p.parts[0].label) {
       const x = p.parts[0];
-      return '<div class="line" data-key="' + esc(step.key) + '"><span class="num">' + esc(step.step_no) + '</span>' + newMark(step) + ' ' + esc(x.text) + tool + q +
+      return '<div class="line" data-key="' + esc(step.key) + '">' + chip(step.step_no) + newMark(step) + ' ' + esc(x.text) + tool + q +
         (x.values.length || x.ask ? '<div class="vals">' + val(x) + '</div>' : '');
     }
     const many = p.parts.length >= 5 ? ' many' : '';
-    return '<div class="line parted' + many + '" data-key="' + esc(step.key) + '"><span class="num">' + esc(step.step_no) + '</span>' + newMark(step) + ' ' + (p.verb ? '<span class="verb">' + esc(p.verb) + '</span>' : '') + tool + q +
+    return '<div class="line parted' + many + '" data-key="' + esc(step.key) + '">' + chip(step.step_no) + newMark(step) + ' ' + (p.verb ? '<span class="verb">' + esc(p.verb) + '</span>' : '') + tool + q +
       '<div class="parts">' + p.parts.map(x => '<div class="part"><span class="pt"><span class="pl">' + esc(x.label) + '.</span>' + esc(x.text) + '</span>' +
         (x.values.length || x.ask ? '<span class="pv">' + val(x) + '</span>' : '') + '</div>').join('') + '</div>';
   }
@@ -456,8 +598,8 @@
     const c = current(), step = c.list[c.next.index], s = secOf(c.wo, S.section), wo0 = c.wo;
     const codes = E.flDefects(c.wo.plan.defects || [], s.name);
     const fv = E.flFailView(step, S.entry), iff = E.flIfFail(step, S.lang);
-    return top(true, 'fail-back') + '<div class="line"><span class="num">' + esc(step.step_no) + '</span> ' + esc(E.flLine(step, S.lang)) + '</div>' +
-      (fv.reading ? '<div class="failread"><b class="bad">' + esc(fv.reading) + ' ✗</b>' + (fv.target ? '<span class="tgt">' + esc(fv.target) + '</span>' : '') + '</div>' : '') +
+    return top(true, 'fail-back') + '<div class="line">' + chip(step.step_no) + ' ' + esc(E.flLine(step, S.lang)) + '</div>' +
+      (fv.reading ? '<div class="failread"><b class="bad">' + esc(unitText(fv.reading, step)) + ' ✗</b>' + (fv.target ? '<span class="tgt">' + esc(unitText(fv.target, step)) + '</span>' : '') + '</div>' : '') +
       (iff ? '<div class="iffail">🔧 ' + esc(iff).replace(/\n/g, '<br>') + '</div>' : '') +
       '<div class="grow"></div><div class="codes">' + codes.map(k => '<button class="code' + (S.defect === k ? ' on' : '') + '" data-act="code" data-k="' + esc(k) + '">' + codeIcon(wo0, k) + '<small>' + esc(k) + '</small>' + codeName(wo0, k) + '</button>').join('') + '</div>' +
       '<div class="bottom"><label class="shot camin">' + (S.shotUrl ? '<img src="' + S.shotUrl + '" alt="">' : '📷') +   /* 83: 📷 beside ✓, so ✓ stays on the screen */
@@ -468,7 +610,7 @@
      out after); on their own phone they come from My jobs. Then ✓ or ✗ with a code */
   function drawSign() {
     const g = S.sign, wo = woOf(g.wo), step = wo && wo.plan.steps.find(x => x.key === g.key);
-    const head = '<div class="head"><span class="pic">✍</span><span><div class="serial">' + esc(wo ? wo.serial : '') + '</div><div class="sec">' + esc(step ? step.step_no : '') + ' · ' +
+    const head = '<div class="head"><span class="pic">✍</span><span><div class="serial">' + esc(wo ? wo.serial : '') + '</div><div class="sec">' + (step ? chip(step.step_no) : '') + ' ' +
       esc(step ? E.flLine(step, S.lang) : '') + '</div></span></div>';
     const back = '<div class="bottom"><button class="icon-btn" data-act="sign-cancel">‹</button></div>';
     const tt = '<div class="top"><span class="me"></span>' + langTiles() + '</div>';   /* 83: the tiles on every screen */
@@ -526,7 +668,7 @@
       inner = '<div class="list refused">' + E.flQueue(S.queue).refused.map(function (r) {
         const w0 = woOf(r.wo_id || (view().runs.find(x => x.run_id === r.run_id) || {}).wo_id);
         const no = r.key && w0 ? stepNo(w0, r.key) : r.kind;
-        return '<div><b>' + E.flWhyIcon(r.refused) + '</b> ' + esc(w0 ? w0.serial : '') + ' · ' + esc(no) + ' <button class="icon-btn" data-act="drop" data-id="' + esc(r.id) + '">✕</button></div>';
+        return '<div><b>' + E.flWhyIcon(r.refused) + (WHY_WORD[r.refused] ? '<small> ' + esc(w(WHY_WORD[r.refused])) + '</small>' : '') + '</b> ' + esc(w0 ? w0.serial : '') + ' · ' + esc(no) + ' <button class="icon-btn" data-act="drop" data-id="' + esc(r.id) + '">✕</button></div>';
       }).join('') + '</div>';
     }
     if (S.overlay === 'pause') {
@@ -541,24 +683,38 @@
     }
     if (S.overlay === 'check') {   /* 80c: the Check of the step in the phone's language, as one big text (FROM_UI_CHAT_11DEC 2.3) */
       const c = current(), st = c.list[c.next.index];
-      inner = st ? '<div class="checktext"><span class="num">' + esc(st.step_no) + '</span><br>' + esc(E.flCheckText(st, S.lang)).replace(/\n/g, '<br>') + '</div>' : '';
+      inner = st ? '<div class="checktext">' + chip(st.step_no) + '<br>' + esc(E.flCheckText(st, S.lang)).replace(/\n/g, '<br>') + '</div>' : '';
     }
     if (S.overlay === 'edit') {   /* 83: ✏ the Live edits page on this step (its rules stay: FROM_UI_CHAT_11DEC part 4) */
       const st = wo && wo.plan.steps.find(x => x.key === S.editKey);
       const href = new URL('../live/?sop=' + encodeURIComponent(wo.sop_id) + '&rev=' + encodeURIComponent(wo.rev) + '&key=' + encodeURIComponent(S.editKey || ''), location.href).href;
-      inner = st ? '<div class="editmenu"><div><span class="num">' + esc(st.step_no) + '</span> ' + esc(E.flLine(st, S.lang)) + '</div><a class="main go linkbtn" data-act="edit-step" href="' + esc(href) + '">✏</a></div>' : '';
+      inner = st ? '<div class="editmenu"><div>' + chip(st.step_no) + ' ' + esc(E.flLine(st, S.lang)) + '</div><a class="main go linkbtn" data-act="edit-step" href="' + esc(href) + '">✏</a></div>' : '';
     }
-    if (S.overlay === 'tools') { inner = '<div class="list">' + (wo.plan.tools || []).map(t => '<div>🔧 ' + esc(t.name) + '</div>').join('') + '</div>'; }
+    if (S.overlay === 'tools') { inner = '<div class="list">' + (wo.plan.tools || []).map(t => '<div>🔧 ' + esc(E.flToolName({ tool: t.name }, S.lang, wo.plan.glossary) || t.name) + '</div>').join('') + '</div>'; }
+    if (S.overlay === 'help') {   /* 84 (item 17): six tiles, an icon and one word each; 📷 optional (on a step) */
+      const st = S.helpStep;
+      inner = '<div class="helptiles">' + E.HELP_REASONS.map(r => '<button class="reason hr-' + r[0] + '" data-act="help-why" data-k="' + r[0] + '"><span class="ic">' + r[1] + '</span>' + esc(w(r[0])) + '</button>').join('') + '</div>' +
+        (st ? '<label class="shot camin helpcam">' + (S.shotUrl ? '<img src="' + S.shotUrl + '" alt="">' : '📷') + '<input id="cam" type="file" accept="image/*" capture="environment" hidden></label>' : '');
+    }
+    if (S.overlay === 'inbox') {   /* 84 (item 20): seen at the tap; then ✓ done, or pass to another person who can take it */
+      const v = view(), h = v.help.find(x => x.help_id === S.inboxId);
+      const wo1 = h && woOf(h.wo_id), st = h && wo1 && h.key ? wo1.plan.steps.find(x => x.key === h.key) : null;
+      const can = ((S.jobs && S.jobs.people) || []).filter(p => p.id !== (S.person && S.person.id) && E.flRoles(p).some(r => ['Supervisor', 'QC', 'Store', 'Maintenance'].indexOf(r) >= 0));
+      inner = h ? '<div class="inboxcard"><div class="big">' + reasonIcon(h.reason) + ' ' + esc(w(h.reason)) + '</div><div>' + esc(nameOf(h.person_id)) + ' · ' + esc(wo1 ? wo1.serial : '') + (h.section ? ' · ' + h.section : '') + '</div>' +
+        (st ? '<div class="line">' + chip(st.step_no) + ' ' + esc(E.flLine(st, S.lang)) + '</div>' : '') + (h.defect_code ? '<div>✗ ' + esc(h.defect_code) + '</div>' : '') +
+        '<div class="passto"><small>' + esc(w('pass')) + '</small>' + can.map(p => '<button data-act="help-pass" data-id="' + esc(p.id) + '">' + esc(p.name) + '</button>').join('') + '</div>' +
+        '<div class="bottom"><button class="main go" data-act="help-done">✓ ' + esc(w('done')) + '</button></div></div>' : '';
+    }
     if (S.overlay === 'steps') {
       const c = current();
       inner = '<div class="list">' + c.list.map(function (s) {
         const r = E.flView([s], c.recs, c.run)[0];
         const m = !r ? '○' : r.result === 'NOT OK' || r.sign_result === 'NOT OK' ? '✗' : r.result === 'HOLD' ? '⏳' : r.result === 'SKIPPED' ? '⏭' : '✓';
         const can = r && E.flCanUndo(Object.assign({ operator_at: r.operator_at || r.at }, r), c.run, nowIso());   /* untick within a minute (finding 4) */
-        return '<div data-key="' + esc(s.key) + '"' + (can ? ' class="undo" data-act="undo" data-rec="' + esc(r.rec_id) + '"' : '') + '><b>' + m + '</b> ' + esc(s.step_no) + ' ' + esc(E.flLine(s, S.lang)) + (can ? ' <span class="ic">↩️</span>' : '') + '</div>';
+        return '<div data-key="' + esc(s.key) + '"' + (can ? ' class="undo" data-act="undo" data-rec="' + esc(r.rec_id) + '"' : '') + '><b>' + m + '</b> ' + chip(s.step_no) + ' ' + esc(E.flLine(s, S.lang)) + (can ? ' <span class="ic">↩️</span>' : '') + '</div>';
       }).join('') + '</div>';
     }
-    return '<div class="overlay' + (S.overlay === 'check' ? ' solid' : '') + (S.overlay === 'pause' ? ' low' : '') + '"><button class="icon-btn close" data-act="close">✕</button><div style="margin-top:64px">' + inner + '</div></div>';
+    return '<div class="overlay' + (S.overlay === 'check' ? ' solid' : '') + (S.overlay === 'pause' || S.overlay === 'help' ? ' low' : '') + '"><button class="icon-btn close" data-act="close">✕</button><div style="margin-top:64px">' + inner + '</div></div>';
   }
   /* a short lock after each tick: the next step slides in, its buttons live again after 0.8 s (FLOOR_TRY_10DEC finding 4) */
   const LOCK_MS = 800;
@@ -600,7 +756,8 @@
     if (shown !== S.shownScreen) { S.shownScreen = shown; if (/^(jobs|signin)\|/.test(shown)) { try { window.scrollTo(0, document.documentElement.scrollHeight); } catch (e) { /* none */ } } }
     const cam = document.getElementById('cam');
     if (cam) { cam.onchange = () => cam.files[0] && takePhoto(cam.files[0]); }
-    if (app.querySelector('.skipping') && !S.skipTimer) { S.skipTimer = setTimeout(autoSkip, 350); }
+    if (app.querySelector('.skipping:not(.autono)') && !S.skipTimer) { S.skipTimer = setTimeout(autoSkip, 350); }
+    if (app.querySelector('.autono') && !S.noTimer) { S.noTimer = setTimeout(autoNo, 350); }
   }
   /* a step its rule skips (flSkip auto: 4.3 to 4.9 after 4.2 = YES, 9.7 after 9.6 PASS, 3.7 after 3.1 to 3.6 OK) goes by itself */
   function autoSkip() {
@@ -610,6 +767,34 @@
     if (!c.run || c.next.skip !== 'auto') { return; }
     queue({ kind: 'step', run_id: S.run, key: c.list[c.next.index].key, result: 'SKIPPED' }); draw();
   }
+  /* 84: the taps, ticks and wait of a step end with its record */
+  function clearStep(wk) { delete S.taps[wk]; delete S.ticks[wk]; delete S.waits[wk]; ls.set(K.taps, S.taps); ls.set(K.ticks, S.ticks); ls.set(K.waits, S.waits); }
+  /* 84 (item 9): 4.2 with no set-up this shift: NO by itself; (item 5) at zero the phone rings and ticks the step (9.5.1: the minutes held) */
+  function autoNo() {
+    S.noTimer = null;
+    if (S.screen !== 'step' || !S.token) { return; }
+    const c = current(), st = c.run && c.list[c.next.index];
+    if (!st || c.next.wait || c.next.end || E.flAsks(st, c.list) !== 'yesno') { return; }
+    if (E.flSetupAnswer(E.flSetups(c.v.J.setups || [], c.wo.sop_id, S.section, nowIso())).auto) { queue({ kind: 'step', run_id: S.run, key: st.key, result: 'OK', answer: 'NO' }); draw(); }
+  }
+  function tickWait() {
+    if (S.screen !== 'step' || !S.token || S.overlay) { return; }
+    const el = app.querySelector('.countdown[data-wait]'), btn = app.querySelector('[data-act="wait-start"]');
+    const c = current(), st = c.run && c.list[c.next.index]; if (!st) { return; }
+    const wt = E.flWait(st), wk = S.run + '|' + st.key, ws = S.waits[wk];
+    if (!wt || !ws || btn) { return; }
+    const left = E.flWaitLeft(ws, wt.min, nowIso());
+    if (el && left) { el.textContent = clock(left); return; }
+    if (!left && (c.run.status === 'Running' || c.run.status === 'On hold') && S.waitDone !== wk) {
+      S.waitDone = wk; beep();
+      if (wt.reading) {
+        const held = Math.floor((Date.now() - new Date(ws).getTime()) / 60000), j = E.flJudge(st, held);
+        queue({ kind: 'step', run_id: S.run, key: st.key, reading: held, result: j.result });
+      } else if (!wt.about) { queue({ kind: 'step', run_id: S.run, key: st.key, result: 'OK' }); }
+      clearStep(wk); draw();
+    }
+  }
+  setInterval(tickWait, 1000);
   function go(screen) { if (screen !== 'jobs' && S.screen === 'jobs') { try { history.pushState({ f: 1 }, ''); } catch (e) { /* file:// */ } } S.screen = screen; S.overlay = null; draw(); }
   window.addEventListener('popstate', function () { if (S.token) { S.screen = 'jobs'; S.overlay = null; draw(); } });
 
@@ -645,6 +830,11 @@
       if (g.pin.length === 4) {
         let r;
         try { r = await rpc('floor_sign_in', { p_person: g.who.id, p_pin: g.pin, p_device: 'Floor App ' + CONFIG.floor_build + ' ' + dev + ' (sign)' }); } catch (e) { r = { ok: false, why: 'net' }; }
+        if (r.ok && g.mode === 'nohelper') {   /* 84 (item 14): a Supervisor or QC person lets the section start with fewer helpers */
+          rpc('floor_sign_out', { p_token: r.token }).catch(() => null);
+          if (E.flRoles(r.person).some(x => x === 'Supervisor' || x === 'QC')) { S.noHelperBy = r.person.id; }
+          S.sign = null; return go('start');
+        }
         if (r.ok) { g.token = r.token; g.by = r.person.name; g.step = 'result'; g.pin = ''; return draw(); }
         g.bad = true; g.pin = ''; draw(); setTimeout(function () { g.bad = false; draw(); }, 1000);
       }
@@ -667,7 +857,7 @@
     if (a === 'sign-cancel') {
       const g = S.sign; S.sign = null;
       if (g && g.token && !g.own) { rpc('floor_sign_out', { p_token: g.token }).catch(() => null); }
-      return go(g && g.own ? 'jobs' : 'step');
+      return go(g && g.mode === 'nohelper' ? 'start' : g && g.own ? 'jobs' : 'step');
     }
     if (a === 'sign-ok') { return sendSign('OK'); }
     if (a === 'sign-no') { if (S.sign.ask) { return sendSign('NOT OK'); } S.sign.step = 'code'; S.sign.defect = null; return draw(); }   /* 83: an asked ✗ keeps its code */
@@ -699,14 +889,43 @@
     }
     if (a === 'home') { S.summary = null; return go('jobs'); }
     if (a === 'settings') { return go('settings'); }
-    if (a === 'bell') { queue({ kind: 'call' }); return draw(); }
+    /* 84 (items 17 to 21): 🙋 */
+    if (a === 'help') {
+      const c0 = S.screen === 'step' || S.screen === 'defect' ? current() : null, st = c0 && c0.list[c0.next.index];
+      S.helpStep = st ? { key: st.key, wo_id: S.wo, section: S.section, run_id: S.run } : null;
+      S.shot = null; S.shotUrl = null; S.overlay = 'help'; return draw();
+    }
+    if (a === 'help-why') {
+      const k = el.dataset.k, hs = S.helpStep || {};
+      const open = E.flHelpOpen(view().help, S.person && S.person.id, hs.key, k);
+      if (open) { S.overlay = null; return draw(); }   /* a second tap: the open one (its state shows at the top) */
+      const row = { kind: 'help', reason: k, key: hs.key || undefined, wo_id: hs.wo_id || undefined, section: hs.section || undefined, run_id: hs.run_id || undefined };
+      const id = nextId();
+      if (S.shot && hs.key) { await photos.put(id.id, S.shot); row.photo_local = id.id; }
+      queue(Object.assign(row, { id: id.id })); S.shot = null; S.shotUrl = null; S.overlay = null;
+      /* 📦 pauses the section with "No material", ⚙️ with "Machine down" (the existing pauses) */
+      const pr = k === 'material' ? 'No material' : k === 'machine' ? 'Machine down' : null;
+      const run = hs.run_id && view().runs.find(r => r.run_id === hs.run_id);
+      if (pr && run && (run.status === 'Running' || run.status === 'On hold')) { queue({ kind: 'pause', run_id: hs.run_id, reason: pr }); }
+      return draw();
+    }
+    if (a === 'help-solved') { queue({ kind: 'help_solved', help_id: el.dataset.id, solved: el.dataset.k === '1' }); return draw(); }
+    if (a === 'inbox') {
+      S.inboxId = el.dataset.id; const h = view().help.find(x => x.help_id === S.inboxId);
+      if (h && !h.seen_at) { queue({ kind: 'help_seen', help_id: S.inboxId }); }
+      S.overlay = 'inbox'; return draw();
+    }
+    if (a === 'help-done') { queue({ kind: 'help_done', help_id: S.inboxId }); S.overlay = null; return draw(); }
+    if (a === 'help-pass') { queue({ kind: 'help_pass', help_id: S.inboxId, person_id: el.dataset.id }); S.overlay = null; return draw(); }
+    if (a === 'no-helper') { S.sign = { mode: 'nohelper', wo: S.wo, section: S.section, key: null, lead: S.person.id, own: false, step: 'pick', pin: '' }; return go('sign'); }
+    if (a === 'check-more') { S.checkOpen = !S.checkOpen; return draw(); }
     if (a === 'lang') { S.lang = el.dataset.k; ls.set(K.lang, S.lang); return draw(); }
     if (a === 'signout') {
       try { await rpc('floor_sign_out', { p_token: S.token }); } catch (e) { /* offline: the token ends in 7 days */ }
       S.token = null; ls.del(K.token); S.screen = 'signin'; loadPeople(); return draw();
     }
     if (a === 'card') {
-      S.wo = el.dataset.wo; S.section = Number(el.dataset.sec); S.run = el.dataset.run || null; S.entry = ''; S.slip = false;
+      S.wo = el.dataset.wo; S.section = Number(el.dataset.sec); S.run = el.dataset.run || null; S.entry = ''; S.slip = false; S.noHelperBy = null;
       if (S.run) { return go('step'); }
       S.crewPick = []; return go('start');
     }
@@ -717,7 +936,9 @@
     if (a === 'pics') { const wo = woOf(S.wo), st = wo && wo.plan.steps.find(x => x.key === el.dataset.key); S.picList = st ? E.flStepPictures(st, wo.plan) : []; S.overlay = 'pics'; return draw(); }
     if (a === 'drawings') { S.picList = E.flDrawings(woOf(S.wo).plan); S.overlay = 'pics'; return draw(); }
     if (a === 'start') {
-      const r = queue({ kind: 'start', wo_id: S.wo, section: S.section, helpers: S.crewPick.slice() });
+      const need = E.flHelpers(secOf(woOf(S.wo), S.section));
+      if (S.crewPick.length < need && !S.noHelperBy) { return; }
+      const r = queue({ kind: 'start', wo_id: S.wo, section: S.section, helpers: S.crewPick.slice(), no_helper_by: S.crewPick.length < need ? S.noHelperBy : undefined });
       S.run = r.id; return go('step');
     }
     if (a === 'helper') {
@@ -746,7 +967,22 @@
       const rp = E.flRepeat(secOf(c.wo, S.section), c.list, c.recs, c.run); if (!rp) { return; }
       queue({ kind: 'repeat', run_id: S.run, keys: rp.keys, stop: E.flRepairs(c.list, c.run).stop || undefined }); return draw();
     }
-    if (a === 'ok') { queue({ kind: 'step', run_id: S.run, key: step.key, result: 'OK' }); lockTicks(); return draw(); }
+    if (a === 'item') {   /* 84 (item 7): tick an item of a list step */
+      const wk = S.run + '|' + step.key, i = Number(el.dataset.i), tk = (S.ticks[wk] || []).slice(), j = tk.indexOf(i);
+      if (j >= 0) { tk.splice(j, 1); } else { tk.push(i); }
+      S.ticks[wk] = tk; ls.set(K.ticks, S.ticks); return draw();
+    }
+    if (a === 'wait-start') { S.waits[S.run + '|' + step.key] = nowIso(); ls.set(K.waits, S.waits); return draw(); }
+    if (a === 'ok') {
+      const wk = S.run + '|' + step.key;
+      const items = E.flListItems(step, S.lang); if (items && !items.every((x, i) => (S.ticks[wk] || []).indexOf(i) >= 0)) { return; }
+      if (E.flRepeatOf(step) > 1) {   /* 84 (item 4): each ✓ counts one; one record for the set at the count, with each tap's time */
+        const taps = (S.taps[wk] || []).concat([nowIso()]); S.taps[wk] = taps; ls.set(K.taps, S.taps);
+        if (!E.flTapView(step, taps).full) { lockTicks(); return draw(); }
+        queue({ kind: 'step', run_id: S.run, key: step.key, result: 'OK', taps: taps }); delete S.taps[wk]; ls.set(K.taps, S.taps); lockTicks(); return draw();
+      }
+      queue({ kind: 'step', run_id: S.run, key: step.key, result: 'OK' }); clearStep(wk); lockTicks(); return draw();
+    }
     if (a === 'hold') { queue({ kind: 'step', run_id: S.run, key: step.key, result: 'HOLD' }); lockTicks(); return draw(); }
     if (a === 'notok') { S.defect = null; S.shot = null; S.shotUrl = null; S.noPhotoOk = false; return go('defect'); }
     if (a === 'key') {
@@ -771,7 +1007,12 @@
       if (step.step_type === 'Reading') { row.reading = Number(S.entry); }
       const id = nextId();
       if (S.shot) { await photos.put(id.id, S.shot); row.photo_local = id.id; }
-      queue(Object.assign(row, { id: id.id })); S.entry = ''; S.shot = null; S.shotUrl = null; S.defect = null;
+      const wk = S.run + '|' + step.key; if ((S.taps[wk] || []).length) { row.taps = S.taps[wk]; }
+      queue(Object.assign(row, { id: id.id })); S.entry = ''; S.shot = null; S.shotUrl = null; clearStep(wk);
+      /* 84 (item 21): an If fail that says "tell the store" or "tell the supervisor" makes the 🙋 by itself (reason other; the step and code) */
+      const au = E.flAutoHelp(step);
+      if (au) { queue({ kind: 'help', reason: 'other', auto: au, key: step.key, wo_id: S.wo, section: S.section, run_id: S.run, defect_code: S.defect }); }
+      S.defect = null;
       lockTicks(); return go('step');
     }
     if (a === 'finish') {

@@ -39,8 +39,9 @@ const ENGINE_FLOOR_RUN = (function () {
           return;
         }
         if (finished(n)) { return; }
-        /* 79b: a run stopped at the repair limit keeps the section until the supervisor answers the call (released) */
-        const stop = mine.filter(r => r.section === n && r.status === 'Stopped' && r.stop_why === 'repair_limit' && !r.released);
+        /* 79b: a run stopped at the repair limit keeps the section until the supervisor answers the call (released); 84: a run stopped
+           for safety (🛡️) keeps it until a Supervisor or QC person releases it */
+        const stop = mine.filter(r => r.section === n && r.status === 'Stopped' && ((r.stop_why === 'repair_limit' && !r.released) || r.stop_why === 'safety'));
         if (stop.length) {
           if (stop[stop.length - 1].lead === me) { card.run_id = stop[stop.length - 1].run_id; card.done = stop[stop.length - 1].done || 0; card.state = 'stopped'; hold.push(card); }
           return;
@@ -552,7 +553,155 @@ const ENGINE_FLOOR_RUN = (function () {
   }
   /* flCanEdit(person) → the long press ✏ (5.5): only a floor person the database marks sop_edit (an SOP person with edit or approve) */
   function flCanEdit(person) { return !!(person && person.sop_edit === true); }
-  return { flFailView, flIfFail, flDoneFails, flCanEdit, flValues, flParts, flCheckText, flRestartNext, flRunSteps, flNeeds, flCards, flSteps, flView, flNext, flSkip, flAsks, flRepeat, flRepairs, flSetups, flJudge, flWarnIcons, flDefects, flSummary, flSuper, flCanSign, flRoles, flNewMark, flInstallCase,
+
+  /* ---- build 84, the zero-question floor (FROM_UI_CHAT_11DEC part 6; tests/golden74.js; spec/example_floor_84.md) ---- */
+  /* the sentences of a text, each with its full stop; a sentence about the record sheet (the phone is the record: 6.1 item 12) left out */
+  const SHEET = /record sheet|રેકોર્ડ શીટ|रिकॉर्ड शीट/i;
+  const sentences = t => String(t).split(/(?<=[.।])\s+(?=[A-Z0-9"(\u0A80-\u0AFF\u0900-\u097F])/);
+  const noSheet = t => sentences(t).map(s => s.trim()).filter(s => s && !SHEET.test(s)).join(' ').trim();
+  /* flCheckLine(step, lang) → { text, long }: the Check under the action (6.1 item 1), in the phone's language, the "(draft)" mark off,
+     the record sheet left out; long = over 160 characters (the phone shows 3 lines and …, a tap shows all) */
+  function flCheckLine(step, lang) {
+    const t = step ? inLang(step, 'check', 'check_gu', 'check_hi', lang) : '';
+    if (!t || !String(t).trim()) { return { text: '', long: false }; }
+    const text = noSheet(undraft(t));
+    return { text: text, long: text.length > 160 };
+  }
+  /* flToolName(step, lang, glossary) → the tool under the step (item 10): none for "None", "-" or empty; the Glossary's word in the
+     phone's language when the plan carries the Glossary (term, gu, hi; "(draft)" off), else the tool as written */
+  function flToolName(step, lang, glossary) {
+    const t = step && step.tool !== null && step.tool !== undefined ? String(step.tool).trim() : '';
+    if (!t || /^(none|-|–|n\/a)$/i.test(t)) { return ''; }
+    if ((lang === 'gu' || lang === 'hi') && Array.isArray(glossary)) {
+      const g = glossary.find(x => x && x.term && String(x.term).trim().toLowerCase() === t.toLowerCase());
+      if (g && g[lang] && String(g[lang]).trim()) { return undraft(g[lang]); }
+    }
+    return t;
+  }
+  /* flRepeatOf(step) → the Repeat count when a whole number over 1, else 1 (item 4); flTapView(step, taps) → { n, of, full } */
+  function flRepeatOf(step) {
+    const n = Number(step && step.repeat_count);
+    return Number.isInteger(n) && n > 1 ? n : 1;
+  }
+  function flTapView(step, taps) {
+    const of = flRepeatOf(step), n = Math.min((taps || []).length, of);
+    return { n: n, of: of, full: n >= of };
+  }
+  /* flWait(step) → { min, about, reading } | null (item 5): a wait the SOP itself gives: a Reading in min with its Min (9.5.1: the phone
+     writes the minutes held), or an Action whose Check says "Wait n min", "n minutes passed" or "About n minutes" (about: ✓ before zero) */
+  function flWait(step) {
+    if (!step) { return null; }
+    const has = x => x !== null && x !== undefined && x !== '';
+    if (step.step_type === 'Reading' && /^\s*min(utes?)?\s*$/i.test(String(step.unit || '')) && has(step.min)) { return { min: Number(step.min), about: false, reading: true }; }
+    if (step.step_type !== 'Action') { return null; }
+    const t = String(step.check || '');
+    let m = t.match(/\babout\s+(\d+)\s*(?:minutes?|mins?)\b/i);
+    if (m) { return { min: Number(m[1]), about: true, reading: false }; }
+    m = t.match(/\bwait\s+(\d+)\s*(?:minutes?|mins?)\b/i) || t.match(/\b(\d+)\s*(?:minutes?|mins?)\s+(?:have\s+)?passed\b/i);
+    return m ? { min: Number(m[1]), about: false, reading: false } : null;
+  }
+  /* flWaitLeft(start, min, now) → the seconds left (0 at the end): counted from the start time kept on the phone, so it runs on while
+     the phone sleeps or the app shuts */
+  function flWaitLeft(start, min, now) {
+    return Math.max(0, Math.ceil((ms(start) + Number(min) * 60000 - ms(now)) / 1000));
+  }
+  /* flGoodBad(step, defects, lang) → { good, bad: [{ file, name }] } | null (item 6): the step's OK photo and each BAD photo; a BAD's name:
+     the defect code whose photo it is (its name in the phone's language), else the words of its file name ("low power") */
+  function flGoodBad(step, defects, lang) {
+    const l = flPhotoFiles(step && step.photo_ref);
+    const good = l.find(n => /-OK\./i.test(n));
+    const bad = l.filter(n => /-BAD\b/i.test(n));
+    if (!good || !bad.length) { return null; }
+    return { good: good, bad: bad.map(function (f) {
+      const d = (defects || []).find(x => flPhotoFiles(x && x.photo).indexOf(f) >= 0);
+      const words = (f.match(/-BAD-?([A-Za-z0-9-]*)\./i) || [])[1] || '';
+      return { file: f, name: d ? flDefectName(d, lang) : words.replace(/-/g, ' ').trim() };
+    }) };
+  }
+  /* flListItems(step, lang) → the items of a Check that is a list (item 7), else null: the part after the first ":" split at " · ", or at
+     ", " when it holds no second sentence; at least 3 items of at most 40 characters. The phone's language first, else the English Check */
+  function listOf(t) {
+    const s = String(t || ''), i = s.indexOf(':');
+    if (i < 0) { return null; }
+    const tail = s.slice(i + 1).trim().replace(/\.\s*$/, '');
+    let items;
+    if (tail.indexOf(' · ') >= 0) { items = tail.split(' · '); }
+    else if (/[.।]\s/.test(tail)) { return null; }
+    else { items = tail.split(/,\s*/); }
+    items = items.map(x => x.trim()).filter(Boolean);
+    return items.length >= 3 && items.every(x => x.length <= 40) ? items : null;
+  }
+  function flListItems(step, lang) {
+    if (!step) { return null; }
+    return listOf(flCheckLine(step, lang).text) || (lang !== 'en' ? listOf(flCheckLine(step, 'en').text) : null);
+  }
+  /* flSerialWrite(step) → the step writes the serial number (item 8: the work order's serial big, with its picture) */
+  function flSerialWrite(step) { return /\bwrite\s+(the\s+)?serial\s+(number|no\.?)\b/i.test(String((step && step.action) || '')); }
+  /* flSetupAnswer(setups) → item 9 (4.2): the newest set-up of this shift to use (one button ✓), or NO by itself when there is none */
+  function flSetupAnswer(setups) {
+    const s = (setups || [])[0];
+    return s ? { use: { wo_id: s.wo_id, serial: s.serial } } : { auto: 'NO' };
+  }
+  /* flHelpers(section) → the helpers the section needs (item 14; sections.helper; empty = 0) */
+  function flHelpers(section) { const n = Number(section && section.helper); return Number.isInteger(n) && n > 0 ? n : 0; }
+  /* flUnitWord(unit, lang) → a unit that is a word in the phone's language (part 6.9; drafts, Divyal checks); mm, bar, W stay */
+  const UNIT_WORDS = { passes: { gu: 'પાસ', hi: 'पास' }, pass: { gu: 'પાસ', hi: 'पास' }, repairs: { gu: 'રિપેર', hi: 'रिपेयर' }, repair: { gu: 'રિપેર', hi: 'रिपेयर' },
+    pieces: { gu: 'ટુકડા', hi: 'टुकड़े' }, min: { gu: 'મિનિટ', hi: 'मिनट' } };
+  function flUnitWord(unit, lang) {
+    const u = String(unit || '').trim(), w = UNIT_WORDS[u.toLowerCase()];
+    return w && w[lang] ? w[lang] : u;
+  }
+  /* ---- 🙋 Help (items 17 to 22) ---- */
+  const HELP_REASONS = [['unclear', '📋'], ['tool', '🔧'], ['material', '📦'], ['machine', '⚙️'], ['safety', '🛡️'], ['other', '📝']];
+  /* flAutoHelp(step) → a ✗ on a step whose If fail says "tell the store" or "tell the supervisor" makes the 🙋 by itself */
+  function flAutoHelp(step) {
+    const t = String((step && step.if_fail) || '');
+    return /tell\s+the\s+store/i.test(t) ? 'store' : /tell\s+the\s+supervisor/i.test(t) ? 'supervisor' : null;
+  }
+  /* flHelpRoute(reason, auto, held) → who gets it: 🛡️ everyone (All: every Supervisor, QC person and the Production Manager); 📦 and
+     "tell the store" Store, ⚙️ Maintenance, while somebody holds that role (held: the roles active people hold); else the Supervisors */
+  function flHelpRoute(reason, auto, held) {
+    const H = held || [];
+    if (reason === 'safety') { return 'All'; }
+    if ((reason === 'material' || auto === 'store') && H.indexOf('Store') >= 0) { return 'Store'; }
+    if (reason === 'machine' && H.indexOf('Maintenance') >= 0) { return 'Maintenance'; }
+    return 'Supervisor';
+  }
+  /* flHelpState(req) → saved (only on this phone), sent (the server has it), seen, done */
+  function flHelpState(q) {
+    if (!q || q.local || !q.synced_at) { return 'saved'; }
+    return q.done_at ? 'done' : q.seen_at ? 'seen' : 'sent';
+  }
+  /* flHelpInbox(reqs, me, roles) → the open requests this person answers, by id: to his role (Supervisor and QC take Supervisor and All;
+     Store, Maintenance their own) or passed to him; never his own; 🛡️ first, then oldest */
+  function flHelpInbox(reqs, me, roles) {
+    const R = roles || [], sup = R.indexOf('Supervisor') >= 0 || R.indexOf('QC') >= 0;
+    const mine = q => q.passed_to === me || (q.to_role === 'All' && sup) || (q.to_role === 'Supervisor' && sup) || ((q.to_role === 'Store' || q.to_role === 'Maintenance') && R.indexOf(q.to_role) >= 0);
+    return (reqs || []).filter(q => !q.done_at && q.person_id !== me && mine(q))
+      .sort((a, b) => ((a.reason === 'safety' ? 0 : 1) - (b.reason === 'safety' ? 0 : 1)) || (ms(a.at) - ms(b.at))).map(q => q.help_id);
+  }
+  /* flHelpOpen(reqs, me, key, reason) → the open request of this person for this step and reason (a second tap opens it), else null;
+     🛡️ is never merged */
+  function flHelpOpen(reqs, me, key, reason) {
+    if (reason === 'safety') { return null; }
+    const q = (reqs || []).find(x => x.person_id === me && !x.done_at && x.reason === reason && (x.key || null) === (key || null));
+    return q ? q.help_id : null;
+  }
+  /* flEscalate(req, settings, now) → late answers (item 22): to the next Supervisor, then the Production Manager, after the minutes Samrat
+     gives; none given (Vishal 15:55): switched off, null */
+  function flEscalate(q, settings, now) {
+    const S0 = settings || {}, a = Number(S0.next_supervisor_min), b = Number(S0.manager_min);
+    const hasA = S0.next_supervisor_min !== null && S0.next_supervisor_min !== undefined && S0.next_supervisor_min !== '' && a > 0;
+    const hasB = S0.manager_min !== null && S0.manager_min !== undefined && S0.manager_min !== '' && b > 0;
+    if (!q || q.done_at || q.seen_at || (!hasA && !hasB)) { return null; }
+    const m = (ms(now) - ms(q.at)) / 60000;
+    if (hasB && m >= b) { return 'manager'; }
+    if (hasA && m >= a) { return 'next'; }
+    return null;
+  }
+  return { flCheckLine, flToolName, flRepeatOf, flTapView, flWait, flWaitLeft, flGoodBad, flListItems, flSerialWrite, flSetupAnswer, flHelpers, flUnitWord,
+    flAutoHelp, flHelpRoute, flHelpState, flHelpInbox, flHelpOpen, flEscalate, HELP_REASONS,
+    flFailView, flIfFail, flDoneFails, flCanEdit, flValues, flParts, flCheckText, flRestartNext, flRunSteps, flNeeds, flCards, flSteps, flView, flNext, flSkip, flAsks, flRepeat, flRepairs, flSetups, flJudge, flWarnIcons, flDefects, flSummary, flSuper, flCanSign, flRoles, flNewMark, flInstallCase,
     flLine, flDefectName, flDoneView, flTimeShown, flQueue, flCanUndo, flWhyIcon, flPhotoFiles, flPhotoNames, flStepPhoto, flDefectPhoto, flPhotoAsk, flPhotoKeep, flStepPictures, flDrawings, PAUSE_REASONS };
 })();
 if (typeof module !== 'undefined') module.exports = ENGINE_FLOOR_RUN;
