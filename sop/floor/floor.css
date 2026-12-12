@@ -269,3 +269,19 @@ button { font: inherit; color: inherit; border: 0; border-radius: 14px; cursor: 
 .setupuse { display: flex; align-items: center; gap: 10px; font-size: 30px; margin: 8px 0; }
 .bottom.yesno .no.small { flex: 0 0 80px; font-size: 18px; }
 .bottom .sign.lab { flex: 1; min-height: 76px; }
+/* ---- build 84b (FROM_UI_CHAT_12DEC) ---- */
+.langtiles .langtile.on { min-width: 44px; }   /* answer 1: one tile, the name has its room */
+.langpick { display: flex; gap: 14px; justify-content: center; padding: 24px 0; }
+.langpick .langtile.big { min-width: 88px; min-height: 88px; font-size: 40px; font-weight: 800; border-radius: 18px; }
+.reading .dock { position: sticky; bottom: 0; background: var(--bg); padding-bottom: env(safe-area-inset-bottom); z-index: 2; }   /* 2 b: keypad and ⏎ stay at the bottom */
+.reading .dock .bottom { margin-top: 8px; }
+.warn[data-act="warn-more"] { cursor: pointer; }
+.part .pcheck { font-size: 14px; color: var(--muted, #9aa); margin: 0 0 4px 26px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }   /* 2 c: each part its own Check part, one line; a tap shows all */
+.part .pcheck.open { -webkit-line-clamp: unset; display: block; }
+.solvedcard { position: fixed; inset: 0; z-index: 50; background: var(--bg); display: flex; flex-direction: column; padding: 24px 16px calc(16px + env(safe-area-inset-bottom)); max-width: 560px; margin: 0 auto; }
+.solvedcard .sc-why { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 40px; }
+.solvedcard .sc-why .ic { font-size: 96px; }
+.solvedcard .sc-why b { font-size: 30px; }
+.solvedcard .sc-q { font-size: 40px; font-weight: 800; text-align: center; margin-top: 24px; }
+.solvedcard .bottom button { flex: 1; min-height: 96px; font-size: 48px; }
+.bottom .main.go.autono { background: var(--green); color: #fff; opacity: 1; }   /* 2 e: 4.2's NO, a live button */

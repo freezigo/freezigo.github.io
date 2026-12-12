@@ -108,7 +108,7 @@ const RENDER_TABS = (function () {
   const lockLine = () => '';
   function safetyTab(view) {
     return '<h2>1 Safety and PPE <span class="muted">(read only on the floor)</span></h2>' + lockLine(view) +
-      RENDER_LISTS.listGrid('safety_items', [['No.', 'no'], ['Status', 'status'], ['Item', 'item'], ['Who', 'who'], ['Used at', 'used_at'], ['Tag', 'tag']], view.safety_items, open(view));
+      RENDER_LISTS.listGrid('safety_items', [['No.', 'no'], ['Status', 'status'], ['Item', 'item'], ['Who', 'who'], ['Used at', 'used_at'], ['Tag', 'tag'], ['Icon', 'icon']], view.safety_items, open(view));
   }
   function materialsTab(view) {
     return '<h2>2 Materials, tools and machines <span class="muted">(read only on the floor)</span></h2>' + lockLine(view) + '<h3>Materials (M-1)</h3>' +
@@ -147,7 +147,7 @@ const RENDER_TABS = (function () {
     const line = n.codes + ' codes, shared by every SOP · ' + (n.drafts ? n.drafts + ' Gujarati ' + (n.drafts === 1 ? 'draft' : 'drafts') + ' to check' : 'no Gujarati draft to check') +
       (n.empty ? ' · ' + n.empty + ' with no Gujarati name' : '');
     return '<h2>Defects <span class="muted">' + esc(line) + '</span></h2>' +
-      RENDER_LISTS.listGrid('defects', [['Code', 'code'], ['Name', 'name'], ['Gujarati', 'name_gu'], ['Kind of section', 'section_type'], ['Found at', 'found_at'], ['Looks like', 'looks_like'], ['Photo', 'photo']],
+      RENDER_LISTS.listGrid('defects', [['Code', 'code'], ['Name', 'name'], ['Gujarati', 'name_gu'], ['Hindi', 'name_hi'], ['Kind of section', 'section_type'], ['Found at', 'found_at'], ['Looks like', 'looks_like'], ['Photo', 'photo']],
         view.defects, !!view.rev);
   }
   /* picturesTab(view, urls): urls = { file: object URL } from the store, or {} when not in a folder */
@@ -279,7 +279,13 @@ const RENDER_TABS = (function () {
     if (acceptOpen) {
       h += '<div class="note acc-note">Accepted items need a reason each. Ticks and reasons stay while this page is open. Example: Divyal gives the datum next week; trial with the Rev 02 value.</div>';
     }
-    return h + relWords(view, o.words);
+    return h + toCheck(view) + relWords(view, o.words);
+  }
+  /* 84b (FROM_UI_CHAT_11DEC 6.4 item 25, 6.8): the to check lines under the list; they never stop a release */
+  function toCheck(view) {
+    const L = (view.release && view.release.to_check) || [];
+    if (!L.length) { return ''; }
+    return '<details class="to-check" id="to-check"><summary>To check (does not stop the release): ' + L.length + '</summary><ul>' + L.map(x => '<li data-what="' + esc(x.what) + '">' + esc(x.text) + '</li>').join('') + '</ul></details>';
   }
   /* textsTab(list, lockText): the Texts to check tab (example_renumber.md part 7, build 40): each text in a box of its own, with what
      it names, Save and Done; list = ENGINE_CHART.textsToCheck(...); lockText = the lock line of a Released revision, else null */

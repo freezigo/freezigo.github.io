@@ -28,8 +28,11 @@ const ENGINE_BATCH = (function () {
 
   /* ---- part 2.2: the fields a copy's batch carries ---- */
   const BATCH_STEP = ['step_type', 'action', 'action_gu', 'warning', 'check', 'min', 'max', 'unit', 'limit_status', 'if_fail', 'tool', 'gauge_id', 'material',
-    'skip_if', 'repeat_count', 'est_min', 'photo_required', 'photo_ref', 'remark', 'why', 'check_gu'];   /* build 80c2: check_gu last (contract 1.12) */
+    'skip_if', 'repeat_count', 'est_min', 'photo_required', 'photo_ref', 'remark', 'why', 'check_gu',   /* build 80c2: check_gu (contract 1.12) */
+    'action_hi', 'check_hi', 'if_fail_gu', 'if_fail_hi', 'warning_gu', 'warning_hi', 'tool_gu', 'tool_hi', 'hazards'];   /* build 84b: contract 1.15, last */
+  const BATCH_STEP_80C2 = BATCH_STEP.slice(0, BATCH_STEP.indexOf('check_gu') + 1);   /* 84b: the fields as 80c2 to 84 sent them (the SQL of those steps, byte for byte) */
   const BATCH_SECTION = SC.EDITABLE.slice();
+  const BATCH_SECTION_80C2 = BATCH_SECTION.filter(f => f !== 'name_hi');   /* 84b: the section fields as 78 to 84 sent them */
   /* About: the typed fields of 77; the revision note is the copy's own (Save a copy writes it), not a row */
   const ABOUT_SOP = LI.SOP_TYPED.slice(), ABOUT_REV = LI.REV_TYPED.filter(f => f !== 'revision_note');
   const SEC_LABEL = { name: 'Name', name_gu: 'Gujarati name', needs_note: 'Needs', ends_with: 'Ends with', max_wait: 'Max wait', restart_step: 'Restart', manpower: 'Manpower',
@@ -829,6 +832,6 @@ const ENGINE_BATCH = (function () {
   }
 
   return { copyBatch, batchRequests, requestGroups, requestWords, applyStructure, applyLists, retiredNeeds, placeText, parsePlace, fieldValue, isListRequest, listText, listValue, listPlace,
-    listLabel, listRowOf, BATCH_STEP, BATCH_SECTION, STRUCT, LIST_BATCH };
+    listLabel, listRowOf, BATCH_STEP, BATCH_STEP_80C2, BATCH_SECTION, BATCH_SECTION_80C2, STRUCT, LIST_BATCH };
 })();
 if (typeof module !== 'undefined') module.exports = ENGINE_BATCH;

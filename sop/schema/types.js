@@ -75,7 +75,8 @@ const TYPES = (function () {
     f('wait_after', 'int', false, 'This section starts at least Wait minutes after that section ends. That section must be in Needs sections.', '10'),
     f('wait_min', 'number', false, 'The minutes of that wait.', '20 (20 min after the coat)'),
     f('any_time_steps', 'list_text', false, 'Steps of this section that may be done before the Needs are met, comma between.', '8.1, 8.2'),
-    f('source_ref', 'text', false, 'Box reference in the chart file this section came from. Empty when the section did not come from a chart.', 'AC01')
+    f('source_ref', 'text', false, 'Box reference in the chart file this section came from. Empty when the section did not come from a chart.', 'AC01'),
+    f('name_hi', 'text', false, 'The section name in Hindi (contract 1.15). A draft ends with (draft). Empty: a Hindi phone shows English.', 'लीक टेस्ट और रिपेयर')
   ]) };
 
   tables.steps = { key: ['sop_id', 'key', 'rev'], fields: [
@@ -112,7 +113,18 @@ const TYPES = (function () {
     f('link_sop', 'text', false, 'The Process SOP this step follows (Standard) or was copied from (Revised). Empty for an ordinary step.', 'BRAZE-CU'),
     f('link_rev', 'text', false, 'The revision of that Process SOP this step matches.', 'Rev 01'),
     f('link_key', 'text', false, 'The key of the step in that Process SOP.', 'BRAZECU-0100'),
-    f('link_mode', 'set', false, 'Standard = follows the Process SOP; Revised = an own copy. Empty for an ordinary step.', 'Standard', { set: 'link_mode' })
+    f('link_mode', 'set', false, 'Standard = follows the Process SOP; Revised = an own copy. Empty for an ordinary step.', 'Standard', { set: 'link_mode' }),
+    /* contract 1.15 (build 84b, spec.md NEXT JOB 0t18; FROM_UI_CHAT_11DEC 5.8 and 6.4): Hindi beside Gujarati, If fail, warning and tool in both,
+       the hazard icons picked per step. Every draft ends with (draft) until Divyal (Gujarati) or the Hindi checker takes the mark off. */
+    f('action_hi', 'text', false, 'The step line in Hindi, with the Glossary\'s words. A draft ends with (draft). Empty: a Hindi phone shows English.', 'टैंक सेट को वेल्डिंग एरिया में लाएँ'),
+    f('check_hi', 'text', false, 'The Check in Hindi. A draft ends with (draft). Empty: a Hindi phone shows the English Check.', 'कपड़ा साफ रहे।'),
+    f('if_fail_gu', 'text', false, 'If fail in Gujarati: the one action when the check fails. A draft ends with (draft).', 'પાણી ઉમેરો. ફરી માપો.'),
+    f('if_fail_hi', 'text', false, 'If fail in Hindi. A draft ends with (draft).', 'पानी डालें। फिर से नापें।'),
+    f('warning_gu', 'text', false, 'The warning in Gujarati. A draft ends with (draft). Empty when the step has no warning.', 'ભરેલી ટાંકી ક્યારેય ખસેડશો નહીં.'),
+    f('warning_hi', 'text', false, 'The warning in Hindi. A draft ends with (draft).', 'भरी टंकी कभी न हिलाएँ।'),
+    f('tool_gu', 'text', false, 'The tools in Gujarati, comma between, the Glossary\'s words. A draft ends with (draft).', 'માપ પટ્ટી, માર્કર'),
+    f('tool_hi', 'text', false, 'The tools in Hindi, comma between. A draft ends with (draft).', 'नापने का फीता, मार्कर'),
+    f('hazards', 'list_text', false, 'The danger icons shown with the warning, picked from: goggles, fire, fumes, cylinder, lifting, wet, warning (general). Empty: the phone finds them from the warning\'s words.', 'goggles | fire')
   ] };
 
   tables.retired_keys = { key: ['sop_id', 'key'], fields: [
@@ -166,7 +178,8 @@ const TYPES = (function () {
     f('looks_like', 'text', true, 'What the operator sees.', 'Pink spot on the white powder.'),
     f('photo', 'text', false, 'Photo file names, as written.', ''),
     /* contract 1.10 (build 79c2, spec/example_defects_gu_79c2.md part 2): the code's name in Gujarati (data step fl3: 23 drafts) */
-    f('name_gu', 'text', false, 'The code\'s name in Gujarati, with the Glossary\'s words. A draft ends with (draft) until Divyal checks it. Empty: the floor shows the English name.', 'પિન હોલ')
+    f('name_gu', 'text', false, 'The code\'s name in Gujarati, with the Glossary\'s words. A draft ends with (draft) until Divyal checks it. Empty: the floor shows the English name.', 'પિન હોલ'),
+    f('name_hi', 'text', false, 'The code\'s name in Hindi (contract 1.15). A draft ends with (draft). Empty: a Hindi phone shows the English name.', 'पिन होल')
   ] };
 
   tables.routing = { key: ['no'], fields: [
@@ -194,7 +207,8 @@ const TYPES = (function () {
     f('item', 'text', true, 'The safety or PPE item.', 'Laser safety goggles (1064 to 1080 nm, as per machine manual)'),
     f('who', 'text', true, 'Who wears or does it.', 'Welder AND helper'),
     f('used_at', 'text', true, 'Steps, as written.', 'Every laser step: 4.8, 4.9, 5.4'),
-    f('tag', 'text', false, 'Tag in Divyal\'s SOP.', 'UPCOMING')
+    f('tag', 'text', false, 'Tag in Divyal\'s SOP.', 'UPCOMING'),
+    f('icon', 'set', false, 'The picture shown on the phone for this item (contract 1.15). Empty: the phone picks one from the item\'s words.', 'goggles', { set: 'ppe_icon' })
   ]) };
 
   tables.materials = { key: ['sop_id', 'rev', 'sr'], fields: REV.concat([
@@ -303,7 +317,7 @@ const TYPES = (function () {
   ] };
 
   tables.meta = { key: [], fields: [
-    f('contract_version', 'text', true, 'Contract this data follows.', '1.14'),
+    f('contract_version', 'text', true, 'Contract this data follows.', '1.15'),
     f('data_build', 'int', true, 'Master build the data came from.', '14'),
     f('imported_at', 'datetime', true, 'When the import ran.', '2026-11-05T18:30:00+05:30'),
     f('import_note', 'text', true, 'What the import did.', '116 keys, 16 sections'),
@@ -317,6 +331,6 @@ const TYPES = (function () {
      (store.js; store/online.js on a page that only reads) */
   const added = { requests: '1.9' };
 
-  return { version: '1.14', tables: tables, removed: removed, added: added };
+  return { version: '1.15', tables: tables, removed: removed, added: added };
 })();
 if (typeof module !== 'undefined') module.exports = TYPES;

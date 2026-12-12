@@ -318,7 +318,8 @@ const ENGINE_REPORTS = (function () {
     const sum = (list, k) => list.reduce((a, r) => a + (Number(r[k]) || 0), 0);
     return { cols: HELP_COLS, rows: rows, total: { requests: sum(rows, 'requests') }, line: all.length + ' help request' + (all.length === 1 ? '' : 's') + (F.from || F.to ? ' from ' + (F.from || '…') + ' to ' + (F.to || '…') : ''),
       clear: { cols: CLEAR_COLS, rows: clear, total: { requests: sum(clear, 'requests') }, line: 'Steps to make clearer (not clear requests), for Divyal' },
-      per100: { cols: PER_COLS, rows: per, total: { requests: sum(per, 'requests'), steps: sum(per, 'steps') }, line: 'Help requests per 100 steps per person' } };
+      per100: { cols: PER_COLS, rows: per, total: { requests: sum(per, 'requests'), steps: sum(per, 'steps'),
+        per_100: sum(per, 'steps') ? Math.round(sum(per, 'requests') * 1000 / sum(per, 'steps')) / 10 : null }, line: 'Help requests per 100 steps per person' } };
   }
   function rpBook(D, F, now, meta) {
     F = F || {}; meta = meta || {};

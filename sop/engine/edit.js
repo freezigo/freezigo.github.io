@@ -15,6 +15,8 @@ const ENGINE_EDIT = (function () {
     action_gu: 'Gujarati line', why: 'Why', warning: 'Warning', tool: 'Tool', gauge_id: 'Gauge ID', material: 'Material', min: 'Min', max: 'Max', unit: 'Unit',
     limit_status: 'Limit status', check: 'Check', check_gu: 'Gujarati check', if_fail: 'If fail', skip_if: 'Skip if', hold: 'Hold', signed_by: 'Signed by', class: 'Class',
     repeat_count: 'Repeat count', photo_ref: 'Photo ref', photo_required: 'Photo required', est_min: 'Est min', remark: 'Remark',
+    action_hi: 'Hindi line', check_hi: 'Hindi check', if_fail_gu: 'Gujarati if fail', if_fail_hi: 'Hindi if fail', warning_gu: 'Gujarati warning',
+    warning_hi: 'Hindi warning', tool_gu: 'Gujarati tool', tool_hi: 'Hindi tool', hazards: 'Hazard icons',   /* 84b: contract 1.15 */
     link_sop: 'Process SOP', link_rev: 'Process SOP revision', link_key: 'Process SOP step', link_mode: 'Use as' };
   /* the link fields change only by an insert or "Make it a Revised copy" (engine/process.js), never in the step form */
   const FIXED = ['key', 'sop_id', 'rev', 'seq', 'section', 'class', 'signed_by', 'link_sop', 'link_rev', 'link_key', 'link_mode'];
@@ -143,7 +145,7 @@ const ENGINE_EDIT = (function () {
      example_new_sop.md part 11, build 33) */
   /* build 80c2 (contract 1.12, spec/example_check_gu_80c2.md part 3): the Gujarati Check (check_gu) too, when it is a draft; refused as
      before when neither is a draft */
-  const GU_FIELDS = ['action_gu', 'check_gu'];
+  const GU_FIELDS = ['action_gu', 'check_gu', 'if_fail_gu', 'warning_gu', 'tool_gu'];   /* 84b: the Gujarati fields of 1.15 too */
   function guDrafts(step) { const o = {}; for (const f of GU_FIELDS) { if (T.guDraft(step[f])) { o[f] = T.guChecked(step[f]); } } return o; }
   function checkGujarati(step, ctx, sopSteps) {
     checkCtx(ctx, 'checkGujarati');

@@ -194,7 +194,11 @@ const ENGINE_FLOOR_RUN = (function () {
      six words): goggles, fire, fumes, cylinder, lifting, wet; a warning with no keyword: the general sign (85%) */
   const WARN = [['goggles', /\b(laser|goggles?)\b/i], ['fire', /\b(acetone|spray|fire|sr ?998)\b/i], ['fumes', /\b(vapou?r|fumes?|ventilated)\b/i],
     ['cylinder', /\b(nitrogen|cylinders?)\b/i], ['lifting', /\b(lift|turn|persons|kg)\b/i], ['wet', /\b(floor dry|wet)\b/i]];
-  function flWarnIcons(text) {
+  const HAZARDS = WARN.map(w => w[0]).concat(['warning']);
+  function flWarnIcons(text, hazards) {
+    /* 84b (6.4): the icons picked on the step (hazards: a list or "a, b") when any is known; the keyword search only for a step with none */
+    const hz = (Array.isArray(hazards) ? hazards : String(hazards || '').split(',')).map(x => String(x).trim().toLowerCase()).filter(x => HAZARDS.indexOf(x) >= 0);
+    if (hz.length) { return hz; }
     if (!text || !String(text).trim()) { return []; }
     const out = WARN.filter(w => w[1].test(text)).map(w => w[0]);
     return out.length ? out : ['warning'];
@@ -279,9 +283,16 @@ const ENGINE_FLOOR_RUN = (function () {
   }
 
   /* flCanSign(person, run) → a Supervisor or QC person signs a hold, never on a run they lead (spec USERS AND ROLES; FLOOR_PEOPLE part 6.8) */
-  function flCanSign(person, run) {
-    const r = flRoles(person);
-    return !!person && (r.indexOf('Supervisor') >= 0 || r.indexOf('QC') >= 0) && person.id !== (run && run.lead);
+  function flCanSign(person, run, step) {
+    const r = flRoles(person), need = flSignRole(step);   /* 84b (12DEC 4 g): a hold that names a role is signed only by that role */
+    if (!person || person.id === (run && run.lead)) { return false; }
+    return need ? r.indexOf(need) >= 0 : (r.indexOf('Supervisor') >= 0 || r.indexOf('QC') >= 0);
+  }
+  /* flSignRole(step) → the role a hold's own words name (84b, FROM_UI_CHAT_12DEC 4 g): "QC" → QC, "supervisor" → Supervisor, else null */
+  function flSignRole(step) {
+    if (!step || step.step_type !== 'Hold') { return null; }
+    const t = String(step.action || '') + ' ' + String(step.check || '');
+    return /\bQC\b/.test(t) ? 'QC' : /\bsupervisor\b/i.test(t) ? 'Supervisor' : null;
   }
   /* flRoles(person) → the floor roles of a person (build 82, Vishal 11 Dec 01:38 IST: "one person can be given multiple roles"): floor_roles
      when the ERP gives it, else [floor_role] */
@@ -493,7 +504,7 @@ const ENGINE_FLOOR_RUN = (function () {
      row has no number (a setting with no value in the SOP). Never a value the Check does not give. */
   function flParts(step, lang) {
     const gu = lang === 'gu' && step.action_gu && String(step.action_gu).trim();
-    const lines = partsOf(flLine(step, lang)), checks = partsOf(step.check);
+    const lines = partsOf(flLine(step, lang)), checks = partsOf(step.check), ckl = partsOf(inLang(step, 'check', 'check_gu', 'check_hi', lang) || '');
     const verbs = lines.map(p => (p.label ? verbOf(p.text, !!gu) : null));
     let verb = null;
     if (lines.length >= 2) {
@@ -506,7 +517,8 @@ const ENGINE_FLOOR_RUN = (function () {
       const ck = (lines.length === 1 && !p.label) ? String(step.check || '') : ((checks.find(x => x.label === p.label) || {}).text || '');
       const values = action ? flValues(ck) : [];
       const shared = verb && verbs[i] && verbs[i].verb === verb;
-      return { label: p.label, text: shared ? verbs[i].rest : p.text, values: values,
+      const own = p.label ? ((ckl.find(x => x.label === p.label) || checks.find(x => x.label === p.label) || {}).text || '') : '';   /* 84b (12DEC 2 c) */
+      return { label: p.label, text: shared ? verbs[i].rest : p.text, values: values, check: own ? noTag(own) : '',
         ask: action && (NEEDED.test(ck) || (!!verb && p.label !== '' && values.length === 0)) };
     });
     return { verb: verb, parts: parts };
@@ -556,6 +568,8 @@ const ENGINE_FLOOR_RUN = (function () {
 
   /* ---- build 84, the zero-question floor (FROM_UI_CHAT_11DEC part 6; tests/golden74.js; spec/example_floor_84.md) ---- */
   /* the sentences of a text, each with its full stop; a sentence about the record sheet (the phone is the record: 6.1 item 12) left out */
+  /* 84b (12DEC 2 c): a [VALUE NEEDED ...] tag is never printed: a ? stands for it (the amber ? on a part) */
+  const noTag = t => String(t).replace(/\s*\[VALUE NEEDED[^\]]*\]/gi, ' ?').replace(/ \?(?=[.,;:])/g, ' ?').replace(/\s{2,}/g, ' ').trim();
   const SHEET = /record sheet|રેકોર્ડ શીટ|रिकॉर्ड शीट/i;
   const sentences = t => String(t).split(/(?<=[.।])\s+(?=[A-Z0-9"(\u0A80-\u0AFF\u0900-\u097F])/);
   const noSheet = t => sentences(t).map(s => s.trim()).filter(s => s && !SHEET.test(s)).join(' ').trim();
@@ -564,7 +578,7 @@ const ENGINE_FLOOR_RUN = (function () {
   function flCheckLine(step, lang) {
     const t = step ? inLang(step, 'check', 'check_gu', 'check_hi', lang) : '';
     if (!t || !String(t).trim()) { return { text: '', long: false }; }
-    const text = noSheet(undraft(t));
+    const text = noTag(noSheet(undraft(t)));
     return { text: text, long: text.length > 160 };
   }
   /* flToolName(step, lang, glossary) → the tool under the step (item 10): none for "None", "-" or empty; the Glossary's word in the
@@ -572,6 +586,8 @@ const ENGINE_FLOOR_RUN = (function () {
   function flToolName(step, lang, glossary) {
     const t = step && step.tool !== null && step.tool !== undefined ? String(step.tool).trim() : '';
     if (!t || /^(none|-|–|n\/a)$/i.test(t)) { return ''; }
+    const own = (lang === 'gu' || lang === 'hi') && step['tool_' + lang] && String(step['tool_' + lang]).trim() ? undraft(step['tool_' + lang]) : '';   /* 84b: contract 1.15 */
+    if (own) { return own; }
     if ((lang === 'gu' || lang === 'hi') && Array.isArray(glossary)) {
       const g = glossary.find(x => x && x.term && String(x.term).trim().toLowerCase() === t.toLowerCase());
       if (g && g[lang] && String(g[lang]).trim()) { return undraft(g[lang]); }
@@ -613,8 +629,10 @@ const ENGINE_FLOOR_RUN = (function () {
     const bad = l.filter(n => /-BAD\b/i.test(n));
     if (!good || !bad.length) { return null; }
     return { good: good, bad: bad.map(function (f) {
-      const d = (defects || []).find(x => flPhotoFiles(x && x.photo).indexOf(f) >= 0);
       const words = (f.match(/-BAD-?([A-Za-z0-9-]*)\./i) || [])[1] || '';
+      const ws = words.replace(/-/g, ' ').trim().toLowerCase();   /* 84b (12DEC 2 a): else the code whose English name holds the file's words */
+      const d = (defects || []).find(x => flPhotoFiles(x && x.photo).indexOf(f) >= 0) ||
+        (ws ? (defects || []).find(x => x && x.name && (' ' + String(x.name).toLowerCase() + ' ').indexOf(' ' + ws + ' ') >= 0) : null);
       return { file: f, name: d ? flDefectName(d, lang) : words.replace(/-/g, ' ').trim() };
     }) };
   }
@@ -699,7 +717,20 @@ const ENGINE_FLOOR_RUN = (function () {
     if (hasA && m >= a) { return 'next'; }
     return null;
   }
-  return { flCheckLine, flToolName, flRepeatOf, flTapView, flWait, flWaitLeft, flGoodBad, flListItems, flSerialWrite, flSetupAnswer, flHelpers, flUnitWord,
+  /* ---- build 84b (FROM_UI_CHAT_12DEC; contract 1.15; tests/golden75.js) ---- */
+  /* flSecName(section, lang) → the section's name in the phone's language (name_gu, name_hi; "(draft)" off), else English */
+  function flSecName(sec, lang) { return sec ? String(inLang(sec, 'name', 'name_gu', 'name_hi', lang) || '') : ''; }
+  /* flWarnText(step, lang) → the warning's sentence in the phone's language (warning_gu, warning_hi; "(draft)" off), else English */
+  function flWarnText(step, lang) { return step ? String(inLang(step, 'warning', 'warning_gu', 'warning_hi', lang) || '') : ''; }
+  /* flNeedsDraft(sections) → the Needs to draft (6.4): a process section after the first with no needs_sections takes the section before it */
+  function flNeedsDraft(sections) {
+    const P = (sections || []).filter(x => Number(x.section) >= 3).sort((a, b) => a.section - b.section);
+    return P.slice(1).filter((x, i) => !(Array.isArray(x.needs_sections) && x.needs_sections.length)).map(function (x) {
+      const before = P[P.indexOf(x) - 1];
+      return { section: x.section, needs_sections: [before.section] };
+    });
+  }
+  return { flSecName, flWarnText, flNeedsDraft, flSignRole, flCheckLine, flToolName, flRepeatOf, flTapView, flWait, flWaitLeft, flGoodBad, flListItems, flSerialWrite, flSetupAnswer, flHelpers, flUnitWord,
     flAutoHelp, flHelpRoute, flHelpState, flHelpInbox, flHelpOpen, flEscalate, HELP_REASONS,
     flFailView, flIfFail, flDoneFails, flCanEdit, flValues, flParts, flCheckText, flRestartNext, flRunSteps, flNeeds, flCards, flSteps, flView, flNext, flSkip, flAsks, flRepeat, flRepairs, flSetups, flJudge, flWarnIcons, flDefects, flSummary, flSuper, flCanSign, flRoles, flNewMark, flInstallCase,
     flLine, flDefectName, flDoneView, flTimeShown, flQueue, flCanUndo, flWhyIcon, flPhotoFiles, flPhotoNames, flStepPhoto, flDefectPhoto, flPhotoAsk, flPhotoKeep, flStepPictures, flDrawings, PAUSE_REASONS };

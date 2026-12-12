@@ -472,7 +472,26 @@ const ENGINE_RELEASE = (function () {
     };
   }
 
-  return { releaseCheck, stepFlags, releaseLines, releaseLabel, nextRev, revisionAfterEdit, lockText, signersFor, acceptedItems, releaseResult, floorRev, signRevision, logWalk, compareSummary, releaseRevision, releaseHistoryRow,
+  /* releaseToCheck(tables, sopId, rev) → { block: false, lines } (build 84b, FROM_UI_CHAT_11DEC 6.4 item 25 and 6.8): lines to check that never
+     block a release: a warning with no hazard icons picked, a process section after the first with no Needs, a "(Picture n)" with no picture
+     on the revision, a step with no Hindi line; in step order, by kind (hazards, needs, picture, hindi per step) */
+  function releaseToCheck(tables, sopId, rev) {
+    const of = n => (tables[n] || []).filter(r => r.sop_id === sopId && r.rev === rev);
+    const steps = of('steps').slice().sort((a, b) => a.seq - b.seq), secs = of('sections').filter(x => Number(x.section) >= 3).sort((a, b) => a.section - b.section);
+    const pics = of('pictures').map(p => p.picture_id);
+    const hz = s => (Array.isArray(s.hazards) ? s.hazards : String(s.hazards || '').split(',')).map(x => String(x).trim()).filter(Boolean);
+    const lines = [];
+    steps.filter(s => !empty(s.warning) && !hz(s).length).forEach(s => lines.push({ what: 'hazards', where: s.step_no, text: s.step_no + ': the warning has no hazard icons' }));
+    secs.slice(1).filter(x => !(Array.isArray(x.needs_sections) && x.needs_sections.length)).forEach(x => lines.push({ what: 'needs', where: String(x.section), text: 'Section ' + x.section + ': no Needs' }));
+    steps.forEach(function (s) {
+      const t = [s.action, s.check].map(x => String(x || '')).join(' ');
+      (t.match(/\(Picture (\d+)\)/g) || []).map(m => 'Picture ' + m.replace(/\D/g, '')).filter((p, i, a) => a.indexOf(p) === i && pics.indexOf(p) < 0)
+        .forEach(p => lines.push({ what: 'picture', where: s.step_no, text: s.step_no + ': ' + p + ' has no picture' }));
+    });
+    steps.filter(s => !empty(s.action) && empty(s.action_hi)).forEach(s => lines.push({ what: 'hindi', where: s.step_no, text: s.step_no + ': no Hindi line' }));
+    return { block: false, lines: lines };
+  }
+  return { releaseToCheck, releaseCheck, stepFlags, releaseLines, releaseLabel, nextRev, revisionAfterEdit, lockText, signersFor, acceptedItems, releaseResult, floorRev, signRevision, logWalk, compareSummary, releaseRevision, releaseHistoryRow,
     releaseAsk, signState, SIGNERS, TO_SIGN };
 })();
 if (typeof module !== 'undefined') module.exports = ENGINE_RELEASE;

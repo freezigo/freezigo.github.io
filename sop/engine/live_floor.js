@@ -16,7 +16,7 @@ const ENGINE_LIVE_FLOOR = (function () {
   /* the fields of a step a live edit changes (tools/live_floor_sql.js LIVE_STEP_FIELDS), in the form's order: the two of level 1 first */
   const FIRST = ['action', 'action_gu'];
   const MORE = ['check', 'check_gu', 'if_fail', 'why', 'warning', 'tool', 'material', 'gauge_id', 'min', 'max', 'unit', 'limit_status', 'skip_if', 'repeat_count',
-    'photo_ref', 'photo_required', 'est_min', 'remark'];
+    'photo_ref', 'photo_required', 'est_min', 'remark', 'action_hi', 'check_hi', 'if_fail_gu', 'if_fail_hi', 'warning_gu', 'warning_hi', 'tool_gu', 'tool_hi'];   /* 84b: the texts of 1.15 */
   const LIMITS = ['min', 'max', 'limit_status'];
   const WAITS_WHEN_EMPTIED = ['check', 'warning', 'if_fail'];
   const parseJson = v => { try { return JSON.parse(v); } catch (e) { return null; } };

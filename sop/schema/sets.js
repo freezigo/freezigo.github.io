@@ -12,6 +12,8 @@ const SETS = {
   class: ['Critical', 'Major', 'Minor'],
   signed_by: ['Operator', 'Operator + Supervisor'],
   item_status: ['Available', 'Soon', 'Later'],
+  ppe_icon: ['goggles', 'gloves', 'shoes', 'sleeves', 'chain', 'mask', 'ear', 'fire', 'general'],   // 1.15 (build 84b): the phone's picture of a safety item
+  hazard: ['goggles', 'fire', 'fumes', 'cylinder', 'lifting', 'wet', 'warning'],   // 1.15: the hazard icons of a step's warning
   tool_type: ['Tool', 'Machine'],
   vn_owner: ['Divyal', 'Hazrat', 'Raj', 'Samrat'],
   defect_section_type: ['Incoming', 'Fit-up', 'Weld', 'Dimension',

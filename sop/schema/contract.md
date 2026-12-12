@@ -653,3 +653,14 @@ logged in spec.md's decision log with its reason.
   two columns (empty on every row there) and sets sop_meta to 1.14: the page of 83 and the step go together.
 - Hindi (FROM_UI_CHAT_11DEC 5.8: the Hindi texts beside each Gujarati one) is not in 1.14: it comes as 1.15 with build 83b (spec.md
   NEXT JOB 0t16).
+
+## Changes in 1.15 (2026-12-12, Vishal's standing order of 7 Dec 2026 (contract changes approved, logged with their reason); FROM_UI_CHAT_11DEC.md 5.8 and 6.4; FROM_UI_CHAT_12DEC.md 2 a; the fire of 12 Dec 08:06 IST; spec\example_floor_84b.md part 2)
+- steps: action_hi, check_hi (Hindi beside the Gujarati line and Check); if_fail_gu, if_fail_hi; warning_gu, warning_hi; tool_gu, tool_hi
+  (text, empty allowed; a draft ends with "(draft)" until a person checks it); hazards (list, the icons of the warning, from: goggles, fire,
+  fumes, cylinder, lifting, wet, warning; empty: the phone finds them from the warning's words). Reason: a newcomer who reads Gujarati or
+  Hindi meets no English sentence on a step (12DEC 2 a); the hazard icons are picked, not guessed (6.4).
+- sections: name_hi. defects: name_hi. safety_items: icon (set ppe_icon). Reason: the same, on the cards, the codes and the PPE line.
+- The fields are added at the end of each table. 1.3 to 1.14 files read as 1.15 (the new fields empty). Every write says 1.15.
+- Online: the step 20261212090000_sop_floor_84b adds the columns, sets sop_meta 1.15, widens the live edit's fields and a copy's batch
+  fields, and carries the fields in the plan of a work order: the page of 84b and the step go together.
+- A batch or a live edit may carry the texts of 1.15; hazards changes only in a new revision (as a step's structure).

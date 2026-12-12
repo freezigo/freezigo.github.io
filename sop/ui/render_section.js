@@ -170,10 +170,15 @@ const RENDER_SECTION = (function () {
     const tools = (locked || st.link_mode === 'Standard' ? '' : photoTools(st));
     const tool = has(st.tool) && !none(st.tool);
     /* [label, html or null when empty]; Warning first, then Check with its Target and If fail, Why after Remark (Samrat 2026-11-12, part 19.2) */
-    const rows = [['Warning', has(st.warning) ? '⚠ ' + lines(st.warning) : null], ['Check', has(st.check) ? lines(st.check) : null],
+    /* 84b (contract 1.15): the hazard icons and the Gujarati and Hindi warning in the Warning row; the Hindi Check in the Check row */
+    const hz = [].concat(st.hazards || []).filter(Boolean);
+    const rows = [['Warning', has(st.warning) ? '⚠ ' + (hz.length ? '[' + esc(hz.join(', ')) + '] ' : '') + lines(st.warning) + (has(st.warning_gu) ? '<br><span class="gu" lang="gu">' + lines(st.warning_gu) + '</span>' : '') +
+        (has(st.warning_hi) ? '<br><span class="hi" lang="hi">' + lines(st.warning_hi) + '</span>' : '') : null],
+      ['Check', has(st.check) ? lines(st.check) + (has(st.check_hi) ? '<br><span class="hi" lang="hi">' + lines(st.check_hi) + '</span>' : '') : null],
       ['Gujarati check', has(st.check_gu) ? '<span class="gu" lang="gu">' + lines(st.check_gu) + '</span>' : null],   /* build 80c2 (contract 1.12): under the Check */
       ['Target', st.limit_status && st.limit_status !== 'Not applicable' ? '<b>' + esc(st.target) + '</b>' : null],
-      ['If fail', has(st.if_fail) ? lines(st.if_fail) : null],
+      ['If fail', has(st.if_fail) ? lines(st.if_fail) + (has(st.if_fail_gu) ? '<br><span class="gu" lang="gu">' + lines(st.if_fail_gu) + '</span>' : '') +
+        (has(st.if_fail_hi) ? '<br><span class="hi" lang="hi">' + lines(st.if_fail_hi) + '</span>' : '') : null],   /* 84b (1.15): in Gujarati and Hindi under it */
       ['Photos and pictures', (st.images || []).length || tools ? RENDER_POP.thumbs(st.key, st.images || []) + tools : null],
       ['Type', esc(st.step_type) + ' · Class ' + esc(st.class) + ' · Signed by ' + esc(st.signed_by)],
       ['Tool', tool || st.gauge_id ? (tool ? lines(st.tool) : '') + (st.gauge_id ? (tool ? ' · ' : '') + 'Gauge ' + esc(st.gauge_id) : '') : null],

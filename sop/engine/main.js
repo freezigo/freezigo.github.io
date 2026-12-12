@@ -159,6 +159,7 @@ const ENGINE = (function () {
     const rel = release(t, input.files, sop);
     /* build 74b (spec/example_to_release_74b.md): the To release list; a copy's values needed are its good version's (vnOf) */
     if (rel) { rel.lines = R.releaseLines(Object.assign({}, t, { values_needed: vnAll }), sop.sop_id, sop.current_rev, input.files || [], rel.accepted); }
+    if (rel) { rel.to_check = R.releaseToCheck(t, sop.sop_id, sop.current_rev).lines; }   /* 84b (6.4 item 25): lines to check, never blocking */
     const goodId = CP.isCopy(sop) ? sop.copy_of : sop.sop_id;
     /* build 74: per section, the rows that stop the release and the rows with no Gujarati line (the counts on the section buttons) */
     const flags = R.stepFlags(steps, input.files || []), vnById = byId(vnAll);
