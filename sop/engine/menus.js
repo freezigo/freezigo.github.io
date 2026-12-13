@@ -63,8 +63,10 @@ const ENGINE_MENUS = (function () {
   /* the rows of the card (part 19.2), its title line (Action) and its Gujarati line, each with the step fields it edits in the edit
      form's order; Hold edits Step type (the Builder gives the hold number). A row with no fields is not typed on the step: its line
      says where it changes. */
-  const CARD_ROWS = { 'Action': ['action'], 'Gujarati line': ['action_gu'], 'Warning': ['warning'], 'Check': ['check'], 'Gujarati check': ['check_gu'],
-    'Target': ['min', 'max', 'unit', 'limit_status'], 'If fail': ['if_fail'], 'Type': ['step_type'], 'Hold': ['step_type'], 'Tool': ['tool', 'gauge_id'],
+  /* 84c (spec.md NEXT JOB 0t19): the texts of contract 1.15 in the row that shows them: the Hindi line, the warning's Gujarati, Hindi and hazard
+     icons, the Hindi Check, If fail in Gujarati and Hindi, the tool's names */
+  const CARD_ROWS = { 'Action': ['action'], 'Gujarati line': ['action_gu'], 'Hindi line': ['action_hi'], 'Warning': ['warning', 'warning_gu', 'warning_hi', 'hazards'], 'Check': ['check', 'check_hi'], 'Gujarati check': ['check_gu'],
+    'Target': ['min', 'max', 'unit', 'limit_status'], 'If fail': ['if_fail', 'if_fail_gu', 'if_fail_hi'], 'Type': ['step_type'], 'Hold': ['step_type'], 'Tool': ['tool', 'gauge_id', 'tool_gu', 'tool_hi'],
     'Material': ['material'], 'Skip if': ['skip_if'], 'Repeat and time': ['repeat_count', 'est_min'], 'Photo required': ['photo_required'],
     'Photos and pictures': ['photo_ref'], 'Remark': ['remark'], 'Why': ['why'], 'Values Needed on this step': [], 'Defects found at this step': [], 'Process SOP': [],
     'Key · Seq': [] };   /* build 76: Key and Seq, the card's last row behind "+ n more" */

@@ -516,6 +516,14 @@ const ENGINE_CHART = (function () {
     return MAIN.checkGujarati({ tables: t, sop_id: c.sop.sop_id, rev: c.rev.rev, key: input.key, ctx: input.ctx });
   }
 
+  /* checkHindi({ tables, sop_id, key, ctx }): "Hindi checked" on a step of the current revision (84c), as Gujarati checked */
+  function checkHindi(input) {
+    need(input, ['tables', 'sop_id', 'key', 'ctx'], 'checkHindi');
+    const t = input.tables, c = current(t, input.sop_id, 'checkHindi');
+    if (c.locked) { return lockedRefusal(c); }
+    return MAIN.checkHindi({ tables: t, sop_id: c.sop.sop_id, rev: c.rev.rev, key: input.key, ctx: input.ctx });
+  }
+
   /* checkGujaratiSection({ tables, sop_id, section, ctx }): "Gujarati checked" for a whole section of the current revision (build 76b) */
   function checkGujaratiSection(input) {
     need(input, ['tables', 'sop_id', 'section', 'ctx'], 'checkGujaratiSection');
@@ -675,7 +683,7 @@ const ENGINE_CHART = (function () {
 
   return { applyBatchLists, flowView, stepsChartView, saveSection, arrow, moveSection, addSection, retirePreview, retireSection, retireStep, moveStepTo, notesOpen,
     noteAdd, noteEdit, noteClose, noteReopen, noteDelete, noteMove, textsToCheck, kickstart, startBlank, chartPlan, chartGroups: KS.chartGroups,
-    findSops, insertProcess, reviseLinked, useOf, saveHeader, saveRow, removeRow, guDefectRow, checkGujarati, checkGujaratiSection, photoName, photoRef, renumberPreview, renumber, saveText, keepText,
+    findSops, insertProcess, reviseLinked, useOf, saveHeader, saveRow, removeRow, guDefectRow, checkGujarati, checkHindi, checkGujaratiSection, photoName, photoRef, renumberPreview, renumber, saveText, keepText,
     applyFixes, applyFix, addPicture, removePicture };
 })();
 if (typeof module !== 'undefined') module.exports = ENGINE_CHART;

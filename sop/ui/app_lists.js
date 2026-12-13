@@ -101,6 +101,24 @@ const APP_LISTS = (function () {
     }
   }
 
+  /* wireHi(area, done): "Hindi checked" on the step cards of area (84c), as wireGu; done(r, ctx) writes and redraws */
+  function wireHi(area, done) {
+    for (const b of area.querySelectorAll('.btn-hi-check')) {
+      b.onclick = () => guard('ui checkHindi', function () {
+        const st = state.tables.steps.find(s => s.key === b.dataset.key && s.sop_id === sopId() && s.rev === state.view.sop.current_rev);
+        return APP_REASON.ask('Hindi checked ' + (st ? st.step_no : b.dataset.key), async function (reason, dry) {
+          const ctx = { who: state.editor, now: APP.nowIso(), next_hist_id: await STORE.nextId('history', 'hist_id'), reason: reason };
+          const r = ENGINE_CHART.checkHindi({ tables: state.tables, sop_id: sopId(), key: b.dataset.key, ctx: ctx });
+          if (r.refusals) { return r.refusals; }
+          if (dry) { return null; }
+          log('engine → ui', 'checkHindi ' + b.dataset.key);
+          await done(r, ctx);
+          return null;
+        }, refs => { b.insertAdjacentHTML('afterend', '<span class="refusal"> ' + RENDER.esc(refs.map(x => x.message).join(' · ')) + '</span>'); });
+      });
+    }
+  }
+
   /* build 76b (spec/example_forms_76b.md part 7): "Gujarati checked: section 9 (6 lines)" on the Steps view; done(r, ctx) writes and redraws */
   function wireGuSection(area, done) {
     for (const b of area.querySelectorAll('.btn-gu-section')) {
@@ -134,5 +152,5 @@ const APP_LISTS = (function () {
     for (const b of body.querySelectorAll('.btn-row-remove')) { b.onclick = () => guard('ui removeRow', () => removeRow(b.dataset.table, b.dataset.key)); }
   }
 
-  return { wire, wireGu, wireGuSection, openHeader, openRow, removeRow };
+  return { wire, wireGu, wireHi, wireGuSection, openHeader, openRow, removeRow };
 })();

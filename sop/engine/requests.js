@@ -26,8 +26,9 @@ const ENGINE_REQUESTS = (function () {
   const cut = v => (v === null || v === undefined ? v : (String(v).length > 60 ? String(v).slice(0, 50).replace(/\s+$/, '') + '…' : String(v)));
 
   /* ---- part 2: the rows that take a request ---- */
-  const STEP_ROWS = { 'Action': ['action'], 'Gujarati line': ['action_gu'], 'Warning': ['warning'], 'Check': ['check'], 'Gujarati check': ['check_gu'], 'Target': ['min', 'max', 'unit', 'limit_status'],
-    'If fail': ['if_fail'], 'Tool': ['tool', 'gauge_id'], 'Material': ['material'], 'Skip if': ['skip_if'], 'Repeat and time': ['repeat_count', 'est_min'],
+  /* 84c: the texts of contract 1.15 in their rows (the hazard icons are picked in the Builder, never asked for: no request) */
+  const STEP_ROWS = { 'Action': ['action'], 'Gujarati line': ['action_gu'], 'Hindi line': ['action_hi'], 'Warning': ['warning', 'warning_gu', 'warning_hi'], 'Check': ['check', 'check_hi'], 'Gujarati check': ['check_gu'], 'Target': ['min', 'max', 'unit', 'limit_status'],
+    'If fail': ['if_fail', 'if_fail_gu', 'if_fail_hi'], 'Tool': ['tool', 'gauge_id', 'tool_gu', 'tool_hi'], 'Material': ['material'], 'Skip if': ['skip_if'], 'Repeat and time': ['repeat_count', 'est_min'],
     'Photo required': ['photo_required'], 'Remark': ['remark'], 'Why': ['why'] };
   const SECTION_ROWS = { 'Needs': ['needs_note'], 'Ends with': ['ends_with'], 'Est min': ['est_min'], 'Skilled': ['skilled'], 'Helper': ['helper'],
     'Restart': ['restart_step'], 'Max wait': ['max_wait'], 'Manpower': ['manpower'] };

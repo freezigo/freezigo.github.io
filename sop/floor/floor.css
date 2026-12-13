@@ -285,3 +285,11 @@ button { font: inherit; color: inherit; border: 0; border-radius: 14px; cursor: 
 .solvedcard .sc-q { font-size: 40px; font-weight: 800; text-align: center; margin-top: 24px; }
 .solvedcard .bottom button { flex: 1; min-height: 96px; font-size: 48px; }
 .bottom .main.go.autono { background: var(--green); color: #fff; opacity: 1; }   /* 2 e: 4.2's NO, a live button */
+
+/* 84c (FROM_UI_CHAT_12DEC 5 i to k): the person called on a hold; who calls on the sign card */
+.called { margin: 14px 0 4px; font-size: 26px; text-align: center; }
+.called b { font-size: 28px; }
+.callinfo { margin: 10px 0; padding: 10px 12px; border-radius: 12px; background: #3a2f12; color: #fff3cf; border: 2px solid #e0a82e; }
+.callinfo .caller { font-size: 22px; }
+.callinfo .check { margin-top: 6px; font-size: 18px; }
+.callinfo .crew { margin-top: 6px; font-size: 18px; color: #f0dca0; }

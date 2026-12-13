@@ -533,6 +533,7 @@ const APP = (function () {
     }
     if ($('btn-club')) { $('btn-club').onclick = function () { guard('ui clubTicked', APP_ACTIONS.clubTicked); }; }
     APP_LISTS.wireGu($('section-view'), async function (r, ctx) { await writeTables(r.tables, ctx); await refreshSection(null); });
+    APP_LISTS.wireHi($('section-view'), async function (r, ctx) { await writeTables(r.tables, ctx); await refreshSection(null); });   /* 84c */
     APP_LISTS.wireGuSection($('section-view'), async function (r, ctx) { await writeTables(r.tables, ctx); await refreshSection(null); });   /* build 76b */
     APP_PHOTOS.wireAdd($('section-view'), async function (r, ctx) { await writeTables(r.tables, ctx); await refreshSection(null); });
     APP_PICTURES.wireAdd($('section-view'), async function (r, ctx) { await writeTables(r.tables, ctx); await refreshSection(null); });

@@ -271,13 +271,14 @@ const ENGINE_FLOOR_RUN = (function () {
 
   /* flSuper(workOrders, holds, calls) → the supervisor's list (79b): the repair-limit stops first, then the holds that wait (oldest first),
      then the bells (oldest first) (guess 125); each with the serial */
-  function flSuper(workOrders, holds, calls) {
+  function flSuper(workOrders, holds, calls, me) {
     const serial = id => { const w = workOrders.find(x => x.wo_id === id); return w ? w.serial : ''; };
     const by = k => (a, b) => ms(a[k]) - ms(b[k]);
     const call = x => ({ kind: 'call', call_id: x.call_id, why: x.why || 'bell', wo_id: x.wo_id, serial: serial(x.wo_id), section: x.section, person_id: x.person_id, run_id: x.run_id, at: x.at });
     const lim = calls.filter(x => x.why === 'repair_limit').sort(by('at')).map(call);
-    const hl = holds.slice().sort(by('operator_at')).map(x => ({ kind: 'hold', rec_id: x.rec_id, run_id: x.run_id, wo_id: x.wo_id, serial: serial(x.wo_id), section: x.section, key: x.key,
-      lead: x.lead, at: x.operator_at }));
+    /* 84c (12DEC 5 k): a hold with a person called reaches only that person */
+    const hl = holds.filter(x => !x.called || !me || x.called === me).sort(by('operator_at')).map(x => ({ kind: 'hold', rec_id: x.rec_id, run_id: x.run_id, wo_id: x.wo_id,
+      serial: serial(x.wo_id), section: x.section, key: x.key, lead: x.lead, at: x.operator_at, called: x.called || null, crew: x.crew || [], ask: !!x.ask }));
     const bell = calls.filter(x => x.why !== 'repair_limit').sort(by('at')).map(call);
     return lim.concat(hl, bell);
   }
@@ -287,6 +288,18 @@ const ENGINE_FLOOR_RUN = (function () {
     const r = flRoles(person), need = flSignRole(step);   /* 84b (12DEC 4 g): a hold that names a role is signed only by that role */
     if (!person || person.id === (run && run.lead)) { return false; }
     return need ? r.indexOf(need) >= 0 : (r.indexOf('Supervisor') >= 0 || r.indexOf('QC') >= 0);
+  }
+  /* flCallList(people, run, step, not) → the people the lead may call to sign a hold or an asked ✗ (84c, FROM_UI_CHAT_12DEC 5 i): those who may
+     sign it (flCanSign: the role the hold names, never the lead), less the ids in not (🔁 call another: the list again without him), by name */
+  function flCallList(people, run, step, not) {
+    const out = (people || []).filter(p => flCanSign(p, run, step) && (not || []).indexOf(p.id) < 0);
+    return out.sort((a, b) => String(a.name).toLowerCase() < String(b.name).toLowerCase() ? -1 : 1);
+  }
+  /* flCalls(rec) → the calls of a record, oldest first (84c, 12DEC 5 j): each earlier call with "changed, did not come", then the one now */
+  function flCalls(rec) {
+    if (!rec) { return []; }
+    const old = Array.isArray(rec.calls) ? rec.calls.map(c => ({ person: c.person, by: c.by, at: c.at, ended: c.ended || null, ended_at: c.ended_at || null })) : [];
+    return rec.called ? old.concat([{ person: rec.called, by: rec.called_by || null, at: rec.called_at || null, ended: null, ended_at: null }]) : old;
   }
   /* flSignRole(step) → the role a hold's own words name (84b, FROM_UI_CHAT_12DEC 4 g): "QC" → QC, "supervisor" → Supervisor, else null */
   function flSignRole(step) {
@@ -732,7 +745,7 @@ const ENGINE_FLOOR_RUN = (function () {
   }
   return { flSecName, flWarnText, flNeedsDraft, flSignRole, flCheckLine, flToolName, flRepeatOf, flTapView, flWait, flWaitLeft, flGoodBad, flListItems, flSerialWrite, flSetupAnswer, flHelpers, flUnitWord,
     flAutoHelp, flHelpRoute, flHelpState, flHelpInbox, flHelpOpen, flEscalate, HELP_REASONS,
-    flFailView, flIfFail, flDoneFails, flCanEdit, flValues, flParts, flCheckText, flRestartNext, flRunSteps, flNeeds, flCards, flSteps, flView, flNext, flSkip, flAsks, flRepeat, flRepairs, flSetups, flJudge, flWarnIcons, flDefects, flSummary, flSuper, flCanSign, flRoles, flNewMark, flInstallCase,
+    flFailView, flIfFail, flDoneFails, flCanEdit, flValues, flParts, flCheckText, flRestartNext, flRunSteps, flNeeds, flCards, flSteps, flView, flNext, flSkip, flAsks, flRepeat, flRepairs, flSetups, flJudge, flWarnIcons, flDefects, flSummary, flSuper, flCanSign, flCallList, flCalls, flRoles, flNewMark, flInstallCase,
     flLine, flDefectName, flDoneView, flTimeShown, flQueue, flCanUndo, flWhyIcon, flPhotoFiles, flPhotoNames, flStepPhoto, flDefectPhoto, flPhotoAsk, flPhotoKeep, flStepPictures, flDrawings, PAUSE_REASONS };
 })();
 if (typeof module !== 'undefined') module.exports = ENGINE_FLOOR_RUN;

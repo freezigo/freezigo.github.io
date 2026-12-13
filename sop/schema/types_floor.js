@@ -12,6 +12,9 @@
    1.7 (build 80, S5; spec/example_pm_80.md; the standing order of 7 Dec 2026, Vishal's Change of row 211): work_orders closed_why,
    closed_by, closed_at (a work order Cancelled before it started or Stopped after, with the reason), added at the end by the step
    20261210160000_sop_pm_80; section_runs.stop_why takes work_order (the run stopped with its work order).
+   1.10 (build 84c; FROM_UI_CHAT_12DEC.md section 5, Vishal 12 Dec 2026 20:04 IST): step_records called, called_by, called_at and calls (one
+   named signer per hold: the lead picks one person of the role; 🔁 call another keeps the first call), added at the end by the step
+   20261213090000_sop_floor_84c.
    1.9 (build 84; FROM_UI_CHAT_11DEC.md part 6, Vishal 11 Dec 2026 15:55 IST): the tables floor_help and floor_help_log (🙋), step_records taps,
    section_runs no_helper_by, the pause reason Safety.
    1.8 (build 83; FROM_UI_CHAT_11DEC.md part 5, Vishal 11 Dec 2026 12:38 to 12:45 IST): step_records asked_at and asked_by (🙋 the lead asks
@@ -122,7 +125,11 @@ const TYPES_FLOOR = (function () {
     f('undone_at', 'datetime', false, 'When the lead unticked it (within one minute of the tick); the record stays and floor_edits keeps the edit.', '', { since: '1.6' }),
     f('asked_at', 'datetime', false, 'When the lead asked a Supervisor or QC person to let this NOT OK go ahead (🙋).', '', { since: '1.8' }),
     f('asked_by', 'uuid', false, 'Who asked: ' + PERSON, '', { since: '1.8' }),
-    f('taps', 'json', false, 'A step with Repeat count over 1: the time of each ✓ (one record for the set).', '["2026-12-12T10:00:05+05:30", "2026-12-12T10:01:40+05:30"]', { since: '1.9' })
+    f('taps', 'json', false, 'A step with Repeat count over 1: the time of each ✓ (one record for the set).', '["2026-12-12T10:00:05+05:30", "2026-12-12T10:01:40+05:30"]', { since: '1.9' }),
+    f('called', 'uuid', false, 'The ONE person the lead called to sign this hold or asked NOT OK (🙋); only that person gets the card. ' + PERSON, '', { since: '1.10' }),
+    f('called_by', 'uuid', false, 'Who made the call (the lead): ' + PERSON, '', { since: '1.10' }),
+    f('called_at', 'datetime', false, 'When the call was made.', '', { since: '1.10' }),
+    f('calls', 'json', false, 'The earlier calls of this record (🔁 call another), oldest first, each with person, by, at, ended "changed, did not come" and ended_at; never deleted.', '[{"person": "…", "ended": "changed, did not come"}]', { since: '1.10' })
   ]) };
 
   /* 1.9 (build 84; FROM_UI_CHAT_11DEC.md part 6.3, Vishal 11 Dec 2026 15:55 IST): 🙋 a help request and every change of it */
@@ -206,6 +213,6 @@ const TYPES_FLOOR = (function () {
     f('fixed_in_rev', 'text', false, 'Revision that fixed them.', '')
   ] };
 
-  return { version: '1.9', tables: tables };
+  return { version: '1.10', tables: tables };
 })();
 if (typeof module !== 'undefined') module.exports = TYPES_FLOOR;

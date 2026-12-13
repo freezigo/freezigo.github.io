@@ -172,7 +172,11 @@ const RENDER_SECTION = (function () {
     /* [label, html or null when empty]; Warning first, then Check with its Target and If fail, Why after Remark (Samrat 2026-11-12, part 19.2) */
     /* 84b (contract 1.15): the hazard icons and the Gujarati and Hindi warning in the Warning row; the Hindi Check in the Check row */
     const hz = [].concat(st.hazards || []).filter(Boolean);
-    const rows = [['Warning', has(st.warning) ? '⚠ ' + (hz.length ? '[' + esc(hz.join(', ')) + '] ' : '') + lines(st.warning) + (has(st.warning_gu) ? '<br><span class="gu" lang="gu">' + lines(st.warning_gu) + '</span>' : '') +
+    const rows = [
+      /* 84c: the Hindi line as a row of its own (right-click edits it); a draft has Hindi checked on an open revision */
+      ['Hindi line', has(st.action_hi) ? '<span class="hi' + (ENGINE_TEXT.guDraft(st.action_hi) ? ' draft' : '') + '" lang="hi">' + lines(st.action_hi) + '</span>' +
+        (!locked && [st.action_hi, st.check_hi, st.if_fail_hi, st.warning_hi, st.tool_hi].some(x => has(x) && ENGINE_TEXT.guDraft(x)) ? ' <button class="btn-hi-check" data-key="' + esc(st.key) + '" title="Read the Hindi texts, fix them if needed, then click: (draft) comes off">Hindi checked</button>' : '') : null],
+      ['Warning', has(st.warning) ? '⚠ ' + (hz.length ? '[' + esc(hz.join(', ')) + '] ' : '') + lines(st.warning) + (has(st.warning_gu) ? '<br><span class="gu" lang="gu">' + lines(st.warning_gu) + '</span>' : '') +
         (has(st.warning_hi) ? '<br><span class="hi" lang="hi">' + lines(st.warning_hi) + '</span>' : '') : null],
       ['Check', has(st.check) ? lines(st.check) + (has(st.check_hi) ? '<br><span class="hi" lang="hi">' + lines(st.check_hi) + '</span>' : '') : null],
       ['Gujarati check', has(st.check_gu) ? '<span class="gu" lang="gu">' + lines(st.check_gu) + '</span>' : null],   /* build 80c2 (contract 1.12): under the Check */

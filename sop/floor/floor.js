@@ -26,7 +26,7 @@
   const E = ENGINE_FLOOR_RUN;
   const O = CONFIG.online;
   const K = { token: 'fz.floor.token', person: 'fz.floor.person', lang: 'fz.floor.lang', dev: 'fz.floor.device', n: 'fz.floor.n', queue: 'fz.floor.queue',
-    jobs: 'fz.floor.jobs', people: 'fz.floor.people', pics: 'fz.floor.pics', taps: 'fz.floor.taps', ticks: 'fz.floor.ticks', waits: 'fz.floor.waits', heard: 'fz.floor.heard' };
+    jobs: 'fz.floor.jobs', people: 'fz.floor.people', pics: 'fz.floor.pics', taps: 'fz.floor.taps', ticks: 'fz.floor.ticks', waits: 'fz.floor.waits', heard: 'fz.floor.heard', called: 'fz.floor.called' };
   const WORDS = {
     start: { en: 'Start', gu: 'શરૂ કરો', hi: 'शुरू करें' }, finish: { en: 'Finish', gu: 'પૂરું કરો', hi: 'पूरा करें' },
     hold: { en: 'Hold started', gu: 'હોલ્ડ શરૂ', hi: 'होल्ड शुरू' }, serial: { en: 'Serial', gu: 'સીરીયલ', hi: 'सीरियल' },
@@ -40,7 +40,8 @@
     drawing: { en: 'Drawing', gu: 'ડ્રોઇંગ', hi: 'ड्रॉइंग' }, sign: { en: 'Sign', gu: 'સહી', hi: 'साइन' }, skip: { en: 'Skip', gu: 'છોડો', hi: 'छोड़ें' },
     again: { en: 'Again', gu: 'ફરી', hi: 'फिर से' }, waiting: { en: 'Waiting', gu: 'બાકી', hi: 'बाकी' }, refused: { en: 'Stuck', gu: 'અટક્યું', hi: 'अटका' },
     callqc: { en: 'Call QC', gu: 'QCને બોલાવો', hi: 'QC को बुलाएँ' },   /* 84b (12DEC 4 g) */
-    callsup: { en: 'Call supervisor', gu: 'સુપરવાઇઝરને બોલાવો', hi: 'सुपरवाइज़र को बुलाएँ' }, nowork: { en: 'No work now', gu: 'હમણાં કામ નથી', hi: 'अभी काम नहीं' },
+    callsup: { en: 'Call supervisor', gu: 'સુપરવાઇઝરને બોલાવો', hi: 'सुपरवाइज़र को बुलाएँ' },
+    callother: { en: 'Call another', gu: 'બીજાને બોલાવો', hi: 'दूसरे को बुलाएँ' }, callsyou: { en: 'calls you', gu: 'તમને બોલાવે છે', hi: 'आपको बुला रहे हैं' },   /* 84c (12DEC 5 j, k) */ nowork: { en: 'No work now', gu: 'હમણાં કામ નથી', hi: 'अभी काम नहीं' },
     unclear: { en: 'Not clear', gu: 'સમજાતું નથી', hi: 'समझ नहीं आया' }, tool: { en: 'Tool', gu: 'સાધન', hi: 'औज़ार' }, material: { en: 'Material', gu: 'મટીરીયલ', hi: 'मटीरियल' },
     machine: { en: 'Machine', gu: 'મશીન', hi: 'मशीन' }, safety: { en: 'Safety', gu: 'સલામતી', hi: 'सुरक्षा' }, other: { en: 'Other', gu: 'બીજું', hi: 'अन्य' },
     saved: { en: 'Saved here', gu: 'અહીં સાચવ્યું', hi: 'यहाँ रखा' }, sent: { en: 'Sent', gu: 'મોકલ્યું', hi: 'भेजा' }, seen: { en: 'Seen', gu: 'જોયું', hi: 'देखा' },
@@ -99,7 +100,7 @@
     people: ls.get(K.people, []), screen: 'jobs', pick: null, pin: '', pinBad: false, wo: null, section: null, run: null, crewPick: [], entry: '', slip: false,
     flash: null, defect: null, shot: null, shotUrl: null, noPhotoOk: false, overlay: null, syncing: false, online: true, summary: null, sign: null,
     kept: ls.get(K.pics, { have: {}, missing: {} }), picUrl: {}, picBusy: false, photoName: null,
-    taps: ls.get(K.taps, {}), ticks: ls.get(K.ticks, {}), waits: ls.get(K.waits, {}), heard: ls.get(K.heard, []), noHelperBy: null, helpPick: null, checkOpen: false
+    taps: ls.get(K.taps, {}), ticks: ls.get(K.ticks, {}), waits: ls.get(K.waits, {}), heard: ls.get(K.heard, []), called: ls.get(K.called, {}), call: null, noHelperBy: null, helpPick: null, checkOpen: false
   };
   const w = k => (WORDS[k] && (WORDS[k][S.lang] || WORDS[k].en)) || k;
   const esc = t => String(t === null || t === undefined ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -342,12 +343,13 @@
     const v = view();
     const wos = v.J.work_orders.map(x => ({ wo_id: x.wo_id, serial: x.serial, status: x.status, sections: x.plan.sections, steps: stepCounts(x) }));
     const cards = E.flCards(wos, v.runs, S.person && S.person.id);
-    const sup = isSuper() ? E.flSuper(v.J.work_orders, v.holds, v.calls).map(function (x) {
+    const sup = isSuper() ? E.flSuper(v.J.work_orders, v.holds, v.calls, S.person && S.person.id).map(function (x) {
       const wo = woOf(x.wo_id), s = wo ? secOf(wo, x.section) : { section: x.section, name: '' };
       const icon = x.kind === 'hold' ? '✍' : x.why === 'repair_limit' ? '🛑' : '🔔';
       const sub = x.kind === 'hold' ? esc(stepNo(wo, x.key)) : x.why === 'bell' ? esc(nameOf(x.person_id)) : '';
+      const who = x.kind === 'hold' && x.called ? ' · 🙋 ' + esc(nameOf(x.lead)) : '';   /* 84c (12DEC 5 k): who calls */
       return '<button class="card ' + (x.kind === 'hold' ? 'hold' : x.why === 'repair_limit' ? 'stopped' : 'call') + '" data-act="super" data-kind="' + x.kind + '" data-id="' + esc(x.rec_id || x.call_id) + '">' +
-        '<span class="pic">' + icon + '</span><span><div class="serial">' + esc(x.serial || '') + '</div><div class="sec">' + (x.section || '') + ' · ' + esc(secName(s)) + '</div></span>' +
+        '<span class="pic">' + icon + '</span><span><div class="serial">' + esc(x.serial || '') + '</div><div class="sec">' + (x.section || '') + ' · ' + esc(secName(s)) + who + '</div></span>' +
         '<span class="state">' + sub + '</span></button>';
     }).join('\u0001') : '';
     /* 84 (item 20): the open help requests on top of the list (🛡️ first, red; then oldest first; no minutes) */
@@ -467,7 +469,7 @@
         '<div class="failcode">✗ ' + esc(rec.defect_code || '') + codeName(c.wo, rec.defect_code) + '</div>' +
         (E.flIfFail(step, S.lang) ? '<div class="iffail">🔧 ' + esc(E.flIfFail(step, S.lang)).replace(/\n/g, '<br>') + '</div>' : '') + '</div>';
       if (c.next.ask) {
-        return top(true) + bar + helpers + pic + head + failBox + '<div class="signers">⏳ ' + esc(signers(c.run).join(' · ')) + '</div><div class="grow"></div><div class="bottom"><span class="asked">🙋 ⏳</span>' + lab('sign-here', '✍', 'sign', 'main sign') + '</div>';
+        return top(true) + bar + helpers + pic + head + failBox + calledHtml(c, step) + '<div class="grow"></div><div class="bottom">' + (calledOf(c, step) ? lab('recall', '🔁', 'callother', 'recall') : '<span class="asked">🙋 ⏳</span>') + lab('sign-here', '✍', 'sign', 'main sign') + '</div>';
       }
       const lim = E.flRepairs(c.list, c.run);
       return top(true, 'fail-undo') + bar + helpers + pic + head + failBox + '<div class="grow"></div><div class="bottom choose">' + pz +
@@ -476,8 +478,8 @@
     if (c.next.skip === 'auto') { return top(true) + bar + helpers + pic + head + '<div class="grow"></div><div class="bottom"><button class="main skipping" disabled>⏭</button></div>'; }
     if (step.step_type === 'Hold') {
       if (c.next.wait) {   /* the hold's line big, as on F4: what the supervisor checks (FLOOR_TRY_10DEC finding 3); 84: ⏳ and who can sign */
-        return top(true) + bar + helpers + pic + '<div class="holdcard"><div class="big">⏳</div>' + head + '<div class="signers">' + esc(signers(c.run, step).join(' · ')) + '</div></div>' +
-          '<div class="bottom">' + pz + lab('sign-here', '✍', 'sign', 'main sign') + '</div>';
+        return top(true) + bar + helpers + pic + '<div class="holdcard"><div class="big">⏳</div>' + head + calledHtml(c, step, true) + '</div>' +
+          '<div class="bottom">' + pz + (calledOf(c, step) ? lab('recall', '🔁', 'callother', 'recall') : '') + lab('sign-here', '✍', 'sign', 'main sign') + '</div>';
       }
       /* 84 (item 11): "Hold started" becomes "🙋 call the supervisor" */
       return top(true) + bar + helpers + pic + '<div class="holdcard"><div class="big">⏳</div>' + head + '</div><div class="bottom">' + pz + '<button class="main stop" data-act="hold">🙋 ' + esc(w(E.flSignRole(step) === 'QC' ? 'callqc' : 'callsup')) + '</button></div>';
@@ -535,6 +537,27 @@
   const clock = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
   /* the names of the people who can sign a hold or an asked ✗ of this run (84 item 11: while waiting) */
   function signers(run, step) { return ((S.jobs && S.jobs.people) || []).filter(p => E.flCanSign(p, run, step)).map(p => p.name); }   /* 84b (12DEC 4 g): the hold's role */
+  /* 84c (12DEC 5 i, j): the ONE person the lead called to sign this hold or asked ✗ (this phone's last call, else the server's record) */
+  function calledOf(c, step) {
+    const rec = E.flView([step], c.recs, c.run)[0];
+    return S.called[c.run.run_id + '|' + step.key] || (rec && rec.called) || null;
+  }
+  /* the waiting card: the called person's name big; with nobody called (an older hold), the names who can sign, as in 84b */
+  function calledHtml(c, step, hold) {
+    const id = calledOf(c, step);
+    if (id) { return '<div class="called">🙋 <b>' + esc(nameOf(id)) + '</b></div>'; }
+    return '<div class="signers">' + (hold ? '' : '⏳ ') + esc(signers(c.run, hold ? step : undefined).join(' · ')) + '</div>';
+  }
+  /* 84c (12DEC 5 i): the lead picks ONE person of the role (big name tiles, as F1); 🔁 call another shows the list without him */
+  function drawCall() {
+    const g = S.call, wo = woOf(S.wo);
+    const head = '<div class="head"><span class="pic">🙋</span><span><div class="serial">' + esc(wo ? wo.serial : '') + '</div><div class="sec">' + chip(g.step.step_no) + ' ' +
+      esc(E.flLine(g.step, S.lang)) + '</div></span></div>';
+    const tt = '<div class="top"><span class="me"></span>' + langTiles() + '</div>';
+    const list = E.flCallList((S.jobs && S.jobs.people) || [], g.run, g.kind === 'ask' ? undefined : g.step, g.not);
+    return tt + head + '<div class="grow"></div><div class="tiles">' + list.map(p => '<button class="tile" data-act="call-who" data-id="' + esc(p.id) + '">' + esc(p.name) + '</button>').join('') + '</div>' +
+      (list.length ? '' : '<div class="empty">✗</div>') + '<div class="bottom"><button class="icon-btn" data-act="call-cancel">‹</button></div>';
+  }
   const unitText = (t, step) => String(t).replace(new RegExp(' ' + String(step.unit || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$'), ' ' + E.flUnitWord(step.unit, S.lang));
   /* 84 (item 6): GOOD with ✓ and each BAD with ✗ and its name, side by side; tap = full screen */
   function goodBad(gb) {
@@ -643,7 +666,11 @@
       return tt + head + '<div class="grow"></div><div class="codes">' + codes.map(k => '<button class="code' + (g.defect === k ? ' on' : '') + '" data-act="sign-code" data-k="' + esc(k) + '">' + codeIcon(wo0, k) + '<small>' + esc(k) + '</small>' + codeName(wo0, k) + '</button>').join('') + '</div>' +
         '<div class="bottom"><button class="icon-btn" data-act="sign-cancel">‹</button><button class="yes" data-act="sign-save"' + (g.defect ? '' : ' disabled style="opacity:.4"') + '>✓</button></div>';
     }
-    return tt + head + (g.by ? '<div class="pin-name">' + esc(g.by) + '</div>' : '') + (g.err ? '<div class="empty bad">☁ ✗</div>' : '') + '<div class="grow"></div>' +
+    /* 84c (12DEC 5 k): on the called person's own phone: who calls him, the Check line, the helpers on the section */
+    const ck = step ? E.flCheckLine(step, S.lang).text : '';
+    const mine = g.own ? '<div class="callinfo"><div class="caller">🙋 <b>' + esc(nameOf(g.lead)) + '</b> ' + esc(w('callsyou')) + '</div>' + (ck ? '<div class="check">' + esc(ck) + '</div>' : '') +
+      ((g.crew || []).length ? '<div class="crew">👥 ' + g.crew.map(id => esc(nameOf(id))).join(' · ') + '</div>' : '') + '</div>' : '';
+    return tt + head + mine + (g.by ? '<div class="pin-name">' + esc(g.by) + '</div>' : '') + (g.err ? '<div class="empty bad">☁ ✗</div>' : '') + '<div class="grow"></div>' +
       '<div class="bottom"><button class="icon-btn" data-act="sign-cancel">‹</button><button class="no" data-act="sign-no">✗</button><button class="yes" data-act="sign-ok">✓</button></div>';
   }
   async function sendSign(result, code) {
@@ -761,6 +788,7 @@
     else if (S.screen === 'finish') { h = drawFinish(); }
     else if (S.screen === 'settings') { h = drawSettings(); }
     else if (S.screen === 'sign' && S.sign) { h = drawSign(); }
+    else if (S.screen === 'call' && S.call) { h = drawCall(); }
     else { h = drawJobs(); }
     app.innerHTML = h + drawOverlay();
     if (S.lockUntil && Date.now() < S.lockUntil) { app.querySelectorAll(TICKS.map(t => '[data-act="' + t + '"]').join(',')).forEach(b => b.classList.add('locked')); }
@@ -860,7 +888,7 @@
       const v = view();
       if (el.dataset.kind === 'call') { queue({ kind: 'answer', call_id: el.dataset.id }); return draw(); }
       const h = v.holds.find(x => x.rec_id === el.dataset.id); if (!h) { return; }
-      S.sign = { rec_id: h.rec_id, wo: h.wo_id, section: h.section, key: h.key, lead: h.lead, own: true, step: 'result', ask: !!h.ask };
+      S.sign = { rec_id: h.rec_id, wo: h.wo_id, section: h.section, key: h.key, lead: h.lead, own: true, step: 'result', ask: !!h.ask, crew: h.crew || [], called: h.called || null };
       return go('sign');
     }
     if (a === 'sign-here') {
@@ -868,6 +896,20 @@
       if (!rec || rec.local || !rec.rec_id) { return sync(); }   /* the hold must reach the server before it is signed */
       S.sign = { rec_id: rec.rec_id, wo: S.wo, section: S.section, key: st.key, lead: S.person.id, own: false, step: 'pick', pin: '', ask: rec.result === 'NOT OK' };
       return go('sign');
+    }
+    if (a === 'call-who' && S.call) {   /* 84c: the call goes with the hold, the 🙋 or the 🔁 */
+      const g = S.call, id = el.dataset.id;
+      if (g.kind === 'hold') { queue({ kind: 'step', run_id: S.run, key: g.step.key, result: 'HOLD', called: id }); lockTicks(); }
+      else if (g.kind === 'ask') { queue({ kind: 'ask', run_id: S.run, rec_id: g.rec_id, called: id }); }
+      else { queue({ kind: 'recall', run_id: S.run, rec_id: g.rec_id, called: id }); }
+      S.called[S.run + '|' + g.step.key] = id; ls.set(K.called, S.called); S.call = null; return go('step');
+    }
+    if (a === 'call-cancel') { S.call = null; return go('step'); }
+    if (a === 'recall') {
+      const c0 = current(), st = c0.list[c0.next.index], rec = E.flView([st], c0.recs, c0.run)[0];
+      if (!rec || rec.local || !rec.rec_id) { return sync(); }   /* the first call must reach the server before another is called */
+      S.call = { kind: 'recall', step: st, run: c0.run, rec_id: rec.rec_id, not: [calledOf(c0, st)] };
+      return go('call');
     }
     if (a === 'sign-who') { const p = ((S.jobs && S.jobs.people) || []).find(x => x.id === el.dataset.id); S.sign.who = p; S.sign.step = 'pin'; S.sign.pin = ''; return draw(); }
     if (a === 'sign-cancel') {
@@ -973,7 +1015,9 @@
     if (a === 'ask') {   /* 83: 🙋 the step stays NOT OK with its code; a Supervisor or QC person signs "go ahead" or no */
       const rec = E.flView([step], c.recs, c.run)[0];
       if (!rec || !rec.rec_id) { return; }
-      queue({ kind: 'ask', run_id: S.run, rec_id: rec.rec_id }); return draw();
+      const can = E.flCallList((S.jobs && S.jobs.people) || [], c.run, undefined, []);   /* 84c: pick ONE (none online: as before) */
+      if (can.length < 2) { queue(Object.assign({ kind: 'ask', run_id: S.run, rec_id: rec.rec_id }, can.length ? { called: can[0].id } : {})); if (can.length) { S.called[S.run + '|' + step.key] = can[0].id; ls.set(K.called, S.called); } return draw(); }   /* one person: called straight away (guess 357) */
+      S.call = { kind: 'ask', step: step, run: c.run, rec_id: rec.rec_id, not: [] }; return go('call');
     }
     if (a === 'fail-back') { S.entry = ''; S.defect = null; S.shot = null; S.shotUrl = null; S.slip = false; return go('step'); }   /* 83: nothing recorded */
     if (a === 'fail-undo') {   /* 83: ‹ after ✓: the ✗ unticked within the minute (as ↩️), else My jobs */
@@ -1001,7 +1045,15 @@
       }
       queue({ kind: 'step', run_id: S.run, key: step.key, result: 'OK' }); clearStep(wk); lockTicks(); return draw();
     }
-    if (a === 'hold') { queue({ kind: 'step', run_id: S.run, key: step.key, result: 'HOLD' }); lockTicks(); return draw(); }
+    if (a === 'hold') {   /* 84c (12DEC 5 i): 🙋 opens the list of the people of the hold's role; the lead picks one */
+      const can = E.flCallList((S.jobs && S.jobs.people) || [], c.run, step, []);
+      if (can.length < 2) {   /* nobody online: as 84b; one person of the role: called straight away, no list to tap (guess 357) */
+        queue(Object.assign({ kind: 'step', run_id: S.run, key: step.key, result: 'HOLD' }, can.length ? { called: can[0].id } : {}));
+        if (can.length) { S.called[S.run + '|' + step.key] = can[0].id; ls.set(K.called, S.called); }
+        lockTicks(); return draw();
+      }
+      S.call = { kind: 'hold', step: step, run: c.run, not: [] }; return go('call');
+    }
     if (a === 'notok') { S.defect = null; S.shot = null; S.shotUrl = null; S.noPhotoOk = false; return go('defect'); }
     if (a === 'key') {
       const k = el.dataset.k; S.slip = false; S.flash = null;

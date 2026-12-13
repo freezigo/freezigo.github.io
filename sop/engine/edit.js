@@ -157,6 +157,20 @@ const ENGINE_EDIT = (function () {
     return editStep(step, off, ctx, sopSteps);
   }
 
+  /* checkHindi(step, ctx, sopSteps) → { step, history } or { refusals } (84c, spec.md NEXT JOB 0t19): "Hindi checked", as Gujarati checked:
+     "(draft)" taken off every Hindi text of the step that is a draft (line, Check, If fail, warning, tool); refused when none is */
+  const HI_FIELDS = ['action_hi', 'check_hi', 'if_fail_hi', 'warning_hi', 'tool_hi'];
+  function hiDrafts(step) { const o = {}; for (const f of HI_FIELDS) { if (T.guDraft(step[f])) { o[f] = T.guChecked(step[f]); } } return o; }
+  function checkHindi(step, ctx, sopSteps) {
+    checkCtx(ctx, 'checkHindi');
+    const off = hiDrafts(step);
+    if (!Object.keys(off).length) {
+      if (empty(step.action_hi)) { return { refusals: [{ field: 'action_hi', message: 'Step ' + step.step_no + ' has no Hindi line.' }] }; }
+      return { refusals: [{ field: 'action_hi', message: 'The Hindi line of ' + step.step_no + ' is not a draft.' }] };
+    }
+    return editStep(step, off, ctx, sopSteps);
+  }
+
   /* checkGujaratiSection(steps, sec, ctx) → { refusals } or { refusals: null, steps, section, history } (build 76b, spec/example_forms_76b.md
      part 7): "(draft)" taken off every draft Gujarati line of the section, its name first, then its steps in order; one History row each.
      steps = the steps of the revision (only those of sec.section are read); section = the section row when its name was a draft, else null */
@@ -255,6 +269,6 @@ const ENGINE_EDIT = (function () {
       field: spec.field, old_value: t, new_value: t, reason: 'Text checked: kept as it is' }];
   }
 
-  return { checkStep, editStep, historyRows, draftStep, giveValue, editVnText, keepText, checkGujarati, checkGujaratiSection, asText, coerce, derive, checkCtx, LABEL, TEXT_FIELDS, FIXED };
+  return { checkStep, editStep, historyRows, draftStep, giveValue, editVnText, keepText, checkGujarati, checkHindi, checkGujaratiSection, asText, coerce, derive, checkCtx, LABEL, TEXT_FIELDS, FIXED };
 })();
 if (typeof module !== 'undefined') module.exports = ENGINE_EDIT;

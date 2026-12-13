@@ -36,6 +36,7 @@ const ENGINE_LIVE = (function () {
       if (row === 'Target') { return s.step_type === 'Reading' || s.step_type === 'Hold' ? LIMITS.slice() : []; }
       if (TAG_ROWS[row]) { return hasTag(s[TAG_ROWS[row]]) ? [TAG_ROWS[row]] : []; }
       if (row === 'Gujarati check') { return ['check_gu']; }   /* build 80c2: as the Gujarati line */
+      if (row === 'Hindi line') { return ['action_hi']; }   /* 84c: as the Gujarati line (the step of 84b lets a live edit change it) */
       return row === 'Gujarati line' ? ['action_gu'] : [];
     }
     if (kind === 'section') { return SEC_ROWS[row] ? SEC_ROWS[row].slice() : []; }

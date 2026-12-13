@@ -218,7 +218,7 @@ const ENGINE_FORMS = (function () {
     'Open again', 'Note', 'Request', 'Copy', 'Sign'];
   /* kept, with the reason in example_words_76c.md 1.1: the skill's operations, labels the database writes, the Add ▾ items, the browser's
      own words, the admin tools, doors, folds and view switches */
-  const KEPT = [/^(Club|Split|Renumber|Undo|Merge)\b/, /^Make this the good version$/, /^Make it a Revised copy$/, /^Gujarati checked\b/,
+  const KEPT = [/^(Club|Split|Renumber|Undo|Merge)\b/, /^Make this the good version$/, /^Make it a Revised copy$/, /^Gujarati checked\b/, /^Hindi checked\b/,
     /^(Step|Sub-step|Section|Process SOP) (after|under|at the start of)\b/, /^Print \/ Save as PDF$/, /^(Pick|Open) folder$/, /^Switch\b/,
     /^Put this PC's new files online$/, /^Mark a PC folder as an archive$/, /^Pick the folder and put it online$/, /^Save the data online as a SOP App folder$/,
     /^Admin tools\b/, /^Back to main SOP$/, /^Open\b/, /^New SOP$/, /▸$/, /▾$/, /^[−+] /, /^(Short|Full|Big view|Minimise|Show in full|Unpin)$/,

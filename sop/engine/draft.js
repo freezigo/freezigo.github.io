@@ -38,6 +38,12 @@ const ENGINE_DRAFT = (function () {
     /* build 67 (spec/example_draft_notes.md): open notes on the Flow chart, each on the box of its section */
     notes: ['section', 'step', 'text']
   };
+  /* 84c (spec.md NEXT JOB 0t19): the texts of contract 1.15, written by Save as a draft file and read back when a file has them. They are not
+     in PARTS: the prompt (engine/prompt.js, from PARTS) does not ask for them, so the prompt's words stay as they are; a file without them
+     reads as before */
+  const PARTS_115 = { steps: ['action_hi', 'check_hi', 'if_fail_gu', 'if_fail_hi', 'warning_gu', 'warning_hi', 'tool_gu', 'tool_hi', 'hazards'], sections: ['name_hi'],
+    safety_items: ['icon'] };
+  const allOf = part => PARTS[part].concat(PARTS_115[part] || []);
   const NOTE_MAX = 300;
   /* the contract table of each part, and the fields of that table the Builder gives itself (never read from a file) */
   const TABLE = { sop: 'sops', revision: 'sop_revisions', sections: 'sections', steps: 'steps', safety_items: 'safety_items', materials: 'materials', tools: 'tools',
@@ -80,8 +86,8 @@ const ENGINE_DRAFT = (function () {
     const out = { format: FORMAT, version: VERSION, prompt: null, made_on: made && !empty(made.on) ? made.on : null, made_by: made && !empty(made.by) ? made.by : 'SOP Builder',
       source: 'SOP Builder: ' + sopId + ' ' + rev + (good === sopId ? '' : ' (copy ' + sop.copy_name + ' of ' + good + ')'),
       sop: Object.assign(pick(sop, PARTS.sop), { sop_id: good }), revision: pick(SEL.revisionOf(tables, sopId, rev), PARTS.revision),
-      sections: SEL.sectionsOf(tables, sopId, rev).map(r => pick(r, PARTS.sections)), steps: SEL.stepsOf(tables, sopId, rev).map(r => pick(r, PARTS.steps)) };
-    for (const name of LISTS) { out[name] = mine(name).map(r => pick(r, PARTS[name])); }
+      sections: SEL.sectionsOf(tables, sopId, rev).map(r => pick(r, allOf('sections'))), steps: SEL.stepsOf(tables, sopId, rev).map(r => pick(r, allOf('steps'))) };
+    for (const name of LISTS) { out[name] = mine(name).map(r => pick(r, allOf(name))); }
     const vnAll = tables.values_needed || [];
     out.values_needed = vnAll.filter(v => v.sop_id === good && empty(v.value)).concat(good === sopId ? [] : vnAll.filter(v => v.sop_id === sopId && empty(v.value)))
       .map(r => pick(r, PARTS.values_needed));
@@ -132,7 +138,7 @@ const ENGINE_DRAFT = (function () {
   function fields(part, row, place, req, out) {
     const clean = {};
     for (const k of Object.keys(row)) {
-      if (PARTS[part].indexOf(k) >= 0) { continue; }
+      if (allOf(part).indexOf(k) >= 0) { continue; }
       /* build 69: a field the Builder no longer has (manpower_people of prompt v4 to v6): left out, a word only when it has a value */
       if (((TYPESX.removed || {})[TABLE[part]] || []).indexOf(k) >= 0) {
         if (!empty(row[k])) { out.warn(place + k + ' ' + (typeof row[k] === 'string' ? row[k] : JSON.stringify(row[k])) + ' is not read since contract 1.7 (27 Nov 2026): left out. Give skilled and helper instead.'); }
@@ -145,6 +151,11 @@ const ENGINE_DRAFT = (function () {
       if (r.msg) { out.refuse(part, place + r.msg); }
       else if (r.v === null && req.indexOf(name) >= 0) { out.refuse(part, place + label(name) + ' is empty'); }
       clean[name] = r.v;
+    }
+    for (const name of (PARTS_115[part] || [])) {   /* 84c: read when the file has it */
+      if (!(name in row)) { continue; }
+      const r = value(defOf(part, name), row[name]);
+      if (r.msg) { out.refuse(part, place + r.msg); } else { clean[name] = r.v; }
     }
     return clean;
   }

@@ -325,6 +325,20 @@ const ENGINE = (function () {
     return afterChange(t, sop, revision, sopSteps.map(s => (s.key === step.key ? r.step : s)), r.history, input.ctx);
   }
 
+  /* checkHindi({ tables, sop_id, rev, key, ctx }) → { refusals } or the tables to write (84c): "(draft)" taken off a step's Hindi texts */
+  function checkHindi(input) {
+    need(input, ['tables', 'sop_id', 'rev', 'key', 'ctx'], 'checkHindi');
+    const t = input.tables;
+    const sop = SEL.sopOf(t, input.sop_id);
+    const revision = SEL.revisionOf(t, input.sop_id, input.rev);
+    const sopSteps = SEL.stepsOf(t, input.sop_id, input.rev);
+    const step = sopSteps.find(s => s.key === input.key);
+    if (!step) { throw new Error('engine.checkHindi: ' + input.sop_id + ' ' + input.rev + ' has no step with key ' + input.key); }
+    const r = E.checkHindi(step, input.ctx, sopSteps);
+    if (r.refusals) { return { refusals: r.refusals }; }
+    return afterChange(t, sop, revision, sopSteps.map(s => (s.key === step.key ? r.step : s)), r.history, input.ctx);
+  }
+
   /* checkGujaratiSection({ tables, sop_id, rev, section, ctx }) → { refusals } or the tables to write (build 76b, spec/example_forms_76b.md
      part 7): "(draft)" taken off every draft Gujarati line of a section, its name and its steps */
   function checkGujaratiSection(input) {
@@ -747,7 +761,7 @@ const ENGINE = (function () {
   }
 
   return { sopList: sopList, sopCards: sopCards, todayCounts: todayCounts, setCardPhoto: setCardPhoto, sopView: sopView, sectionView: sectionView, saveStep: saveStep, addStep: addStep, saveNewStep: saveNewStep, writeSteps: writeSteps, exportGujarati: exportGujarati, importGujarati: importGujarati, glossaryGapsOf: glossaryGapsOf,
-    clubSteps: clubSteps, splitStep: splitStep, moveStep: moveStep, checkGujarati: checkGujarati, checkGujaratiSection: checkGujaratiSection, photoRef: photoRef, insertProcess: insertProcess, reviseLinked: reviseLinked, giveValue: giveValue, mergeValues: mergeValues, newRevision: newRevision, compare: compare,
+    clubSteps: clubSteps, splitStep: splitStep, moveStep: moveStep, checkGujarati: checkGujarati, checkHindi: checkHindi, checkGujaratiSection: checkGujaratiSection, photoRef: photoRef, insertProcess: insertProcess, reviseLinked: reviseLinked, giveValue: giveValue, mergeValues: mergeValues, newRevision: newRevision, compare: compare,
     signRevision: signRevision, logWalk: logWalk, releaseRevision: releaseRevision, floorView: floorView, textsOf: textsOf,
     saveCopy: saveCopy, compareCopy: compareCopy, promoteCopy: promoteCopy, deleteCopy: deleteCopy, applyBatchSteps: applyBatchSteps, COPY_LOCK: COPY_LOCK };
 })();

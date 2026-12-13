@@ -102,6 +102,7 @@ const APP_STEPS = (function () {
     if ($('btn-step-insert')) { $('btn-step-insert').onclick = () => guard('ui insertProcessForm', () => APP_PROC.openInsert(key)); }
     APP_PHOTOS.wire(area, { [st.key]: st.images });
     APP_LISTS.wireGu(area, (r, ctx) => afterRenumber(r, ctx, 'checkGujarati'));
+    APP_LISTS.wireHi(area, (r, ctx) => afterRenumber(r, ctx, 'checkHindi'));   /* 84c */
     APP_PHOTOS.wireAdd(area, (r, ctx) => afterRenumber(r, ctx, 'photoRef'));
     APP_PICTURES.wireAdd(area, (r, ctx) => afterRenumber(r, ctx, 'addPicture'));
     for (const b of area.querySelectorAll('.btn-edit')) { b.onclick = () => guard('ui editStepChart', () => openStepForm(key)); }
