@@ -34,6 +34,9 @@ const APP_KICK = (function () {
   }
   const draftLine = (sopId, openId) => (openId === sopId ? '' : ' Your copy ' + FIRST_DRAFT + ' is open: write the SOP here, then Final change and Send.');   /* build 78 (spec/example_batch_78.md part 6) */
   function draw() {
+    const k0 = kick();
+    k0.can_record = !!(state.online && typeof ENGINE_RECORD !== 'undefined' && state.me && (state.me.roles || []).indexOf('edit') >= 0);   /* build 84g */
+    if (k0.start === 'recording' && k0.can_record && (k0.recs === null || k0.recs === undefined) && !k0.recs_loading) { loadRecordings(); }
     const old = $('kick-card');
     const html = RENDER_KICK.card(kick(), listed(), SETS.level);
     if (old) { old.outerHTML = html; } else { main().insertAdjacentHTML('beforeend', html); }
@@ -70,6 +73,7 @@ const APP_KICK = (function () {
     }
     if ($('btn-blank-make')) { $('btn-blank-make').onclick = () => guard('ui startBlank', makeBlank); }
     if ($('kick-draft')) { wireDraft(k); return; }
+    if ($('kr-id')) { wireRecording(k); return; }
     if (!$('kick-file')) { wireSop(k); return; }
     $('kick-file').onchange = e => {
       const f = e.target.files[0];
@@ -109,6 +113,61 @@ const APP_KICK = (function () {
     $('btn-prompt-save').onclick = () => guard('ui savePrompt', () => givePrompt('save'));
     if ($('kd-name')) { $('kd-name').oninput = e => { k.copy_name = e.target.value; }; }
     if ($('btn-draft-make')) { $('btn-draft-make').onclick = () => guard('ui importDraft', bringDraft); }
+  }
+  /* ---- build 84g: a recording from the floor (FROM_UI_CHAT_15DEC 3 a to 3 c) ---- */
+  function loadRecordings() {
+    const k = kick();
+    k.recs_loading = true;
+    ONLINE.clientOf().from('sop_recordings').select('rec_id, name, product, made_by, status, sections, asks, step_count, open_count, sop_id').eq('status', 'Sent').range(0, 199).then(function (r) {
+      k.recs_loading = false;
+      k.recs_raw = r.error ? [] : (r.data || []);
+      k.recs = ENGINE_RECORD.rcPcRows(k.recs_raw);
+      console.log('[ui] recordings to make an SOP from: ' + k.recs.length + (r.error ? ' (' + r.error.message + ')' : ''));
+      if (state.kick === k && k.start === 'recording') { draw(); }
+    }, function () { k.recs_loading = false; k.recs = []; draw(); });
+  }
+  function wireRecording(k) {
+    if ($('kick-rec')) { $('kick-rec').onchange = e => guard('ui kickRecording', () => { k.rec_pick = e.target.value || null; k.rec_data = null; return readRecording(); }); }
+    $('kr-id').onchange = e => guard('ui kickRecordingId', () => { k.rec_sop = e.target.value.trim().toUpperCase(); return readRecording(); });
+    if ($('kd-name')) { $('kd-name').oninput = e => { k.copy_name = e.target.value; }; }
+    if ($('btn-draft-make')) { $('btn-draft-make').onclick = () => guard('ui importDraft', bringDraft); }
+  }
+  /* readRecording(): the recording's rows in the draft file's shape (ENGINE_RECORD.rcDraft), then the reader's checks; nothing is written */
+  async function readRecording() {
+    const k = kick();
+    k.draft = null; k.read = null;
+    if (!k.rec_pick || !k.rec_sop) { return draw(); }
+    if (!k.rec_data || k.rec_data.rec.rec_id !== k.rec_pick) {
+      const rec = (k.recs_raw || []).find(r => r.rec_id === k.rec_pick);
+      const st = await ONLINE.clientOf().from('sop_recording_steps').select('rec_id, uid, seq, sid, step_no, words, script, marks, photo, key').eq('rec_id', k.rec_pick).range(0, 999);
+      if (st.error) { throw new Error('ui readRecording: ' + st.error.message); }
+      k.rec_data = { rec: rec, steps: (st.data || []).sort((a, b) => a.seq - b.seq) };
+    }
+    k.draft = ENGINE_RECORD.rcDraft(k.rec_data.rec, k.rec_data.steps, { sop_id: k.rec_sop, today: nowIso().slice(0, 10) });
+    k.draft_name = 'recording ' + k.rec_pick; k.copy_name = '';
+    k.read = ENGINE_DRAFT.readDraft(k.draft, state.tables);
+    console.log('[engine → ui] rcDraft ' + k.rec_pick + ' as ' + k.rec_sop + ': ' + (k.read.refusals ? k.read.refusals.length + ' refusals' : k.read.line));
+    draw();
+  }
+  /* afterRecording(r): after Create from a recording: each floor photo becomes its step's OK photo (source/Photos/<Key>-OK.jpg, never over a
+     file) and the recording is marked Made with its SOP and each step's Key (public.sop_record_made) → a line for the report */
+  async function afterRecording(k, r) {
+    const rows = (r.tables.steps || []).filter(s => s.sop_id === r.sop_id && s.rev === 'Rev 01').sort((a, b) => a.seq - b.seq);
+    const steps = k.rec_data.steps;
+    if (rows.length !== steps.length) { return ' The recording was not marked Made: ' + rows.length + ' steps made, ' + steps.length + ' recorded.'; }
+    const c = ONLINE.clientOf(); let photos = 0; const missed = [];
+    for (let i = 0; i < steps.length; i++) {
+      if (!steps[i].photo) { continue; }
+      try {
+        const d = await c.storage.from(CONFIG.online.bucket).download(CONFIG.photos_dir + '/' + steps[i].photo);
+        if (d.error || !d.data) { throw new Error(d.error ? d.error.message : 'not found'); }
+        try { await ONLINE.putFile(CONFIG.photos_dir + '/' + rows[i].key + '-OK.jpg', d.data); } catch (e) { if (!/there|exist/i.test(String(e.message))) { throw e; } }
+        photos += 1;
+      } catch (e) { missed.push(rows[i].step_no); console.log('[ui] recording photo ' + steps[i].photo + ': ' + e.message); }
+    }
+    const m = await c.rpc('sop_record_made', { p: { rec_id: k.rec_data.rec.rec_id, sop_id: r.sop_id, keys: steps.map((s, i) => ({ uid: s.uid, key: rows[i].key })) } });
+    return ' ' + photos + ' floor photos are the steps\' OK photos' + (missed.length ? ' (not: ' + missed.join(', ') + ')' : '') + '.' +
+      (m.error ? ' The recording was not marked Made: ' + m.error.message : ' Recording ' + k.rec_data.rec.rec_id + ' is marked Made.');
   }
   /* givePrompt(how): build 61: the fixed prompt made now (the rules, the fields, the Glossary and the example of the tables), copied for
      a paste into any AI chat, or saved as a file in Downloads. Build 63: the rules come from prompt/skill.json (the SOP App folder on
@@ -174,8 +233,9 @@ const APP_KICK = (function () {
       if (dry) { return null; }
       console.log('[engine → ui] importDraft ' + r.kind + ' ' + r.sop_id + ': ' + r.new_history.length + ' History rows');
       await writeTables(r.tables, ctx);
+      const after = k.start === 'recording' && k.rec_data && r.kind !== 'copy' ? await afterRecording(k, r) : '';   /* build 84g */
       const openId = r.kind === 'copy' ? r.sop_id : await firstDraft(r.sop_id);
-      state.kickReport = r.report.join(' ') + (r.kind === 'copy' ? ' Your copy is open: the Compare tab shows every difference from ' + id + '.' : draftLine(r.sop_id, openId));
+      state.kickReport = r.report.join(' ') + after + (r.kind === 'copy' ? ' Your copy is open: the Compare tab shows every difference from ' + id + '.' : draftLine(r.sop_id, openId));
       state.kick = null;
       await APP.showSop(openId, r.kind === 'copy' ? 'compare' : 'flow');
       return null;

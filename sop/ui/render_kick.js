@@ -60,11 +60,17 @@ const RENDER_KICK = (function () {
     h += '<div class="f"><label>1 Draft file</label><div class="v"><input type="file" id="kick-draft" accept=".json,application/json"> ' +
       (k.draft_name ? '<span class="muted">' + esc(k.draft_name) + '</span>' : '') +
       note('The .json file the chat made with the prompt, or one saved on a Floor PDF tab. The PDF the same chat made is for reading', 'BMC-L2-COILBANK-01 draft.json') + ref('file') + '</div></div>';
+    return h + readPart(k, '2');
+  }
+  /* readPart(k, n): what the reader found in the draft (a file, or a recording made into the draft file's shape: build 84g), the copy name
+     when it becomes a copy, Create */
+  function readPart(k, n) {
+    let h = '';
     const rd = k.read;
     if (!rd) { return h; }
-    h += '<div class="f"><label>2 What it holds</label><div class="v">';
+    h += '<div class="f"><label>' + n + ' What it holds</label><div class="v">';
     if (rd.refusals) {
-      h += '<div class="notok draft-no">Not brought in: ' + esc(rd.refusals.length) + (rd.refusals.length === 1 ? ' thing' : ' things') + ' to fix in the file (in the chat that made it):</div><ul class="draft-list draft-refusals">' +
+      h += '<div class="notok draft-no">Not brought in: ' + esc(rd.refusals.length) + (rd.refusals.length === 1 ? ' thing' : ' things') + (k.start === 'recording' ? ' to fix (the SOP ID above, or the recording):' : ' to fix in the file (in the chat that made it):') + '</div><ul class="draft-list draft-refusals">' +
         rd.refusals.map(x => '<li>' + esc(x.message) + '</li>').join('') + '</ul></div></div>';
       return h;
     }
@@ -75,11 +81,27 @@ const RENDER_KICK = (function () {
       grouped(rd.warnings).map(w => '<li>' + esc(w) + '</li>').join('') + '</ul></details>' : '<div class="ok draft-warn">Nothing to check later.</div>';
     h += '</div></div>';
     if (rd.target.kind === 'copy') {
-      h += '<div class="f"><label for="kd-name">3 Copy name</label><div class="v"><input id="kd-name" size="30" maxlength="40" value="' + esc(k.copy_name || '') + '">' +
+      h += '<div class="f"><label for="kd-name">' + (Number(n) + 1) + ' Copy name</label><div class="v"><input id="kd-name" size="30" maxlength="40" value="' + esc(k.copy_name || '') + '">' +
         note('The name of your copy, 40 letters at most. Empty: Draft file and the day', 'SS tank from the Rev 02 PDF') + ref('name') + '</div></div>';
     }
     h += '<div class="f"><label></label><div class="v"><button id="btn-draft-make">Create</button><div class="note">Create asks the reason for the change.</div>' + ref('form') + '</div></div>';
     return h;
+  }
+  /* recordingPart(k): build 84g (FROM_UI_CHAT_15DEC 3 a): a recording sent from the floor (k.recs, online), the SOP ID it becomes; then
+     what the reader found (readPart) and Create, as a draft file */
+  function recordingPart(k) {
+    const recs = k.recs || [];
+    let h = '<div class="f"><label for="kick-rec">1 Recording</label><div class="v">';
+    if (k.recs === null || k.recs === undefined) { h += '<span class="muted">Reading the recordings…</span>'; }
+    else if (!recs.length) { h += '<span class="muted" id="kick-rec-none">No recording from the floor to make an SOP from.</span>'; }
+    else {
+      h += '<select id="kick-rec"><option value="">Pick a recording</option>' + recs.map(r => '<option value="' + esc(r.rec_id) + '"' + (k.rec_pick === r.rec_id ? ' selected' : '') + '>' +
+        esc(r.name + ' · ' + r.who + ' · ' + r.date + ' · ' + r.steps + ' steps') + '</option>').join('') + '</select>';
+    }
+    h += note('A recording sent from the floor (the record page on a phone): each photo becomes a step, its words a draft', 'Aluminium coil · Divyal · 15.12.26 · 14 steps') + '</div></div>';
+    h += '<div class="f"><label for="kr-id">2 SOP ID</label><div class="v"><input id="kr-id" size="28" value="' + esc(k.rec_sop || '') + '">' +
+      note('Product, level, short name and number, in capitals; the step Keys take the short name and the number', 'BMC-L2-ALUCOIL-02') + '</div></div>';
+    return h + readPart(k, '3');
   }
   /* card(k, listed, levels): k = APP state.kick (k.type 'main' or 'process'; k.start 'blank', the start when the page opens, 'chart'
      or 'draft' (build 60); k.proc = { code, name, product }); listed = SOP list rows with no revision; levels = SETS.level */
@@ -107,9 +129,13 @@ const RENDER_KICK = (function () {
       h += '<div class="f"><label></label><div class="v"><button id="btn-blank-make">Create</button><div class="note">Create asks the reason for the change.</div>' + ref('sop_id') + ref('form') + '</div></div>';
       return h + '</div>';
     }
-    h += '<div class="f"><label>Start from</label><div class="v">' + start('blank', 'Blank', blank) + start('chart', 'A Planner chart', !blank && !draft) + start('draft', 'A draft file', draft) +
-      note('Blank: Rev 01 with no sections and no steps; you add them on the Flow tab. A Planner chart: the sections come from a group of its boxes. A draft file: the SOP a chat wrote with the draft prompt, sections and steps', 'Blank') + '</div></div>';
+    const rec = k.start === 'recording';
+    h += '<div class="f"><label>Start from</label><div class="v">' + start('blank', 'Blank', blank && !rec) + start('chart', 'A Planner chart', !blank && !draft && !rec) + start('draft', 'A draft file', draft) +
+      (k.can_record ? start('recording', 'A recording from the floor', rec) : '') +
+      note('Blank: Rev 01 with no sections and no steps; you add them on the Flow tab. A Planner chart: the sections come from a group of its boxes. A draft file: the SOP a chat wrote with the draft prompt, sections and steps' +
+        (k.can_record ? '. A recording from the floor: the photos and words Divyal recorded by a worker, a step each' : ''), 'Blank') + '</div></div>';
     if (draft) { return h + draftPart(k) + '</div>'; }
+    if (rec && k.can_record) { return h + recordingPart(k) + '</div>'; }
     if (blank) {
       h += sopIdPart(k, listed, levels, 'SOP ID');
       h += '<div class="f"><label></label><div class="v"><button id="btn-blank-make">Create</button><div class="note">Create asks the reason for the change.</div>' + ref('form') + '</div></div>';

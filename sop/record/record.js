@@ -373,7 +373,7 @@
     const mins = {}; if (times) { for (const t of times.steps || []) { mins[t.uid] = t.minutes; } }
     let h = '<div class="pcview"><p><a href="../">‹ SOPs</a> › Recordings from the floor</p><h1>' + esc(r.name) + '</h1><div class="meta">' + esc(r.made_by) + ' · ' + esc(r.product) +
       ' · recorded on the floor · ' + r.sections.length + ' sections · ' + r.step_count + ' steps · ' + esc(r.rec_id) + (r.sop_id ? ' · SOP ' + esc(r.sop_id) : '') + '</div>' +
-      '<div class="note">A recording shows what one worker did on one day: a draft. Making an SOP from it comes in the next build (New SOP, Start from: A recording from the floor).</div>';
+      '<div class="note">A recording shows what one worker did on one day: a draft. ' + (r.sop_id ? 'The SOP made from it: ' + esc(r.sop_id) + '.' : 'Make an SOP from it in the SOP Builder: New SOP, Start from: A recording from the floor.') + '</div>';
     if (toCheck.length) { h += '<div class="tocheck"><b>To check, from the phone</b>' + toCheck.map(t => '<div>' + esc(t.text) + '</div>').join('') + '</div>'; }
     for (const sec of r.sections) {
       h += '<h2>' + esc(sec.no) + ' ' + (sec.name ? esc(sec.name) : '<span class="draft">name needed</span>') + ' <small class="note">Skilled ' + esc(sec.skilled) + ', Helper ' + esc(sec.helper) + '</small></h2>' +

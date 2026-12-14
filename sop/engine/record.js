@@ -169,6 +169,51 @@ const ENGINE_RECORD = (function () {
     for (let i = 0; i < 4; i++) { s += A[Math.floor(r() * A.length) % A.length]; }
     return 'REC-' + String(ist.getUTCFullYear()).slice(2) + p(ist.getUTCMonth() + 1) + p(ist.getUTCDate()) + '-' + s;
   }
-  return { rcWords, rcFill, rcNumber, rcPlace, rcMove, rcAsks, rcToCheck, rcPayload, rcPcRows, rcPhotoSize, rcPhotoName, rcNewId, HAZARDS, UNITS, ASKS };
+  /* build 84g (FROM_UI_CHAT_15DEC 3 a to 3 c): rcDraft(rec, steps, opts) → a sent recording (its row and its step rows, as the database
+     keeps them) as a draft file of build 60 (format freezigo-sop-draft 1), so the reader of build 60 checks it and makes the SOP as a
+     draft file does. Never a number: a Measure gives the unit and a Values Needed row; an empty Action, section name or warning is
+     [VALUE NEEDED: <who>] (the reader takes no empty Action; the release check lists the tag); the floor words in the Remark (part 3
+     shows them as "From the floor"). opts = { sop_id, today } */
+  const HZ_ITEM = { goggles: 'Safety goggles', fire: 'Fire: welding gloves and apron', fumes: 'Fume mask', cylinder: 'Gas cylinder chained',
+    lifting: 'Lifting: safety shoes and two persons', wet: 'Wet floor: safety shoes', warning: 'Take care (see the warning)' };
+  function rcDraft(rec, steps, opts) {
+    const r = rec || {}, o = opts || {}, who = r.made_by || 'Divyal', tag = '[VALUE NEEDED: ' + who + ']';
+    const id = String(o.sop_id || '').trim().toUpperCase(), lv = /^[A-Z]+-((L[0-4])|(S[1-4]))-/.exec(id);
+    const secNo = {}; for (const x of r.sections || []) { secNo[x.sid] = x.no; }
+    const list = (steps || []).slice().sort((a, b) => a.seq - b.seq);
+    const serial = (r.asks || []).find(a => a.id === 'serial');
+    const out = { format: 'freezigo-sop-draft', version: 1, prompt: null, made_on: o.today || null, made_by: who,
+      source: 'Recording from the floor ' + r.rec_id + ' "' + r.name + '" (' + who + ')',
+      sop: { sop_id: id, sop_type: 'Main', level: lv ? lv[1] : null, product: r.product || null, title: r.name || null, who_does_it: null, input_from: null,
+        output_to: null, output_serial_tracked: !!(serial && serial.state === 'yes') },
+      revision: { purpose: null, scope: null, process_flow: null, reference_drawings: null, how_to_use: null, setup_rule: null, hold_points: null, est_min_total: null,
+        prepared_by: who, revision_note: 'First draft from the floor recording ' + r.rec_id + ': every step text is a draft to read.' },
+      sections: (r.sections || []).map(x => ({ section: x.no, name: String(x.name || '').trim() || tag, skilled: typeof x.skilled === 'number' ? x.skilled : null,
+        helper: typeof x.helper === 'number' ? x.helper : null, est_min: null })),
+      steps: [], safety_items: [], materials: [], tools: [], worked_examples: [], ref_tables: [], values_needed: [] };
+    const hz = [], tools = [], parts = [];
+    const add = (arr, name, no, extra) => { let x = arr.find(y => y.name === name); if (!x) { x = Object.assign({ name: name, at: [] }, extra); arr.push(x); } if (x.at.indexOf(no) < 0) { x.at.push(no); } };
+    let holds = 0;
+    for (const s of list) {
+      const f = rcFill({ uid: s.uid, words: s.words, photo: s.photo, marks: s.marks || {} }), no = s.step_no, rem = ['From the floor: ' + (f.floor_words || '(photo only)')];
+      if (f.signed_by) { rem.push('Signed by ' + f.signed_by + ' (the Builder gives Signed by: check it)'); }
+      if (s.photo) { rem.push('Photo ' + s.photo); }
+      out.steps.push({ step_no: no, section: secNo[s.sid], step_type: f.step_type, action: f.action || tag, action_gu: f.action_gu || null, action_hi: f.action_hi || null,
+        why: null, warning: f.hazards.length ? tag : null, hazards: f.hazards.length ? f.hazards.slice() : null, tool: f.tool || null, gauge_id: null,
+        material: f.part || null, min: null, max: null, unit: f.unit || null, limit_status: f.limit_status || 'Not applicable', check: null, if_fail: null, skip_if: null,
+        hold: f.step_type === 'Hold' ? 'H' + (++holds) : 'N', repeat_count: 1, photo_ref: null, photo_required: false, est_min: null, remark: rem.join(' · ') });
+      for (const h of f.hazards) { add(hz, h, no); }
+      if (f.tool) { add(tools, f.tool, no); }
+      if (f.part) { add(parts, f.part, no, { sec: secNo[s.sid] }); }
+      if (f.step_type === 'Reading' || f.unit) {
+        out.values_needed.push({ step_text: no + ' ' + (f.action || f.floor_words), value_needed: 'Lowest and highest OK value of ' + no + ' (recorded on the floor)', unit: f.unit, owner: who, blocks_release: true });
+      }
+    }
+    out.safety_items = hz.map((x, i) => ({ no: i + 1, status: 'Soon', item: HZ_ITEM[x.name] + ' (draft)', who: 'Operator', used_at: x.at.join(', '), tag: null, icon: x.name }));
+    out.tools = tools.map((x, i) => ({ no: i + 1, type: 'Tool', name: x.name, used_at: x.at.join(', ') }));
+    out.materials = parts.map((x, i) => ({ sr: i + 1, status: 'Available', material: x.name, qty: '[VALUE NEEDED: ' + who + ']', note: 'From the floor; first marked in section ' + x.sec, used_at: x.at.join(', ') }));
+    return out;
+  }
+  return { rcWords, rcFill, rcNumber, rcPlace, rcMove, rcAsks, rcToCheck, rcPayload, rcPcRows, rcPhotoSize, rcPhotoName, rcNewId, rcDraft, HAZARDS, UNITS, ASKS };
 })();
 if (typeof module !== 'undefined') module.exports = ENGINE_RECORD;
