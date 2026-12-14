@@ -291,15 +291,33 @@ const ENGINE_FLOOR_RUN = (function () {
   }
 
   /* flCanSign(person, run) → a Supervisor or QC person signs a hold, never on a run they lead (spec USERS AND ROLES; FLOOR_PEOPLE part 6.8) */
-  function flCanSign(person, run, step) {
-    const r = flRoles(person), need = flSignRole(step);   /* 84b (12DEC 4 g): a hold that names a role is signed only by that role */
+  function flCanSign(person, run, step, qcNone) {
+    const r = flRoles(person), named = flSignRole(step);   /* 84b (12DEC 4 g): a hold that names a role is signed only by that role */
+    const need = named === 'QC' && qcNone === true ? 'Supervisor' : named;   /* 84e (14DEC 3): no QC person yet: the supervisor signs */
     if (!person || person.id === (run && run.lead)) { return false; }
     return need ? r.indexOf(need) >= 0 : (r.indexOf('Supervisor') >= 0 || r.indexOf('QC') >= 0);
   }
+  /* flQcNone(jobs) → true while no active floor person holds the QC role (84e, FROM_UI_CHAT_14DEC section 3): the jobs' held roles, else the
+     people list; nothing known: true (the database decides the same way: private.sop_floor_sign_role) */
+  function flQcNone(jobs) {
+    if (jobs && Array.isArray(jobs.held)) { return jobs.held.indexOf('QC') < 0; }
+    return !((jobs && jobs.people) || []).some(p => flRoles(p).indexOf('QC') >= 0);
+  }
+  /* flPicCaption(pic, lang) → the caption under a picture on the phone (84e, FROM_UI_CHAT_13DEC 2 h; contract 1.16): caption_gu or caption_hi
+     in the phone's language with the "(draft)" mark off and the caption's "Picture n:" label in front, else the caption as written */
+  function flPicCaption(pic, lang) {
+    if (!pic || typeof pic !== 'object') { return ''; }
+    const en = String(pic.caption || '').trim();
+    const f = lang === 'gu' ? pic.caption_gu : lang === 'hi' ? pic.caption_hi : null;
+    const t = f && String(f).trim() ? String(f).replace(/\s*\(draft\)\s*$/i, '').trim() : '';
+    if (!t) { return en; }
+    const m = /^(Picture\s+\d+)\s*:/i.exec(en);
+    return m && t.indexOf(m[1]) !== 0 ? m[1] + ': ' + t : t;
+  }
   /* flCallList(people, run, step, not) → the people the lead may call to sign a hold or an asked ✗ (84c, FROM_UI_CHAT_12DEC 5 i): those who may
      sign it (flCanSign: the role the hold names, never the lead), less the ids in not (🔁 call another: the list again without him), by name */
-  function flCallList(people, run, step, not) {
-    const out = (people || []).filter(p => flCanSign(p, run, step) && (not || []).indexOf(p.id) < 0);
+  function flCallList(people, run, step, not, qcNone) {
+    const out = (people || []).filter(p => flCanSign(p, run, step, qcNone) && (not || []).indexOf(p.id) < 0);   /* 84e: the QC fallback */
     return out.sort((a, b) => String(a.name).toLowerCase() < String(b.name).toLowerCase() ? -1 : 1);
   }
   /* flCalls(rec) → the calls of a record, oldest first (84c, 12DEC 5 j): each earlier call with "changed, did not come", then the one now */
@@ -308,9 +326,12 @@ const ENGINE_FLOOR_RUN = (function () {
     const old = Array.isArray(rec.calls) ? rec.calls.map(c => ({ person: c.person, by: c.by, at: c.at, ended: c.ended || null, ended_at: c.ended_at || null })) : [];
     return rec.called ? old.concat([{ person: rec.called, by: rec.called_by || null, at: rec.called_at || null, ended: null, ended_at: null }]) : old;
   }
-  /* flSignRole(step) → the role a hold's own words name (84b, FROM_UI_CHAT_12DEC 4 g): "QC" → QC, "supervisor" → Supervisor, else null */
+  /* flSignRole(step) → the role a hold names (84b, FROM_UI_CHAT_12DEC 4 g; 84e: its Signed by first): "QC" → QC, "supervisor" → Supervisor, else null */
   function flSignRole(step) {
     if (!step || step.step_type !== 'Hold') { return null; }
+    const by = String(step.signed_by || '');   /* 84e (14DEC 3): the hold's Signed by first ("Operator + QC"), then its words (plans before 84e) */
+    if (/\bQC\b/.test(by)) { return 'QC'; }
+    if (/\bsupervisor\b/i.test(by)) { return 'Supervisor'; }
     const t = String(step.action || '') + ' ' + String(step.check || '');
     return /\bQC\b/.test(t) ? 'QC' : /\bsupervisor\b/i.test(t) ? 'Supervisor' : null;
   }
@@ -752,7 +773,7 @@ const ENGINE_FLOOR_RUN = (function () {
   }
   return { flSecName, flWarnText, flNeedsDraft, flSignRole, flCheckLine, flToolName, flRepeatOf, flTapView, flWait, flWaitLeft, flGoodBad, flListItems, flSerialWrite, flSetupAnswer, flHelpers, flUnitWord,
     flAutoHelp, flHelpRoute, flHelpState, flHelpInbox, flHelpOpen, flEscalate, HELP_REASONS,
-    flFailView, flIfFail, flDoneFails, flCanEdit, flValues, flParts, flCheckText, flRestartNext, flRunSteps, flNeeds, flCards, flSteps, flView, flNext, flSkip, flAsks, flRepeat, flRepairs, flSetups, flJudge, flWarnIcons, flDefects, flSummary, flSuper, flCanSign, flCallList, flCalls, flRoles, flNewMark, flInstallCase,
+    flFailView, flIfFail, flDoneFails, flCanEdit, flValues, flParts, flCheckText, flRestartNext, flRunSteps, flNeeds, flCards, flSteps, flView, flNext, flSkip, flAsks, flRepeat, flRepairs, flSetups, flJudge, flWarnIcons, flDefects, flSummary, flSuper, flCanSign, flQcNone, flPicCaption, flCallList, flCalls, flRoles, flNewMark, flInstallCase,
     flLine, flDefectName, flDoneView, flTimeShown, flQueue, flCanUndo, flWhyIcon, flPhotoFiles, flPhotoNames, flStepPhoto, flDefectPhoto, flPhotoAsk, flPhotoKeep, flStepPictures, flDrawings, flHoldPhotoNames, PAUSE_REASONS };
 })();
 if (typeof module !== 'undefined') module.exports = ENGINE_FLOOR_RUN;

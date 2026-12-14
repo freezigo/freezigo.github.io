@@ -247,7 +247,10 @@ const TYPES = (function () {
     f('picture_id', 'text', true, 'Picture label as used in the steps.', 'Picture 10'),
     f('caption', 'text', true, 'Caption as written.', 'Picture 10: tank on blocks for the leak test'),
     f('file', 'text', true, 'File under source\\Pictures.', 'source/Pictures/TANK01-Rev02-Picture-10.png'),
-    f('used_at', 'text', false, 'Steps, as written.', '9.4')
+    f('used_at', 'text', false, 'Steps, as written.', '9.4'),
+    /* contract 1.16 (build 84e, spec.md NEXT JOB 0t21; FROM_UI_CHAT_13DEC 2 h): the caption under the picture on the phone in its language */
+    f('caption_gu', 'text', false, 'The caption in Gujarati (contract 1.16), without the "Picture n:" label. A draft ends with (draft). Empty: a Gujarati phone shows the English caption.', 'જમણી બાજુ વોલ પર ઓવરફ્લો પાઇપ'),
+    f('caption_hi', 'text', false, 'The caption in Hindi (contract 1.16), without the "Picture n:" label. A draft ends with (draft). Empty: a Hindi phone shows the English caption.', 'दाईं दीवार पर ओवरफ्लो पाइप')
   ]) };
 
   tables.history = { key: ['hist_id'], fields: [
@@ -317,7 +320,7 @@ const TYPES = (function () {
   ] };
 
   tables.meta = { key: [], fields: [
-    f('contract_version', 'text', true, 'Contract this data follows.', '1.15'),
+    f('contract_version', 'text', true, 'Contract this data follows.', '1.16'),
     f('data_build', 'int', true, 'Master build the data came from.', '14'),
     f('imported_at', 'datetime', true, 'When the import ran.', '2026-11-05T18:30:00+05:30'),
     f('import_note', 'text', true, 'What the import did.', '116 keys, 16 sections'),
@@ -331,6 +334,6 @@ const TYPES = (function () {
      (store.js; store/online.js on a page that only reads) */
   const added = { requests: '1.9' };
 
-  return { version: '1.15', tables: tables, removed: removed, added: added };
+  return { version: '1.16', tables: tables, removed: removed, added: added };
 })();
 if (typeof module !== 'undefined') module.exports = TYPES;

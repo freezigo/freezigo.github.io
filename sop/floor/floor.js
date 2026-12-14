@@ -40,6 +40,7 @@
     drawing: { en: 'Drawing', gu: 'ડ્રોઇંગ', hi: 'ड्रॉइंग' }, sign: { en: 'Sign', gu: 'સહી', hi: 'साइन' }, skip: { en: 'Skip', gu: 'છોડો', hi: 'छोड़ें' },
     again: { en: 'Again', gu: 'ફરી', hi: 'फिर से' }, waiting: { en: 'Waiting', gu: 'બાકી', hi: 'बाकी' }, refused: { en: 'Stuck', gu: 'અટક્યું', hi: 'अटका' },
     callqc: { en: 'Call QC', gu: 'QCને બોલાવો', hi: 'QC को बुलाएँ' },   /* 84b (12DEC 4 g) */
+    noqc: { en: 'No QC person: the supervisor signs', gu: 'QC વ્યક્તિ નથી: સુપરવાઇઝર સહી કરે', hi: 'QC व्यक्ति नहीं: सुपरवाइज़र साइन करें' },   /* 84e (14DEC 3): drafts, Divyal checks */
     callsup: { en: 'Call supervisor', gu: 'સુપરવાઇઝરને બોલાવો', hi: 'सुपरवाइज़र को बुलाएँ' },
     callother: { en: 'Call another', gu: 'બીજાને બોલાવો', hi: 'दूसरे को बुलाएँ' }, callsyou: { en: 'calls you', gu: 'તમને બોલાવે છે', hi: 'आपको बुला रहे हैं' },   /* 84c (12DEC 5 j, k) */ nowork: { en: 'No work now', gu: 'હમણાં કામ નથી', hi: 'अभी काम नहीं' },
     unclear: { en: 'Not clear', gu: 'સમજાતું નથી', hi: 'समझ नहीं आया' }, tool: { en: 'Tool', gu: 'સાધન', hi: 'औज़ार' }, material: { en: 'Material', gu: 'મટીરીયલ', hi: 'मटीरियल' },
@@ -483,7 +484,7 @@
           '<div class="bottom">' + pz + (calledOf(c, step) ? lab('recall', '🔁', 'callother', 'recall') : '') + lab('sign-here', '✍', 'sign', 'main sign') + '</div>';
       }
       /* 84 (item 11): "Hold started" becomes "🙋 call the supervisor" */
-      return top(true) + bar + helpers + pic + '<div class="holdcard"><div class="big">⏳</div>' + head + '</div><div class="bottom">' + pz + '<button class="main stop" data-act="hold">🙋 ' + esc(w(E.flSignRole(step) === 'QC' ? 'callqc' : 'callsup')) + '</button></div>';
+      return top(true) + bar + helpers + pic + '<div class="holdcard"><div class="big">⏳</div>' + head + noQcHtml(step) + '</div><div class="bottom">' + pz + '<button class="main stop" data-act="hold">🙋 ' + esc(w(E.flSignRole(step) === 'QC' ? 'callqc' : 'callsup')) + '</button></div>';
     }
     const wt = E.flWait(step), wk = S.run + '|' + step.key, ws = S.waits[wk];
     if (step.step_type === 'Reading' && !(wt && wt.reading && ws)) {
@@ -537,7 +538,10 @@
   }
   const clock = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
   /* the names of the people who can sign a hold or an asked ✗ of this run (84 item 11: while waiting) */
-  function signers(run, step) { return ((S.jobs && S.jobs.people) || []).filter(p => E.flCanSign(p, run, step)).map(p => p.name); }   /* 84b (12DEC 4 g): the hold's role */
+  function signers(run, step) { return ((S.jobs && S.jobs.people) || []).filter(p => E.flCanSign(p, run, step, qcNone())).map(p => p.name); }   /* 84b (12DEC 4 g): the hold's role; 84e: the QC fallback */
+  /* 84e (FROM_UI_CHAT_14DEC section 3): while no active floor person holds the QC role, a QC hold is signed by a supervisor; the card says so */
+  function qcNone() { return E.flQcNone(S.jobs); }
+  function noQcHtml(step) { return step && E.flSignRole(step) === 'QC' && qcNone() ? '<div class="noqc">👷 ' + esc(w('noqc')) + '</div>' : ''; }
   /* 84c (12DEC 5 i, j): the ONE person the lead called to sign this hold or asked ✗ (this phone's last call, else the server's record) */
   function calledOf(c, step) {
     const rec = E.flView([step], c.recs, c.run)[0];
@@ -555,8 +559,8 @@
     const head = '<div class="head"><span class="pic">🙋</span><span><div class="serial">' + esc(wo ? wo.serial : '') + '</div><div class="sec">' + chip(g.step.step_no) + ' ' +
       esc(E.flLine(g.step, S.lang)) + '</div></span></div>';
     const tt = '<div class="top"><span class="me"></span>' + langTiles() + '</div>';
-    const list = E.flCallList((S.jobs && S.jobs.people) || [], g.run, g.kind === 'ask' ? undefined : g.step, g.not);
-    return tt + head + '<div class="grow"></div><div class="tiles">' + list.map(p => '<button class="tile" data-act="call-who" data-id="' + esc(p.id) + '">' + esc(p.name) + '</button>').join('') + '</div>' +
+    const list = E.flCallList((S.jobs && S.jobs.people) || [], g.run, g.kind === 'ask' ? undefined : g.step, g.not, qcNone());
+    return tt + head + (g.kind === 'ask' ? '' : noQcHtml(g.step)) + '<div class="grow"></div><div class="tiles">' + list.map(p => '<button class="tile" data-act="call-who" data-id="' + esc(p.id) + '">' + esc(p.name) + '</button>').join('') + '</div>' +
       (list.length ? '' : '<div class="empty">✗</div>') + '<div class="bottom"><button class="icon-btn" data-act="call-cancel">‹</button></div>';
   }
   const unitText = (t, step) => String(t).replace(new RegExp(' ' + String(step.unit || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$'), ' ' + E.flUnitWord(step.unit, S.lang));
@@ -655,7 +659,7 @@
     const back = '<div class="bottom"><button class="icon-btn" data-act="sign-cancel">‹</button></div>';
     const tt = '<div class="top"><span class="me"></span>' + langTiles() + '</div>';   /* 83: the tiles on every screen */
     if (g.step === 'pick') {
-      const list = ((S.jobs && S.jobs.people) || []).filter(p => E.flCanSign(p, { lead: g.lead }, step && step.step_type === 'Hold' ? step : null));   /* 84b (12DEC 4 g) */
+      const list = ((S.jobs && S.jobs.people) || []).filter(p => E.flCanSign(p, { lead: g.lead }, step && step.step_type === 'Hold' ? step : null, qcNone()));   /* 84b (12DEC 4 g); 84e: the QC fallback */
       return tt + head + '<div class="grow"></div><div class="tiles">' + list.map(p => '<button class="tile" data-act="sign-who" data-id="' + esc(p.id) + '">' + esc(p.name) + '</button>').join('') + '</div>' +
         (list.length ? '' : '<div class="empty">✗</div>') + back;
     }
@@ -724,7 +728,9 @@
       inner = u ? '<img class="full" src="' + u + '" alt="">' : '';
     }
     if (S.overlay === 'pics') {   /* 79c3: the step's pictures or the drawings full screen, one under the other; pinch to zoom */
-      inner = '<div class="pics">' + (S.picList || []).filter(x => picOf(x)).map(x => '<img class="full" src="' + picOf(x) + '" alt="">').join('') + '</div>';
+      const pw = woOf(S.wo), pp = (pw && pw.plan && pw.plan.pictures) || [];   /* 84e (13DEC 2 h): the caption under each picture in the phone's language */
+      inner = '<div class="pics">' + (S.picList || []).filter(x => picOf(x)).map(x => '<img class="full" src="' + picOf(x) + '" alt="">' +
+        (function (cap) { return cap ? '<div class="piccap">' + esc(cap) + '</div>' : ''; })(E.flPicCaption(pp.find(q => q.file === x), S.lang))).join('') + '</div>';
     }
     if (S.overlay === 'check') {   /* 80c: the Check of the step in the phone's language, as one big text (FROM_UI_CHAT_11DEC 2.3) */
       const c = current(), st = c.list[c.next.index];
@@ -1048,7 +1054,7 @@
       queue({ kind: 'step', run_id: S.run, key: step.key, result: 'OK' }); clearStep(wk); lockTicks(); return draw();
     }
     if (a === 'hold') {   /* 84c (12DEC 5 i): 🙋 opens the list of the people of the hold's role; the lead picks one */
-      const can = E.flCallList((S.jobs && S.jobs.people) || [], c.run, step, []);
+      const can = E.flCallList((S.jobs && S.jobs.people) || [], c.run, step, [], qcNone());   /* 84e: the QC fallback */
       if (can.length < 2) {   /* nobody online: as 84b; one person of the role: called straight away, no list to tap (guess 357) */
         queue(Object.assign({ kind: 'step', run_id: S.run, key: step.key, result: 'HOLD' }, can.length ? { called: can[0].id } : {}));
         if (can.length) { S.called[S.run + '|' + step.key] = can[0].id; ls.set(K.called, S.called); }

@@ -266,6 +266,8 @@ button { font: inherit; color: inherit; border: 0; border-radius: 14px; cursor: 
 .passto { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .passto button { min-height: 44px; padding: 0 10px; background: var(--card); border-radius: 10px; font-size: 16px; }
 .signers { font-size: 16px; color: var(--dim); margin-top: 6px; }
+.noqc { margin-top: 10px; font-size: 18px; font-weight: 600; color: #ffd27a; }   /* 84e: no QC person: the supervisor signs */
+.piccap { font-size: 18px; line-height: 1.35; padding: 6px 10px 18px; color: #fff; }   /* 84e: the caption under a picture */
 .setupuse { display: flex; align-items: center; gap: 10px; font-size: 30px; margin: 8px 0; }
 .bottom.yesno .no.small { flex: 0 0 80px; font-size: 18px; }
 .bottom .sign.lab { flex: 1; min-height: 76px; }

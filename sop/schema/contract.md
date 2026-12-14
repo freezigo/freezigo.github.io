@@ -1,4 +1,4 @@
-# SOP App data contract, version 1.13 (1.0 frozen at Stage 2; 1.1 and 1.2 on 2026-11-07, 1.3 and 1.4 on 2026-11-12, 1.5 on 2026-11-13, 1.6 on 2026-11-16, 1.7 on 2026-11-27, 1.8 on 2026-12-02, 1.9 on 2026-12-09, 1.10 and 1.11 on 2026-12-10, 1.12 and 1.13 on 2026-12-11, see the end)
+# SOP App data contract, version 1.16 (1.0 frozen at Stage 2; 1.1 and 1.2 on 2026-11-07, 1.3 and 1.4 on 2026-11-12, 1.5 on 2026-11-13, 1.6 on 2026-11-16, 1.7 on 2026-11-27, 1.8 on 2026-12-02, 1.9 on 2026-12-09, 1.10 and 1.11 on 2026-12-10, 1.12 and 1.13 on 2026-12-11, 1.14 and 1.15 on 2026-12-11 and 12, 1.16 on 2026-12-14, see the end)
 
 Written 2026-11-05, Builder step 2. Machine version: schema\types.js,
 schema\types_floor.js, schema\sets.js, schema\source_map.json. Both say the
@@ -664,3 +664,13 @@ logged in spec.md's decision log with its reason.
 - Online: the step 20261212090000_sop_floor_84b adds the columns, sets sop_meta 1.15, widens the live edit's fields and a copy's batch
   fields, and carries the fields in the plan of a work order: the page of 84b and the step go together.
 - A batch or a live edit may carry the texts of 1.15; hazards changes only in a new revision (as a step's structure).
+
+## Changes in 1.16 (2026-12-14, Vishal's standing order of 7 Dec 2026 (contract changes approved, logged with their reason); FROM_UI_CHAT_13DEC.md 2 h; spec.md NEXT JOB 0t21; the fire of 14 Dec 14:22 IST; spec\example_floor_84e.md part 3)
+- pictures: caption_gu, caption_hi (text, empty allowed; the caption without its "Picture n:" label; a draft ends with "(draft)" until a
+  person checks it). Reason: a newcomer who reads Gujarati or Hindi meets no English sentence under a picture (13DEC 2 h); the words drawn
+  inside a picture stay as they are.
+- The fields are added at the end of the table. 1.3 to 1.15 files read as 1.16 (the new fields empty). Every write says 1.16.
+- Online: the step 20261214100000_sop_floor_84e adds the two columns, sets sop_meta 1.16 and carries them (and each step's Signed by, for
+  the role of a hold) in the plan of a work order: the page of 84e and the step go together.
+- Not a contract change, logged here as it rides in the same step: a hold's role is read from its Signed by first ("Operator + QC" → QC),
+  then from its words (84b); while no active floor person holds the QC role, a supervisor signs a QC hold (FROM_UI_CHAT_14DEC section 3).
