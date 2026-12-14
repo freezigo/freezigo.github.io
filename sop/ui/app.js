@@ -535,6 +535,7 @@ const APP = (function () {
     APP_LISTS.wireGu($('section-view'), async function (r, ctx) { await writeTables(r.tables, ctx); await refreshSection(null); });
     APP_LISTS.wireHi($('section-view'), async function (r, ctx) { await writeTables(r.tables, ctx); await refreshSection(null); });   /* 84c */
     APP_LISTS.wireGuSection($('section-view'), async function (r, ctx) { await writeTables(r.tables, ctx); await refreshSection(null); });   /* build 76b */
+    APP_LISTS.wireFloor($('section-view'), async function (r, ctx) { await writeTables(r.tables, ctx); await refreshSection(null); });   /* 84h */
     APP_PHOTOS.wireAdd($('section-view'), async function (r, ctx) { await writeTables(r.tables, ctx); await refreshSection(null); });
     APP_PICTURES.wireAdd($('section-view'), async function (r, ctx) { await writeTables(r.tables, ctx); await refreshSection(null); });
     for (const b of $('section-view').querySelectorAll('.btn-move')) {

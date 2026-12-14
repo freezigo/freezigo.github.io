@@ -10,7 +10,7 @@ const SETS = {
   step_type: ['Action', 'Reading', 'Hold'],
   limit_status: ['Given', 'Needed', 'Record only', 'Not applicable'],
   class: ['Critical', 'Major', 'Minor'],
-  signed_by: ['Operator', 'Operator + Supervisor'],
+  signed_by: ['Operator', 'Operator + Supervisor', 'Operator + QC'],   // 84e data, 84h (Sign mark QC): a hold signed by QC; set by the Builder, kept on a Hold
   item_status: ['Available', 'Soon', 'Later'],
   ppe_icon: ['goggles', 'gloves', 'shoes', 'sleeves', 'chain', 'mask', 'ear', 'fire', 'general'],   // 1.15 (build 84b): the phone's picture of a safety item
   hazard: ['goggles', 'fire', 'fumes', 'cylinder', 'lifting', 'wet', 'warning'],   // 1.15: the hazard icons of a step's warning

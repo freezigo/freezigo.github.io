@@ -489,6 +489,28 @@ const ENGINE_RELEASE = (function () {
         .forEach(p => lines.push({ what: 'picture', where: s.step_no, text: s.step_no + ': ' + p + ' has no picture' }));
     });
     steps.filter(s => !empty(s.action) && empty(s.action_hi)).forEach(s => lines.push({ what: 'hindi', where: s.step_no, text: s.step_no + ': no Hindi line' }));
+    /* 84h (FROM_UI_CHAT_15DEC 3 e): a recorded SOP, one line per open thing of each step made from the floor (its Remark starts "From the
+       floor"), in step order: no English line, the warning to write, photo only, no photo, not read (a missing Gujarati line is To release's own amber
+       line, a missing Hindi line the line of 84b above); then a section with
+       no name; then each open note "From the floor: ..." (the open questions of Before you send). Never blocking: a [VALUE NEEDED] tag
+       blocks by the skill's rule, as before */
+    const tag = v => /\[VALUE NEEDED/.test(String(v || ''));
+    const floor = steps.filter(s => T.floorRemark(s.remark).floor);
+    const add = (what, where, text) => lines.push({ what: what, where: where, text: text });
+    for (const s of floor) {
+      const f = T.floorRemark(s.remark), no = s.step_no;
+      if (empty(s.action) || tag(s.action)) { add('action', no, no + ': no step line in English yet (the floor words were in Gujarati or Hindi, or broke the step rules)'); }
+      if (tag(s.warning)) { add('warning', no, no + ': danger marked on the floor: write the warning'); }
+      if (!f.words) { add('words', no, no + ': photo only: no words from the floor'); }
+      if (!(Array.isArray(s.photo_ref) && s.photo_ref.length)) { add('photo', no, no + ': no photo'); }
+      if (!f.read) { add('floor', no, no + ': from the floor, not read yet'); }
+    }
+    if (floor.length) {
+      of('sections').filter(x => Number(x.section) >= 3 && (empty(x.name) || tag(x.name))).sort((a, b) => a.section - b.section)
+        .forEach(x => add('section', String(x.section), 'Section ' + x.section + ' has no name'));
+      of('chart_notes').filter(n => n.status === 'Open' && /^From the floor: /.test(String(n.text || ''))).sort((a, b) => a.note_id - b.note_id)
+        .forEach(n => add('ask', String(n.note_id), n.text + ' (note ' + n.note_id + ' on the Flow tab)'));
+    }
     return { block: false, lines: lines };
   }
   return { releaseToCheck, releaseCheck, stepFlags, releaseLines, releaseLabel, nextRev, revisionAfterEdit, lockText, signersFor, acceptedItems, releaseResult, floorRev, signRevision, logWalk, compareSummary, releaseRevision, releaseHistoryRow,

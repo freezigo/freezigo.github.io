@@ -532,6 +532,20 @@ const ENGINE_CHART = (function () {
     return MAIN.checkGujaratiSection({ tables: t, sop_id: c.sop.sop_id, rev: c.rev.rev, section: input.section, ctx: input.ctx });
   }
 
+  /* readFloorStep({ tables, sop_id, key, ctx }) and readFloorSection({ tables, sop_id, section, ctx }) (84h): Read on the current revision */
+  function readFloorStep(input) {
+    need(input, ['tables', 'sop_id', 'key', 'ctx'], 'readFloorStep');
+    const t = input.tables, c = current(t, input.sop_id, 'readFloorStep');
+    if (c.locked) { return lockedRefusal(c); }
+    return MAIN.readFloorStep({ tables: t, sop_id: c.sop.sop_id, rev: c.rev.rev, key: input.key, ctx: input.ctx });
+  }
+  function readFloorSection(input) {
+    need(input, ['tables', 'sop_id', 'section', 'ctx'], 'readFloorSection');
+    const t = input.tables, c = current(t, input.sop_id, 'readFloorSection');
+    if (c.locked) { return lockedRefusal(c); }
+    return MAIN.readFloorSection({ tables: t, sop_id: c.sop.sop_id, rev: c.rev.rev, section: input.section, ctx: input.ctx });
+  }
+
   /* photoName({ files, key, kind, defect, upload_name }) and photoRef({ tables, sop_id, key, add | remove, ctx }) (example_new_sop.md part 12) */
   const photoName = input => PH.photoName(input);
   function photoRef(input) {
@@ -683,7 +697,7 @@ const ENGINE_CHART = (function () {
 
   return { applyBatchLists, flowView, stepsChartView, saveSection, arrow, moveSection, addSection, retirePreview, retireSection, retireStep, moveStepTo, notesOpen,
     noteAdd, noteEdit, noteClose, noteReopen, noteDelete, noteMove, textsToCheck, kickstart, startBlank, chartPlan, chartGroups: KS.chartGroups,
-    findSops, insertProcess, reviseLinked, useOf, saveHeader, saveRow, removeRow, guDefectRow, checkGujarati, checkHindi, checkGujaratiSection, photoName, photoRef, renumberPreview, renumber, saveText, keepText,
+    findSops, insertProcess, reviseLinked, useOf, saveHeader, saveRow, removeRow, guDefectRow, checkGujarati, checkHindi, checkGujaratiSection, readFloorStep, readFloorSection, photoName, photoRef, renumberPreview, renumber, saveText, keepText,
     applyFixes, applyFix, addPicture, removePicture };
 })();
 if (typeof module !== 'undefined') module.exports = ENGINE_CHART;

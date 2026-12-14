@@ -182,7 +182,7 @@ rows here: the Builder shows them from safety_items, materials and tools.
 
 Derived on save: class = Critical when step_type is Hold, Major when
 Reading, Minor when Action. signed_by = "Operator + Supervisor" when hold
-is not N, else "Operator". photo_required = the operator takes a photo
+is not N, else "Operator" (84h: a Hold signed by "Operator + QC" keeps it). photo_required = the operator takes a photo
 at this step (floor); photo_ref = the reference photos a check compares
 with. A clubbed row keeps its parts in action, why, check and if_fail,
 one part per line, each starting "i. ", "ii. ", "iii. ".
@@ -331,7 +331,7 @@ level: L0, L1, L2, L3, L4, Site, Process (1.4) · sop_type: Main, Process
 Retired · rev_status: Draft, Checked, Approved, Released, Superseded ·
 edited_in: SOP project, Builder · step_type: Action, Reading, Hold ·
 limit_status: Given, Needed, Record only, Not applicable · class:
-Critical, Major, Minor · signed_by: Operator, Operator + Supervisor ·
+Critical, Major, Minor · signed_by: Operator, Operator + Supervisor, Operator + QC (84h) ·
 item_status: Available, Soon, Later · tool_type: Tool, Machine ·
 vn_owner: Divyal, Hazrat, Raj, Samrat · defect_section_type:
 Incoming, Fit-up, Weld, Dimension, Leak test, Paint, Insulation, Final ·
@@ -691,3 +691,9 @@ do not change; no file of \data changes (the recordings live online only, as the
   maker); the times are not readable by a table read: public.sop_record_times, See time only.
 - Why: a step is missed when an SOP is written from memory at a desk; the recording keeps what the floor did, the PC completes it
   (FROM_UI_CHAT_15DEC sections 1 and 4). Never a guessed value: a Measure mark gives the unit only (Limit status Needed when the SOP is made).
+
+## Build 84h: Signed by "Operator + QC" (15 Dec 2026; no table change, contract 1.16 stays)
+- What: the fixed set signed_by gains "Operator + QC". Still set by the Builder: renumber and derive keep it on a Hold (any other Hold
+  "Operator + Supervisor", any other step "Operator"); a floor recording's Sign mark QC gives it (the reader of a draft file keeps it on a Hold).
+- Why: 84e's data step made 9.6 and 12.7 of TANK-01 Rev 02 holds signed by QC, and the floor reads a hold's role from Signed by first; before
+  84h the next renumber turned them back to Supervisor. Online: the column is text with no check, so no database step.

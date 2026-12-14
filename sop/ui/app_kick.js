@@ -161,10 +161,12 @@ const APP_KICK = (function () {
       try {
         const d = await c.storage.from(CONFIG.online.bucket).download(CONFIG.photos_dir + '/' + steps[i].photo);
         if (d.error || !d.data) { throw new Error(d.error ? d.error.message : 'not found'); }
-        try { await ONLINE.putFile(CONFIG.photos_dir + '/' + rows[i].key + '-OK.jpg', d.data); } catch (e) { if (!/there|exist/i.test(String(e.message))) { throw e; } }
+        /* 84h: through the store, so the page knows the file at once (the row's photo, the release check's photo names); was ONLINE.putFile */
+        try { await STORE.writePhoto(CONFIG.photos_dir + '/' + rows[i].key + '-OK.jpg', d.data); } catch (e) { if (!/there|exist/i.test(String(e.message))) { throw e; } }
         photos += 1;
       } catch (e) { missed.push(rows[i].step_no); console.log('[ui] recording photo ' + steps[i].photo + ': ' + e.message); }
     }
+    if (photos) { try { state.files = await STORE.listFiles(CONFIG.photos_dir); } catch (e) { console.log('[ui] photo list: ' + e.message); } }   /* 84h: the release check knows the OK photos at once */
     const m = await c.rpc('sop_record_made', { p: { rec_id: k.rec_data.rec.rec_id, sop_id: r.sop_id, keys: steps.map((s, i) => ({ uid: s.uid, key: rows[i].key })) } });
     return ' ' + photos + ' floor photos are the steps\' OK photos' + (missed.length ? ' (not: ' + missed.join(', ') + ')' : '') + '.' +
       (m.error ? ' The recording was not marked Made: ' + m.error.message : ' Recording ' + k.rec_data.rec.rec_id + ' is marked Made.');

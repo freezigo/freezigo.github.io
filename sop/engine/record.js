@@ -190,18 +190,25 @@ const ENGINE_RECORD = (function () {
         prepared_by: who, revision_note: 'First draft from the floor recording ' + r.rec_id + ': every step text is a draft to read.' },
       sections: (r.sections || []).map(x => ({ section: x.no, name: String(x.name || '').trim() || tag, skilled: typeof x.skilled === 'number' ? x.skilled : null,
         helper: typeof x.helper === 'number' ? x.helper : null, est_min: null })),
-      steps: [], safety_items: [], materials: [], tools: [], worked_examples: [], ref_tables: [], values_needed: [] };
+      steps: [], safety_items: [], materials: [], tools: [], worked_examples: [], ref_tables: [], values_needed: [], notes: [] };
+    /* 84h (3 e): each open question of Before you send (no answer, or Add now) an open note on the first section's box */
+    const first = (r.sections || [])[0];
+    for (const a of r.asks || []) {
+      const q = ASKS.find(x => x.id === a.id);
+      if (q && first && (a.state === null || a.state === undefined || a.state === 'add')) { out.notes.push({ section: first.no, step: null, text: 'From the floor: ' + q.q.replace(/\?$/, '') + ': no step recorded' }); }
+    }
     const hz = [], tools = [], parts = [];
     const add = (arr, name, no, extra) => { let x = arr.find(y => y.name === name); if (!x) { x = Object.assign({ name: name, at: [] }, extra); arr.push(x); } if (x.at.indexOf(no) < 0) { x.at.push(no); } };
     let holds = 0;
     for (const s of list) {
       const f = rcFill({ uid: s.uid, words: s.words, photo: s.photo, marks: s.marks || {} }), no = s.step_no, rem = ['From the floor: ' + (f.floor_words || '(photo only)')];
-      if (f.signed_by) { rem.push('Signed by ' + f.signed_by + ' (the Builder gives Signed by: check it)'); }
+      if (f.signed_by) { rem.push('Sign mark: ' + f.signed_by.replace('Operator + ', '') + ' (Signed by ' + f.signed_by + ')'); }   /* 84h: Signed by from the mark */
       if (s.photo) { rem.push('Photo ' + s.photo); }
-      out.steps.push({ step_no: no, section: secNo[s.sid], step_type: f.step_type, action: f.action || tag, action_gu: f.action_gu || null, action_hi: f.action_hi || null,
+      out.steps.push(Object.assign({ step_no: no, section: secNo[s.sid], step_type: f.step_type, action: f.action || tag, action_gu: f.action_gu || null, action_hi: f.action_hi || null,
         why: null, warning: f.hazards.length ? tag : null, hazards: f.hazards.length ? f.hazards.slice() : null, tool: f.tool || null, gauge_id: null,
         material: f.part || null, min: null, max: null, unit: f.unit || null, limit_status: f.limit_status || 'Not applicable', check: null, if_fail: null, skip_if: null,
-        hold: f.step_type === 'Hold' ? 'H' + (++holds) : 'N', repeat_count: 1, photo_ref: null, photo_required: false, est_min: null, remark: rem.join(' · ') });
+        hold: f.step_type === 'Hold' ? 'H' + (++holds) : 'N', repeat_count: 1, photo_ref: s.photo ? ['{Key}-OK.jpg'] : null, photo_required: false, est_min: null,
+        remark: rem.join(' · ') }, f.signed_by ? { signed_by: f.signed_by } : {}));   /* 84h: the floor photo is the OK photo ({Key}: the reader gives it) */
       for (const h of f.hazards) { add(hz, h, no); }
       if (f.tool) { add(tools, f.tool, no); }
       if (f.part) { add(parts, f.part, no, { sec: secNo[s.sid] }); }

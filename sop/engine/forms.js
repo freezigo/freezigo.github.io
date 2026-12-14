@@ -223,7 +223,8 @@ const ENGINE_FORMS = (function () {
     /^Put this PC's new files online$/, /^Mark a PC folder as an archive$/, /^Pick the folder and put it online$/, /^Save the data online as a SOP App folder$/,
     /^Admin tools\b/, /^Back to main SOP$/, /^Open\b/, /^New SOP$/, /▸$/, /▾$/, /^[−+] /, /^(Short|Full|Big view|Minimise|Show in full|Unpin)$/,
     /^Accept for a floor trial$/, /^Section \d/, /^Gujarati lines\b/, /^Section fields$/,
-    /^Final change\b/];   /* build 77: Vishal's own name of the list (plan 4.2b), a door */
+    /^Final change\b/,   /* build 77: Vishal's own name of the list (plan 4.2b), a door */
+    /^Read\b/];   /* 84h: Read on a step from the floor, as Gujarati checked: a person read it, the draft tag comes off (FROM_UI_CHAT_15DEC 3 d) */
   /* the labels of 76b and before, and their word (example_words_76c.md 1.2) */
   const OLD = { 'Start the blank SOP': 'Create', 'Make the SOP': 'Create', 'Bring it in': 'Create', 'Make the new revision': 'Create revision',
     'Add the first step': 'Add step', 'Add a note': 'Add note', 'Add a note here': 'Add note', 'Add a section at the end': 'Add section', 'Add a row': 'Add row',

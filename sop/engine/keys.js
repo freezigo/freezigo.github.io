@@ -7,6 +7,7 @@
 const ENGINE_KEYS = (function () {
   const T = (typeof ENGINE_TEXT !== 'undefined') ? ENGINE_TEXT : require('./text.js');
   const SETSX = (typeof SETS !== 'undefined') ? SETS : require('../schema/sets.js');
+  const QC_SIGN = 'Operator + QC';   /* 84h */
   function fail(place, msg) { throw new Error('engine.' + place + ': ' + msg); }
   const empty = T.empty;
 
@@ -28,7 +29,8 @@ const ENGINE_KEYS = (function () {
       n.seq = i + 1;
       if (s.step_type === 'Hold') { holds++; n.hold = 'H' + holds; } else { n.hold = 'N'; }
       n.class = s.step_type === 'Hold' ? 'Critical' : (s.step_type === 'Reading' ? 'Major' : 'Minor');
-      n.signed_by = s.step_type === 'Hold' ? 'Operator + Supervisor' : 'Operator';
+      /* 84h: a Hold signed by QC (84e's 9.6 and 12.7, a Sign mark QC from the floor) keeps it; any other Hold Operator + Supervisor */
+      n.signed_by = s.step_type === 'Hold' ? (s.signed_by === QC_SIGN ? QC_SIGN : 'Operator + Supervisor') : 'Operator';
       if (n.seq !== s.seq || n.hold !== s.hold || n.class !== s.class || n.signed_by !== s.signed_by) { changed.push(s.key); }
       return n;
     });

@@ -33,7 +33,7 @@ const APP_PHOTOS = (function () {
           const slot = b.querySelector('.thumb-img');
           slot.innerHTML = r.url ? '<img src="' + esc(r.url) + '" alt="' + esc(m.name) + '">' : '<span class="thumb-why">' + esc(r.why) + '</span>';
         });
-        b.onclick = e => { e.preventDefault(); APP.guard('ui viewer', () => open(images, i)); };
+        b.onclick = e => { e.preventDefault(); e.stopPropagation(); APP.guard('ui viewer', () => open(images, i)); };   /* 84h: a row's photo opens the viewer, not the card */
       }
     }
   }

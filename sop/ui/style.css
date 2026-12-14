@@ -768,3 +768,12 @@ form.lv-short .f[data-level="2"], form.lv-short:not(.is-reading) .f[data-level="
 .recs-t { border-collapse: collapse; width: 100%; }
 .recs-t th, .recs-t td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line, #2c3442); }
 .recs-t .amber { color: #e0a526; font-weight: 600; }
+/* 84h (FROM_UI_CHAT_15DEC 3 d): a step made from a floor recording: its photo small at the start of the row, "draft" until read, the floor words on the card */
+.row-thumb { display: inline-flex; float: left; margin: 0 8px 2px 0; }
+.row-thumb .thumb { width: 52px; padding: 2px; }
+.row-thumb .thumb-img { width: 48px; height: 36px; }
+.row-thumb .thumb-img img { max-width: 48px; max-height: 36px; }
+.tag.floor-draft { color: var(--amber); border-color: var(--amber); }
+.floor-line { margin: 2px 0 6px; font-size: 13px; }
+.floor-lbl { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-right: 4px; }
+.floor-words { font-style: italic; }

@@ -72,6 +72,9 @@ const RENDER_SECTION = (function () {
         /* build 76b (spec/example_forms_76b.md part 7): the section's draft Gujarati lines checked in one click, after Divyal reads them */
         (o && o.gu ? ' <button class="btn-gu-section" data-section="' + esc(s.section) + '" title="Read every Gujarati line of the section first, fix any, then click: (draft) comes off each">' +
           'Gujarati checked: section ' + esc(s.section) + ' (' + o.gu + (o.gu === 1 ? ' line' : ' lines') + ')</button>' : '') +
+        /* 84h (FROM_UI_CHAT_15DEC 3 d): the steps of the section made from a floor recording, read in one click */
+        (o && o.floor ? ' <button class="btn-floor-section" data-section="' + esc(s.section) + '" title="Read each step from the floor first (its photo, the floor words, the step line), fix any, then click: the draft tag comes off each">' +
+          'Read: section ' + esc(s.section) + ' (' + o.floor + (o.floor === 1 ? ' step' : ' steps') + ' from the floor)</button>' : '') +
         '<div class="refusal" id="club-refusal"></div></div>';
     }
     return h + '</div>';
@@ -93,19 +96,40 @@ const RENDER_SECTION = (function () {
     /* the lock line: a Released or Superseded revision (engine), or build 50 the good version or someone else's copy (APP.showSection) */
     const locked = !!v.sop.lock_text;
     const guDrafts = v.steps.filter(st => ENGINE_TEXT.guDraft(st.action_gu)).length + (ENGINE_TEXT.guDraft(s.name_gu) ? 1 : 0);
-    let h = sectionCard(s, locked, { open: f.secOpen, more: f.secMore, gu: guDrafts });
+    const unread = v.steps.filter(st => { const x = ENGINE_TEXT.floorRemark(st.remark); return x.floor && !x.read; }).length;   /* 84h */
+    let h = sectionCard(s, locked, { open: f.secOpen, more: f.secMore, gu: guDrafts, floor: unread });
     h += '<table class="grid steps"><tr><th></th><th></th><th>Step</th><th>Action</th><th></th><th>Target</th><th></th></tr>';
     for (const st of v.steps) {
       const open = openKey === st.key, k = esc(st.key);
       const target = st.limit_status && st.limit_status !== 'Not applicable' ? esc(st.target) : '';
       h += '<tr class="step-row' + (open ? ' open' : '') + '" data-key="' + k + '"><td class="c-tick">' + (locked ? '' : '<input type="checkbox" class="club-tick" data-key="' + k + '">') + '</td>' +
         '<td class="c-dot"><span class="dot ' + esc(st.dot || 'green') + '" title="' + esc(dotTitle(st)) + '"></span></td>' +
-        '<td class="c-step">' + esc(st.step_no) + '</td><td class="c-action">' + lines(st.action) + gu(st.action_gu) + '</td>' +
+        '<td class="c-step">' + esc(st.step_no) + '</td><td class="c-action">' + floorRow(st) + lines(st.action) + floorTag(st) + gu(st.action_gu) + '</td>' +
         '<td class="c-marks">' + marks(st) + '</td><td class="c-target">' + target + '</td><td class="move">' + (locked ? '' :
         '<button class="btn-move" data-key="' + k + '" data-dir="up" title="Move up">▲</button><button class="btn-move" data-key="' + k + '" data-dir="down" title="Move down">▼</button>') + '</td></tr>';
       if (open) { h += '<tr class="card-row" data-key="' + k + '"><td colspan="7">' + stepCard(st, vnById, locked, { more: f.cardMore, ask: f.ask, live: f.live }) + '</td></tr>'; }
     }
     return h + '</table>' + (locked ? '' : writeBox(s));
+  }
+
+  /* 84h (FROM_UI_CHAT_15DEC 3 d): a step made from a floor recording shows its photo small at the start of its row, and "draft" until a
+     person reads it (Read on the card, or Read: section on the section's row) */
+  const FLOOR_DRAFT = 'From the floor: the step texts are drafts made from the floor words. Open the step, read it against the photo, fix it, then Read.';
+  function floorRow(st) {
+    if (!ENGINE_TEXT.floorRemark(st.remark).floor || !(st.images || []).length) { return ''; }
+    return '<span class="thumbs row-thumb" data-key="' + esc(st.key) + '"><button class="thumb" data-i="0" title="' + esc(st.images[0].name) + '"><span class="thumb-img"><span class="thumb-wait">…</span></span></button></span>';
+  }
+  function floorTag(st) {
+    const x = ENGINE_TEXT.floorRemark(st.remark);
+    return x.floor && !x.read ? ' <span class="tag floor-draft" title="' + esc(FLOOR_DRAFT) + '">draft</span>' : '';
+  }
+  /* the card's line above the Action: his words as typed, and Read (an open revision) or who read it */
+  function floorLine(st, locked) {
+    const x = ENGINE_TEXT.floorRemark(st.remark);
+    if (!x.floor) { return ''; }
+    return '<div class="floor-line" data-row="From the floor"><span class="floor-lbl">From the floor</span> ' + (x.words ? '<span class="floor-words">' + esc(x.words) + '</span>' : '<span class="muted">(photo only)</span>') +
+      (x.read ? ' <span class="muted floor-read">read by ' + esc(x.by) + ' ' + esc(x.date) + '</span>'
+        : ' <span class="tag floor-draft" title="' + esc(FLOOR_DRAFT) + '">draft</span>' + (locked ? '' : ' <button class="btn-floor-read" data-key="' + esc(st.key) + '" title="Read the step against its photo and the floor words, fix it if needed, then click: the draft tag comes off">Read</button>')) + '</div>';
   }
 
   /* build 78d Write fast (spec/example_write_78d.md part 4; 78d2: the "i." line in the note): the box at the end of the section, wired by ui/app_write.js. The note shows
@@ -208,7 +232,7 @@ const RENDER_SECTION = (function () {
       '<p class="card-plus">' + (moreN ? '<button class="plus btn-card-more" data-n="' + moreN + '">' + (f.more ? '− ' : '+ ') + moreN + ' more</button> ' : '') +
       (empty.length ? '<button class="plus btn-empty-rows" data-n="' + empty.length + '">+ ' + empty.length + (empty.length === 1 ? ' empty field' : ' empty fields') + '</button>' : '') + '</p>';
     const hold = st.hold !== 'N' && has(st.hold) ? ' <span class="hold" title="' + esc(holdWords(st.hold)) + '">HOLD ' + esc(st.hold) + '</span>' : '';
-    return '<div class="card step-card" id="step-' + esc(st.key) + '" data-key="' + esc(st.key) + '">' + (locked || f.flow ? '' : stepBtns(st)) +
+    return '<div class="card step-card" id="step-' + esc(st.key) + '" data-key="' + esc(st.key) + '">' + (locked || f.flow ? '' : stepBtns(st)) + floorLine(st, locked || !!f.flow) +
       '<h3 data-row="Action">' + (st.icons ? RENDER_ICONS.icons(st.icons) + ' ' : '') + esc(st.step_no) + ' ' + lines(st.action) + hold +
       (st.link_text ? ' <span class="link-chip' + (st.link_mode === 'Standard' ? ' std' : '') + '">' + esc(st.link_text) + '</span>' : '') +
       '</h3><div class="split-slot" id="split-' + esc(st.key) + '"></div><div class="del-slot" id="del-' + esc(st.key) + '"></div>' +

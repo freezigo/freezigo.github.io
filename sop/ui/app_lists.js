@@ -137,6 +137,30 @@ const APP_LISTS = (function () {
     }
   }
 
+  /* wireFloor(area, done) (84h, FROM_UI_CHAT_15DEC 3 d): Read on a step made from a floor recording (its card) and Read: section; done(r, ctx)
+     writes and redraws */
+  function wireFloor(area, done) {
+    const run = (b, label, fn) => APP_REASON.ask(label, async function (reason, dry) {
+      const ctx = { who: state.editor, now: APP.nowIso(), next_hist_id: await STORE.nextId('history', 'hist_id'), reason: reason };
+      const r = fn(ctx);
+      if (r.refusals) { return r.refusals; }
+      if (dry) { return null; }
+      log('engine → ui', label + ': ' + r.new_history.length + ' History rows');
+      await done(r, ctx);
+      return null;
+    }, refs => { b.insertAdjacentHTML('afterend', '<span class="refusal"> ' + RENDER.esc(refs.map(x => x.message).join(' · ')) + '</span>'); });
+    for (const b of area.querySelectorAll('.btn-floor-read')) {
+      b.onclick = () => guard('ui readFloorStep', function () {
+        const st = state.tables.steps.find(s => s.key === b.dataset.key && s.sop_id === sopId() && s.rev === state.view.sop.current_rev);
+        return run(b, 'Read ' + (st ? st.step_no : b.dataset.key) + ' (from the floor)', ctx => ENGINE_CHART.readFloorStep({ tables: state.tables, sop_id: sopId(), key: b.dataset.key, ctx: ctx }));
+      });
+    }
+    for (const b of area.querySelectorAll('.btn-floor-section')) {
+      b.onclick = () => guard('ui readFloorSection', () => run(b, 'Read: section ' + b.dataset.section + ' (from the floor)',
+        ctx => ENGINE_CHART.readFloorSection({ tables: state.tables, sop_id: sopId(), section: Number(b.dataset.section), ctx: ctx })));
+    }
+  }
+
   /* wire(body): the buttons of the tab just drawn */
   function wire(body) {
     if ($('btn-header-edit')) { $('btn-header-edit').onclick = () => guard('ui headerForm', openHeader); }
@@ -152,5 +176,5 @@ const APP_LISTS = (function () {
     for (const b of body.querySelectorAll('.btn-row-remove')) { b.onclick = () => guard('ui removeRow', () => removeRow(b.dataset.table, b.dataset.key)); }
   }
 
-  return { wire, wireGu, wireHi, wireGuSection, openHeader, openRow, removeRow };
+  return { wire, wireGu, wireHi, wireGuSection, wireFloor, openHeader, openRow, removeRow };
 })();

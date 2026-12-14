@@ -245,12 +245,17 @@ const ENGINE_DRAFT = (function () {
       const no = raw === undefined || raw === null ? '' : String(raw).trim();
       const place = 'Step ' + (no || 'row ' + (i + 1)) + ': ';
       const fix = Object.assign({}, row);
+      /* 84h: Signed by is the Builder's, but a Hold signed by QC (a Sign mark QC on the floor) is kept; the Builder's own values are taken
+         without a word; any other is warned and left out, as before */
+      const qc = fix.signed_by === 'Operator + QC' && fix.step_type === 'Hold';
+      if (qc || fix.signed_by === (fix.step_type === 'Hold' ? 'Operator + Supervisor' : 'Operator')) { delete fix.signed_by; }
       if (fix.repeat_count === undefined || fix.repeat_count === null || fix.repeat_count === '') { fix.repeat_count = 1; }
       if (fix.photo_required === undefined || fix.photo_required === null || fix.photo_required === '') { fix.photo_required = false; }
       if (fix.hold === undefined || fix.hold === null || fix.hold === '') { fix.hold = 'N'; }
       if (empty(fix.limit_status) && empty(fix.min) && empty(fix.max) && empty(fix.unit)) { fix.limit_status = 'Not applicable'; }
       if (typeof raw === 'number') { fix.step_no = String(raw); }
       const s = fields('steps', fix, place, ['step_no', 'section', 'step_type', 'action', 'limit_status', 'hold', 'repeat_count', 'photo_required'], out);
+      if (qc) { s.signed_by = 'Operator + QC'; }
       if (!empty(s.hold) && !/^(N|H[0-9]+)$/.test(String(s.hold))) { out.refuse('steps', place + 'Hold must be N or a hold number such as H1'); }
       if (typeof raw === 'number') { out.refuse('steps', place + 'the step number must be text in quotes ("' + no + '"): as a number, 3.10 turns into 3.1.'); }
       else if (no && !STEP_NO.test(no)) { out.refuse('steps', place + 'Step no must be numbers with dots. Example: 9.5.1'); }
@@ -426,7 +431,9 @@ const ENGINE_DRAFT = (function () {
   const listWords = (name, r) => (ROW_NAME[name] + ' ' + r[LIST_ID[name]] + ' ' + (r.item || r.material || r.name || r.what || r.title || '')).trim();
   const oneLine = text => String(text === null || text === undefined ? '' : text).replace(/\s*\n\s*/g, ' ');
   function stepRows(p, sop, rev, keys) {
-    return K.renumber(p.steps.map((s, i) => Object.assign(E.draftStep(sop, rev, s.section, s.step_no, keys[i]), s, { key: keys[i], sop_id: sop.sop_id, rev: rev }))).steps;
+    /* 84h: "{Key}" in a Photo ref is the step's Key (a floor recording's photo is its OK photo, 84g's afterRecording copies it there) */
+    const named = (s, k) => (Array.isArray(s.photo_ref) ? { photo_ref: s.photo_ref.map(n => String(n).replace('{Key}', k)) } : {});
+    return K.renumber(p.steps.map((s, i) => Object.assign(E.draftStep(sop, rev, s.section, s.step_no, keys[i]), s, named(s, keys[i]), { key: keys[i], sop_id: sop.sop_id, rev: rev }))).steps;
   }
   function sectionRows(p, sopId, rev, refOf) {
     const names = TYPESX.tables.sections.fields.map(f => f.name);

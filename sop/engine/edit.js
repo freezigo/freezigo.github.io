@@ -107,7 +107,8 @@ const ENGINE_EDIT = (function () {
   }
   function derive(step) {
     step.class = step.step_type === 'Hold' ? 'Critical' : (step.step_type === 'Reading' ? 'Major' : 'Minor');
-    step.signed_by = step.step_type === 'Hold' ? 'Operator + Supervisor' : 'Operator';
+    /* 84h: a Hold signed by QC keeps it (as renumber) */
+    step.signed_by = step.step_type === 'Hold' ? (step.signed_by === 'Operator + QC' ? 'Operator + QC' : 'Operator + Supervisor') : 'Operator';
     return step;
   }
   function checkCtx(ctx, place) {
@@ -196,6 +197,35 @@ const ENGINE_EDIT = (function () {
     return { refusals: null, steps: out, section: section, history: history };
   }
 
+  /* readFloorStep(step, ctx, sopSteps) → { step, history } or { refusals } (84h, FROM_UI_CHAT_15DEC 3 d): "Read" on a step made from a
+     floor recording: the Remark says who read it and when (the "draft" tag comes off the row); nothing else changes, so a [VALUE NEEDED]
+     tag stays for To release. Refused when the step is not from the floor or is read already */
+  function readFloorStep(step, ctx, sopSteps) {
+    checkCtx(ctx, 'readFloorStep');
+    const f = T.floorRemark(step.remark);
+    if (!f.floor) { return { refusals: [{ field: 'remark', message: 'Step ' + step.step_no + ' is not from the floor.' }] }; }
+    if (f.read) { return { refusals: [{ field: 'remark', message: 'Step ' + step.step_no + ' is read already.' }] }; }
+    if (empty(ctx.reason)) { return { refusals: [{ field: 'reason', message: 'Reason for change is empty' }] }; }
+    const next = Object.assign({}, step, { remark: T.floorReadRemark(step.remark, ctx.who, ctx.now) });
+    return { step: next, history: historyRows({ table: 'steps', row_id: step.key, sop_id: step.sop_id, rev: step.rev, old: step, new: next, fields: ['remark'], ctx: ctx, after: [] }) };
+  }
+  /* readFloorSection(steps, sec, ctx) → { refusals } or { refusals: null, steps, history } (84h): Read on every step of the section made from
+     the floor and not read yet, in order; one History row each */
+  function readFloorSection(steps, sec, ctx) {
+    checkCtx(ctx, 'readFloorSection');
+    if (!sec || !isInt(sec.section)) { fail('readFloorSection', 'the section row is missing'); }
+    const open = (steps || []).filter(s => s.section === sec.section && T.floorRemark(s.remark).floor && !T.floorRemark(s.remark).read).slice().sort((a, b) => a.seq - b.seq);
+    if (!open.length) { return { refusals: [{ field: 'form', message: 'Section ' + sec.section + ' has no step from the floor to read.' }] }; }
+    if (empty(ctx.reason)) { return { refusals: [{ field: 'reason', message: 'Reason for change is empty' }] }; }
+    let history = [];
+    const out = open.map(function (s) {
+      const next = Object.assign({}, s, { remark: T.floorReadRemark(s.remark, ctx.who, ctx.now) });
+      history = historyRows({ table: 'steps', row_id: s.key, sop_id: s.sop_id, rev: s.rev, old: s, new: next, fields: ['remark'], ctx: ctx, after: history });
+      return next;
+    });
+    return { refusals: null, steps: out, history: history };
+  }
+
   /* historyRows({ table, row_id, sop_id, rev, old, new, fields, ctx, after }) → after plus one row per changed field, ids continuing */
   function historyRows(spec) {
     checkCtx(spec.ctx, 'historyRows');
@@ -269,6 +299,6 @@ const ENGINE_EDIT = (function () {
       field: spec.field, old_value: t, new_value: t, reason: 'Text checked: kept as it is' }];
   }
 
-  return { checkStep, editStep, historyRows, draftStep, giveValue, editVnText, keepText, checkGujarati, checkHindi, checkGujaratiSection, asText, coerce, derive, checkCtx, LABEL, TEXT_FIELDS, FIXED };
+  return { checkStep, editStep, historyRows, draftStep, giveValue, editVnText, keepText, checkGujarati, checkHindi, checkGujaratiSection, readFloorStep, readFloorSection, asText, coerce, derive, checkCtx, LABEL, TEXT_FIELDS, FIXED };
 })();
 if (typeof module !== 'undefined') module.exports = ENGINE_EDIT;

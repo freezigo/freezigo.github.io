@@ -159,6 +159,26 @@ const ENGINE_TEXT = (function () {
   function guDraft(text) { return !empty(text) && DRAFT.test(String(text)); }
   function guChecked(text) { return String(text).replace(DRAFT, '').trim(); }
 
-  return { parts, partLabel, joinParts, firstPart, stepNoParts, compareStepNo, targetText, result, pictureRefs, defectCodes, sopName, empty, stepImages, guDraft, guChecked };
+  /* 84h (FROM_UI_CHAT_15DEC 3 d): a step made from a floor recording carries "From the floor: <his words> · ..." in its Remark (84g's
+     rcDraft); Read puts who and the date in: "From the floor, read by Divyal 15.12.26: ...". floorRemark(remark) → { floor, read, words,
+     by, date }: words = the floor words ('' for a photo only) */
+  const FLOOR = /^From the floor(?:, read by (.+?) (\d{2}\.\d{2}\.\d{2}))?: ?([\s\S]*)$/;
+  function floorRemark(remark) {
+    const m = FLOOR.exec(String(remark === null || remark === undefined ? '' : remark).trim());
+    if (!m) { return { floor: false, read: false, words: '', by: null, date: null }; }
+    const w = m[3].split(' · ')[0].trim();
+    return { floor: true, read: !!m[1], words: w === '(photo only)' ? '' : w, by: m[1] || null, date: m[2] || null };
+  }
+  /* floorReadRemark(remark, who, now) → the Remark after Read, or null when it is not from the floor or read already */
+  function floorReadRemark(remark, who, now) {
+    const f = floorRemark(remark);
+    if (!f.floor || f.read || empty(who)) { return null; }
+    const d = String(now || '').slice(0, 10).split('-');
+    const date = d.length === 3 ? d[2] + '.' + d[1] + '.' + d[0].slice(2) : '';
+    return String(remark).trim().replace(/^From the floor: ?/, 'From the floor, read by ' + String(who).trim() + ' ' + date + ': ');
+  }
+
+  return { parts, partLabel, joinParts, firstPart, stepNoParts, compareStepNo, targetText, result, pictureRefs, defectCodes, sopName, empty, stepImages, guDraft, guChecked,
+    floorRemark, floorReadRemark };
 })();
 if (typeof module !== 'undefined') module.exports = ENGINE_TEXT;

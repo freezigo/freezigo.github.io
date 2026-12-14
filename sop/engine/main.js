@@ -359,6 +359,31 @@ const ENGINE = (function () {
     return out;
   }
 
+  /* readFloorStep({ tables, sop_id, rev, key, ctx }) and readFloorSection({ tables, sop_id, rev, section, ctx }) → { refusals } or the
+     tables to write (84h, FROM_UI_CHAT_15DEC 3 d): Read on a step made from a floor recording, or on every such step of a section */
+  function readFloorStep(input) {
+    need(input, ['tables', 'sop_id', 'rev', 'key', 'ctx'], 'readFloorStep');
+    const t = input.tables;
+    const sop = SEL.sopOf(t, input.sop_id), revision = SEL.revisionOf(t, input.sop_id, input.rev), sopSteps = SEL.stepsOf(t, input.sop_id, input.rev);
+    const step = sopSteps.find(s => s.key === input.key);
+    if (!step) { throw new Error('engine.readFloorStep: ' + input.sop_id + ' ' + input.rev + ' has no step with key ' + input.key); }
+    const r = E.readFloorStep(step, input.ctx, sopSteps);
+    if (r.refusals) { return { refusals: r.refusals }; }
+    return afterChange(t, sop, revision, sopSteps.map(s => (s.key === step.key ? r.step : s)), r.history, input.ctx);
+  }
+  function readFloorSection(input) {
+    need(input, ['tables', 'sop_id', 'rev', 'section', 'ctx'], 'readFloorSection');
+    const t = input.tables;
+    const sop = SEL.sopOf(t, input.sop_id), revision = SEL.revisionOf(t, input.sop_id, input.rev), sopSteps = SEL.stepsOf(t, input.sop_id, input.rev);
+    const sec = SEL.sectionsOf(t, input.sop_id, input.rev).find(s => s.section === Number(input.section));
+    if (!sec) { throw new Error('engine.readFloorSection: ' + input.sop_id + ' ' + input.rev + ' has no section ' + input.section); }
+    const r = E.readFloorSection(sopSteps, sec, input.ctx);
+    if (r.refusals) { return { refusals: r.refusals }; }
+    const byKey = {};
+    for (const s of r.steps) { byKey[s.key] = s; }
+    return afterChange(t, sop, revision, sopSteps.map(s => byKey[s.key] || s), r.history, input.ctx);
+  }
+
   /* addStep({ tables, sop_id, rev, section, after_key }) → { draft, key_rule, before_key, after_key }; nothing is saved yet */
   function addStep(input) {
     need(input, ['tables', 'sop_id', 'rev', 'section', 'kind'], 'addStep');
@@ -761,7 +786,7 @@ const ENGINE = (function () {
   }
 
   return { sopList: sopList, sopCards: sopCards, todayCounts: todayCounts, setCardPhoto: setCardPhoto, sopView: sopView, sectionView: sectionView, saveStep: saveStep, addStep: addStep, saveNewStep: saveNewStep, writeSteps: writeSteps, exportGujarati: exportGujarati, importGujarati: importGujarati, glossaryGapsOf: glossaryGapsOf,
-    clubSteps: clubSteps, splitStep: splitStep, moveStep: moveStep, checkGujarati: checkGujarati, checkHindi: checkHindi, checkGujaratiSection: checkGujaratiSection, photoRef: photoRef, insertProcess: insertProcess, reviseLinked: reviseLinked, giveValue: giveValue, mergeValues: mergeValues, newRevision: newRevision, compare: compare,
+    clubSteps: clubSteps, splitStep: splitStep, moveStep: moveStep, checkGujarati: checkGujarati, checkHindi: checkHindi, checkGujaratiSection: checkGujaratiSection, readFloorStep: readFloorStep, readFloorSection: readFloorSection, photoRef: photoRef, insertProcess: insertProcess, reviseLinked: reviseLinked, giveValue: giveValue, mergeValues: mergeValues, newRevision: newRevision, compare: compare,
     signRevision: signRevision, logWalk: logWalk, releaseRevision: releaseRevision, floorView: floorView, textsOf: textsOf,
     saveCopy: saveCopy, compareCopy: compareCopy, promoteCopy: promoteCopy, deleteCopy: deleteCopy, applyBatchSteps: applyBatchSteps, COPY_LOCK: COPY_LOCK };
 })();
