@@ -22,6 +22,21 @@ const APP_CARDS = (function () {
     wire();
     photos(main());
     if (ui.photoFor && $('card-photo-slot')) { openPhotoForm(ui.photoFor); }
+    recordings();
+  }
+  /* build 84f (FROM_UI_CHAT_15DEC 3 a): the recordings sent from the floor, online only, for the four (edit or approve); the table's own rule
+     shows none to anyone else; a database without the table (before the step of 84f) shows nothing */
+  let recRows = null;
+  function recordings() {
+    const slot = $('rec-slot');
+    if (!slot || !state.online || typeof ONLINE === 'undefined' || typeof ENGINE_RECORD === 'undefined') { return; }
+    if (recRows) { slot.innerHTML = RENDER_CARDS.recordings(recRows); }
+    ONLINE.clientOf().from('sop_recordings').select('rec_id, name, product, made_by, status, sections, step_count, open_count, sop_id').range(0, 199).then(function (r) {
+      if (r.error) { console.log('[ui] recordings: ' + r.error.message + ' (none shown)'); return; }
+      recRows = ENGINE_RECORD.rcPcRows(r.data || []);
+      const s2 = $('rec-slot'); if (s2) { s2.innerHTML = RENDER_CARDS.recordings(recRows); }
+      console.log('[engine → ui] recordings from the floor: ' + recRows.length);
+    }, function (e) { console.log('[ui] recordings: ' + (e && e.message) + ' (none shown)'); });
   }
   /* the card photos and the small images of the form, by file name (APP_PHOTOS.load: the file store or the folder) */
   function photos(root) {

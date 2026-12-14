@@ -34,7 +34,7 @@ button { font: inherit; color: inherit; border: 0; border-radius: 14px; cursor: 
 /* F2 */
 .card { display: flex; align-items: center; gap: 12px; background: var(--card); border-left: 10px solid var(--grey); border-radius: 14px; padding: 12px;
   margin-bottom: 12px; min-height: 96px; width: 100%; text-align: left; }
-.card.ready { border-color: var(--green); } .card.running { border-color: var(--blue); } .card.hold { border-color: var(--red); }
+.card.ready { border-color: var(--green); } .card.rec { border-color: var(--red); color: inherit; text-decoration: none; }   /* 84f: record a new SOP */ .card.running { border-color: var(--blue); } .card.hold { border-color: var(--red); }
 .card .pic { width: 64px; height: 64px; border-radius: 10px; background: var(--line); display: flex; align-items: center; justify-content: center; font-size: 34px; flex: none; }
 .card .pic img { width: 100%; height: 100%; object-fit: cover; border-radius: 10px; }
 .card .serial { font-size: 24px; font-weight: 800; letter-spacing: .5px; }

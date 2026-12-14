@@ -34,7 +34,8 @@
     yes: { en: 'YES', gu: 'હા', hi: 'हाँ' }, no: { en: 'NO', gu: 'ના', hi: 'नहीं' },
     'No material': { en: 'No material', gu: 'મટીરીયલ નથી', hi: 'मटीरियल नहीं' }, 'Waiting for QC': { en: 'Waiting for QC', gu: 'QC ની રાહ', hi: 'QC का इंतज़ार' },
     'Machine down': { en: 'Machine down', gu: 'મશીન બંધ', hi: 'मशीन बंद' }, 'Called away': { en: 'Called away', gu: 'બીજે બોલાવ્યા', hi: 'कहीं और बुलाया' },
-    next: { en: 'Next job', gu: 'આગળનું કામ', hi: 'अगला काम' },   /* 83: drafts, Divyal checks (guesses doc) */
+    next: { en: 'Next job', gu: 'આગળનું કામ', hi: 'अगला काम' },
+    newsop: { en: 'New SOP', gu: 'નવી SOP', hi: 'नई SOP' },   /* 84f (FROM_UI_CHAT_15DEC 2 a): the tile for an SOP person; a draft, Divyal checks */   /* 83: drafts, Divyal checks (guesses doc) */
     /* 84 (FROM_UI_CHAT_11DEC part 6, item 11 and 17 to 19): one word under each icon; drafts, Divyal checks (guesses doc) */
     help: { en: 'Help', gu: 'મદદ', hi: 'मदद' }, pause: { en: 'Pause', gu: 'રોકો', hi: 'रोकें' }, tools: { en: 'Tools', gu: 'સાધનો', hi: 'औज़ार' },
     drawing: { en: 'Drawing', gu: 'ડ્રોઇંગ', hi: 'ड्रॉइंग' }, sign: { en: 'Sign', gu: 'સહી', hi: 'साइन' }, skip: { en: 'Skip', gu: 'છોડો', hi: 'छोड़ें' },
@@ -362,8 +363,10 @@
         (h.seen_at ? '👀' : '🙋') + '</span></button>';
     });
     if (inbox.length) { ring(inbox.length ? E.flHelpInbox(v.help, S.person && S.person.id, E.flRoles(S.person)) : []); }
+    /* 84f (FROM_UI_CHAT_15DEC 2 a): an SOP person (edit or approve) gets one tile on top: record a new SOP on the floor (/sop/record/) */
+    const recTile = E.flCanEdit(S.person) ? '<a class="card rec" href="../record/"><span class="pic">🎥</span><span><div class="serial">' + esc(w('newsop')) + '</div></span><span class="state">●</span></a>' : '';
     /* 82b (0t12): the cards stack from the bottom up: the first of the list (the running section, then the holds and calls) lowest */
-    const body = (cards.length || sup || inbox.length) ? '<div class="grow"></div>' + (sup + '\u0001' + cards.map(function (c) {
+    const body = (cards.length || sup || inbox.length) ? '<div class="grow"></div>' + recTile + (sup + '\u0001' + cards.map(function (c) {
       const wo = woOf(c.wo_id), s = secOf(wo, c.section);
       const icon = c.state === 'running' ? '▶' : c.state === 'hold' ? '⏳' : c.state === 'paused' ? '⏸' : c.state === 'stopped' ? '🛑' : '✓';
       return '<button class="card ' + c.state + '" data-act="card" data-wo="' + esc(c.wo_id) + '" data-sec="' + c.section + '" data-run="' + esc(c.run_id || '') + '">' +
@@ -371,7 +374,7 @@
         '<span class="state">' + icon + (c.state !== 'ready' ? '<div class="count">' + c.done + ' / ' + c.of + '</div>' : '') + '</span></button>';
     }).join('\u0001')).split('\u0001').filter(Boolean).reverse().join('') + inbox.join('') :
       /* 84 (item 15): no cards: the words for "No work now" and 🙋, in place of ⏳ */
-      '<div class="grow"></div><div class="nowork">' + esc(w('nowork')) + '</div><div class="bottom"><button class="main helpmain" data-act="help">🙋 ' + esc(w('help')) + '</button></div>';
+      '<div class="grow"></div>' + recTile + '<div class="nowork">' + esc(w('nowork')) + '</div><div class="bottom"><button class="main helpmain" data-act="help">🙋 ' + esc(w('help')) + '</button></div>';
     return top(false) + body;
   }
   /* 84 (item 20): sound and vibration while the app is open, once per new request */

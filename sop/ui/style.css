@@ -762,3 +762,9 @@ form.lv-short .f[data-level="2"], form.lv-short:not(.is-reading) .f[data-level="
 .gu-path .sb-n.nogu { color: var(--amber); border: 1px solid var(--amber); border-radius: 9px; padding: 0 6px; }
 .gu-look .gu, .gu-skipped td { font-size: 0.95em; }
 .gl-gaps .grid td { vertical-align: top; }
+/* build 84f (FROM_UI_CHAT_15DEC 3 a): Recordings from the floor on the SOPs page */
+.card.recs { margin: 12px 0; }
+.card.recs h2 { margin: 0 0 8px; font-size: 17px; }
+.recs-t { border-collapse: collapse; width: 100%; }
+.recs-t th, .recs-t td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line, #2c3442); }
+.recs-t .amber { color: #e0a526; font-weight: 600; }

@@ -674,3 +674,20 @@ logged in spec.md's decision log with its reason.
   the role of a hold) in the plan of a work order: the page of 84e and the step go together.
 - Not a contract change, logged here as it rides in the same step: a hold's role is read from its Signed by first ("Operator + QC" → QC),
   then from its words (84b); while no active floor person holds the QC role, a supervisor signs a QC hold (FROM_UI_CHAT_14DEC section 3).
+
+## Floor contract 1.11 (2026-12-15, build 84f; Vishal 15 Dec 2026 00:04 IST "ok thats gr8, go ahead for the build", FROM_UI_CHAT_15DEC.md section 5; the standing order of 7 Dec 2026: contract changes approved, logged with their reason; spec\example_record_84f.md part 3)
+
+A new SOP recorded on the floor. Two online tables, made by the database step 20261215010000_sop_record_84f; the SOP tables and contract 1.16
+do not change; no file of \data changes (the recordings live online only, as the floor tables).
+
+- `recordings` (public.sop_recordings): rec_id (REC-yymmdd-XXXX, made on the phone), name, product (BMC, Reefer), made_by, user_id, status
+  (Sent; Made in the next build), sections (sid, no from 3, name, skilled, helper), asks (the standard questions: id, found, state), step_count,
+  open_count, sop_id (next build), made_at, sent_at, recorded_at, synced_at.
+- `recording_steps` (public.sop_recording_steps): rec_id, uid (S1, S2, ...), seq, sid, step_no (text), words (as typed), script (en, gu, hi),
+  marks (danger: hazard icons, measure: unit, sign: Supervisor or QC, tool, part), photo (source/Photos/<rec_id>-<uid>.jpg), key (next
+  build), recorded_at (the phone's time of the tap), synced_at.
+- Who: an SOP person with edit or approve reads all recordings (Row Level Security); nobody writes the tables directly: public.sop_record_send
+  (the one write, every rule checked again; the same rows sent twice are taken once), public.sop_record_delete (only "test" in the name, by its
+  maker); the times are not readable by a table read: public.sop_record_times, See time only.
+- Why: a step is missed when an SOP is written from memory at a desk; the recording keeps what the floor did, the PC completes it
+  (FROM_UI_CHAT_15DEC sections 1 and 4). Never a guessed value: a Measure mark gives the unit only (Limit status Needed when the SOP is made).

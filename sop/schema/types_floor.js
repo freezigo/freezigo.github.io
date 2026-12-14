@@ -20,6 +20,8 @@
    1.8 (build 83; FROM_UI_CHAT_11DEC.md part 5, Vishal 11 Dec 2026 12:38 to 12:45 IST): step_records asked_at and asked_by (🙋 the lead asks
    a Supervisor or QC person to let a NOT OK go ahead; the sign keeps the code: sign_result OK = passed by the supervisor), added at the end
    by the step 20261211130000_sop_floor_83.
+   1.11 (build 84f; FROM_UI_CHAT_15DEC.md section 5, Vishal 15 Dec 2026 00:04 IST): the tables recordings and recording_steps (a new SOP
+   recorded on the floor: one photo and 3 to 7 words per action, five marks), made by the step 20261215010000_sop_record_84f.
    Every floor row carries recorded_at (device clock when made) and
    synced_at (server clock when stored; null while offline).
    Classic script in the browser (global TYPES_FLOOR); module in Node. */
@@ -213,6 +215,36 @@ const TYPES_FLOOR = (function () {
     f('fixed_in_rev', 'text', false, 'Revision that fixed them.', '')
   ] };
 
-  return { version: '1.10', tables: tables };
+  /* 1.11 (build 84f): a new SOP recorded on the floor (public.sop_recordings, public.sop_recording_steps; written only by
+     public.sop_record_send; the times read only through public.sop_record_times, See time) */
+  tables.recordings = { key: ['rec_id'], since: '1.11', fields: [
+    f('rec_id', 'text', true, 'Made on the phone: REC-yymmdd-XXXX.', 'REC-261215-AB12'),
+    f('name', 'text', true, 'What is made, 2 or 3 words.', 'Aluminium coil'),
+    f('product', 'set', true, 'BMC or Reefer.', 'BMC'),
+    f('made_by', 'text', true, 'The SOP person who recorded it.', 'Divyal'),
+    f('user_id', 'uuid', true, 'Their login (auth.users).', ''),
+    f('status', 'text', true, 'Sent; Made once an SOP is made from it (next build).', 'Sent'),
+    f('sections', 'json', true, 'Each section: sid, no (from 3), name, skilled, helper.', '[{"sid":"A","no":3,"name":"Check the coil","skilled":1,"helper":0}]'),
+    f('asks', 'json', true, 'The standard questions: id, found (step number), state (yes, add, no or empty).', '[{"id":"incoming","found":"3.2","state":"yes"}]'),
+    f('step_count', 'int', true, 'Steps sent.', '14'),
+    f('open_count', 'int', true, 'To check lines open when sent.', '3'),
+    f('sop_id', 'text', false, 'The SOP made from it (next build).', ''),
+    f('made_at', 'datetime', false, 'Phone time the recording started (See time only).', ''),
+    f('sent_at', 'datetime', false, 'Phone time of Send (See time only).', '')
+  ].concat(STAMP) };
+  tables.recording_steps = { key: ['rec_id', 'uid'], since: '1.11', fields: [
+    f('rec_id', 'text', true, 'Recording.', 'REC-261215-AB12'),
+    f('uid', 'text', true, 'Step id on the phone (S1, S2, ...).', 'S3'),
+    f('seq', 'int', true, 'Order in the list.', '3'),
+    f('sid', 'text', true, 'Section id.', 'A'),
+    f('step_no', 'text', true, 'Number as text (x.1, x.2).', '3.3'),
+    f('words', 'text', true, 'The floor words as typed (English, Gujarati or Hindi).', 'Wipe the tube ends'),
+    f('script', 'text', false, 'en, gu or hi.', 'en'),
+    f('marks', 'json', true, 'danger (hazard icons), measure (unit), sign (Supervisor or QC), tool, part.', '{"tool":"C-clamp"}'),
+    f('photo', 'text', false, 'source/Photos file name: <rec_id>-<uid>.jpg.', 'REC-261215-AB12-S3.jpg'),
+    f('key', 'text', false, 'The Key once the SOP is made (next build).', '')
+  ].concat(STAMP) };
+
+  return { version: '1.11', tables: tables };
 })();
 if (typeof module !== 'undefined') module.exports = TYPES_FLOOR;

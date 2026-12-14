@@ -10,13 +10,20 @@
 const FLOOR_CACHE = 'sop-floor-v1';
 /* build 82 (spec.md NEXT JOB 0t9): the Floor App installs like an app: its manifest and icons are kept too */
 const FLOOR_FILES = /\/sop\/(floor\/(index\.html|floor\.js|floor\.css|manifest\.webmanifest|icons\/floor-(192|512)\.png)?|config\.js|engine\/floor_run\.js)$/;
+/* build 84f (FROM_UI_CHAT_15DEC 2 g): the page that records a new SOP on the floor (/sop/record/) opens with no network too: its files and
+   the ones it shares (config.js, the two schema files, the Supabase script, engine/online.js, store/online.js, engine/record.js) */
+const RECORD_FILES = /\/sop\/(record\/(index\.html|record\.js|record\.css)?|config\.js|schema\/(sets|types)\.js|vendor\/supabase\.js|engine\/(select|rights|online|record)\.js|store\/online\.js|floor\/icons\/floor-192\.png)$/;
 self.addEventListener('install', function () { self.skipWaiting(); });
 self.addEventListener('activate', function (e) { e.waitUntil(self.clients.claim()); });
 self.addEventListener('fetch', function (e) {
   const u = new URL(e.request.url);
-  if (e.request.method !== 'GET' || u.origin !== self.location.origin || !FLOOR_FILES.test(u.pathname)) { return; }
-  /* config.js and floor_run.js are kept only when a floor page asks for them (the Builder's requests stay as they were) */
-  if (!/\/sop\/floor\//.test(u.pathname) && !(e.request.referrer && /\/sop\/floor\//.test(e.request.referrer))) { return; }
+  if (e.request.method !== 'GET' || u.origin !== self.location.origin) { return; }
+  const rec = RECORD_FILES.test(u.pathname) && (/\/sop\/record\//.test(u.pathname) || (e.request.referrer && /\/sop\/record\//.test(e.request.referrer)));
+  if (!rec) {
+    if (!FLOOR_FILES.test(u.pathname)) { return; }
+    /* config.js and floor_run.js are kept only when a floor page asks for them (the Builder's requests stay as they were) */
+    if (!/\/sop\/floor\//.test(u.pathname) && !(e.request.referrer && /\/sop\/floor\//.test(e.request.referrer))) { return; }
+  }
   /* a page load (mode navigate) cannot take new options: it is asked again by its address */
   const ask = e.request.mode === 'navigate' ? new Request(e.request.url, { cache: 'no-cache', credentials: 'same-origin' }) : new Request(e.request, { cache: 'no-cache' });
   e.respondWith(fetch(ask).then(function (r) {

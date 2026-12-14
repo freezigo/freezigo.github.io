@@ -96,8 +96,18 @@ const RENDER_CARDS = (function () {
       if (!products.length) { none = '<p class="muted" id="find-none">No SOP matches "' + esc(ui.find.trim()) + '".</p>'; }
     }
     return '<div id="sops"><div class="sops-head"><h1>SOPs</h1>' + acts + '</div>' +
-      '<div id="today-slot">' + strip(today, ui.todayOpen) + '</div>' + (ui.kick && ui.kickOpen ? '<div id="kick-card"></div>' : '') + none +
+      '<div id="today-slot">' + strip(today, ui.todayOpen) + '</div>' + (ui.kick && ui.kickOpen ? '<div id="kick-card"></div>' : '') + '<div id="rec-slot"></div>' + none +
       products.map(p => product(p, u)).join('') + '</div>';
+  }
+
+  /* recordings(rows) → build 84f (FROM_UI_CHAT_15DEC 3 a): "Recordings from the floor" on the SOPs page: each sent recording (name, who, date,
+     sections, steps, open to check lines) opens its plain view (the record page, #view=); empty when none */
+  function recordings(rows) {
+    if (!rows || !rows.length) { return ''; }
+    return '<div class="card recs" id="recs"><h2>Recordings from the floor</h2><table class="recs-t"><thead><tr><th>Name</th><th>Who</th><th>Date</th><th>Sections</th><th>Steps</th><th>To check</th><th></th></tr></thead><tbody>' +
+      rows.map(r => '<tr data-rec="' + esc(r.rec_id) + '"><td>' + esc(r.name) + '</td><td>' + esc(r.who) + '</td><td>' + esc(r.date) + '</td><td>' + r.sections + '</td><td>' + r.steps + '</td><td>' +
+        (r.open ? '<span class="amber">' + r.open + ' open</span>' : '0') + '</td><td><a class="rec-open" href="record/#view=' + esc(r.rec_id) + '" target="_blank" rel="noopener">Open</a></td></tr>').join('') +
+      '</tbody></table><p class="muted">A recording is one worker on one day: a draft. Making an SOP from it comes in the next build (New SOP, Start from: A recording from the floor).</p></div>';
   }
 
   /* photoForm(sopId, choices) → Edit photo: take one, or pick a step photo; the note and its example under */
@@ -122,5 +132,5 @@ const RENDER_CARDS = (function () {
       '<p class="settings-data">' + data + '</p><p class="settings-counts">' + esc(counts) + '</p>' + details + '<div id="settings-admin"></div></div>';
   }
 
-  return { page, find, strip, todayList, card, cardOpen, photoForm, settings, PHOTO_NOTE };
+  return { recordings, page, find, strip, todayList, card, cardOpen, photoForm, settings, PHOTO_NOTE };
 })();
