@@ -138,6 +138,7 @@
     try {
       const names = [];
       (S.jobs.work_orders || []).forEach(x => E.flPhotoNames(x.plan).forEach(n => { if (names.indexOf(n) < 0) { names.push(n); } }));
+      E.flHoldPhotoNames(S.jobs.holds).forEach(n => { if (names.indexOf(n) < 0) { names.push(n); } });   /* 84d (12DEC 5 k): the serial's photo of a hold */
       for (const part of E.flPhotoAsk(names, S.kept, nowIso())) {
         const a = await readDoor(part);
         if (a.status === 401) { S.picBusy = false; return signInAgain(); }
@@ -648,7 +649,8 @@
      out after); on their own phone they come from My jobs. Then ✓ or ✗ with a code */
   function drawSign() {
     const g = S.sign, wo = woOf(g.wo), step = wo && wo.plan.steps.find(x => x.key === g.key);
-    const head = '<div class="head"><span class="pic">✍</span><span><div class="serial">' + esc(wo ? wo.serial : '') + '</div><div class="sec">' + (step ? chip(step.step_no) : '') + ' ' +
+    const sp = g.own && picOf(g.serial_photo) ? '<span class="pic serialpic" data-act="photo" data-n="' + esc(g.serial_photo) + '"><img src="' + picOf(g.serial_photo) + '" alt=""></span>' : '<span class="pic">✍</span>';   /* 84d (12DEC 5 k) */
+    const head = '<div class="head">' + sp + '<span><div class="serial">' + esc(wo ? wo.serial : '') + '</div><div class="sec">' + (step ? chip(step.step_no) : '') + ' ' +
       esc(step ? E.flLine(step, S.lang) : '') + '</div></span></div>';
     const back = '<div class="bottom"><button class="icon-btn" data-act="sign-cancel">‹</button></div>';
     const tt = '<div class="top"><span class="me"></span>' + langTiles() + '</div>';   /* 83: the tiles on every screen */
@@ -888,7 +890,7 @@
       const v = view();
       if (el.dataset.kind === 'call') { queue({ kind: 'answer', call_id: el.dataset.id }); return draw(); }
       const h = v.holds.find(x => x.rec_id === el.dataset.id); if (!h) { return; }
-      S.sign = { rec_id: h.rec_id, wo: h.wo_id, section: h.section, key: h.key, lead: h.lead, own: true, step: 'result', ask: !!h.ask, crew: h.crew || [], called: h.called || null };
+      S.sign = { rec_id: h.rec_id, wo: h.wo_id, section: h.section, key: h.key, lead: h.lead, own: true, step: 'result', ask: !!h.ask, crew: h.crew || [], called: h.called || null, serial_photo: h.serial_photo || null };
       return go('sign');
     }
     if (a === 'sign-here') {

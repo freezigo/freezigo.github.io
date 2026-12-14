@@ -321,6 +321,61 @@ const ENGINE_REPORTS = (function () {
       per100: { cols: PER_COLS, rows: per, total: { requests: sum(per, 'requests'), steps: sum(per, 'steps'),
         per_100: sum(per, 'steps') ? Math.round(sum(per, 'requests') * 1000 / sum(per, 'steps')) / 10 : null }, line: 'Help requests per 100 steps per person' } };
   }
+  /* ---- build 84d (FROM_UI_CHAT_12DEC 5 m): the hold wait per called person, on the PC for See time only. C = sop_report_calls (names, not
+     ids): one row per call, newest first: the earlier calls of a record (🔁 call another) end "changed, did not come"; the call now ends
+     "came and signed" (he signed), "signed by another" (someone else signed on the lead's phone) or "waiting" (counted to now, open).
+     Minutes from the call to its end, one decimal; times in India time. Then per called person: calls, came, signed by another, did not
+     come, waiting, the average and the longest wait of the ended calls. Without See time: null (time only, as People). ---- */
+  const CALL_COLS = [{ key: 'day', name: 'Day', type: 'date' }, { key: 'serial', name: 'Serial', type: 'text' }, { key: 'section', name: 'Section', type: 'number' },
+    { key: 'step_no', name: 'Step', type: 'text' }, { key: 'kind', name: 'Kind', type: 'text' }, { key: 'called', name: 'Called', type: 'text' },
+    { key: 'by', name: 'Called by', type: 'text' }, { key: 'called_time', name: 'Called at', type: 'text' }, { key: 'ended', name: 'Ended', type: 'text' },
+    { key: 'ended_time', name: 'Ended at', type: 'text' }, { key: 'signed_by', name: 'Signed by', type: 'text' }, { key: 'wait_min', name: 'Wait min', type: 'number', total: true }];
+  const CALL_PEOPLE_COLS = [{ key: 'person', name: 'Person called', type: 'text' }, { key: 'calls', name: 'Calls', type: 'number', total: true },
+    { key: 'came', name: 'Came and signed', type: 'number', total: true }, { key: 'other', name: 'Signed by another', type: 'number', total: true },
+    { key: 'not_came', name: 'Did not come', type: 'number', total: true }, { key: 'waiting', name: 'Waiting', type: 'number', total: true },
+    { key: 'avg_min', name: 'Average wait min', type: 'number' }, { key: 'max_min', name: 'Longest wait min', type: 'number' }];
+  const istOf = iso => { const t = Date.parse(iso); if (isNaN(t)) { return null; } const d = new Date(t + 330 * 60000).toISOString(); return { day: d.slice(0, 10), time: d.slice(11, 16) }; };
+  const minOf = (a, b) => { const x = Date.parse(a), y = Date.parse(b); return isNaN(x) || isNaN(y) ? null : Math.round((y - x) / 6000) / 10; };
+  const one = n => Math.round(n * 10) / 10;
+  function rpCalls(C, F, now) {
+    F = F || {};
+    if (!C || !C.see_time) { return null; }
+    const rows = [], steps = {};
+    ((C && C.calls) || []).filter(r => !has(F.section) || Number(r.section) === Number(F.section)).forEach(function (r) {
+      const base = { serial: r.serial || '', sop_id: r.sop_id || '', section: has(r.section) ? Number(r.section) : null, step_no: r.step_no || '', line: r.line || '', kind: r.kind === 'ask' ? 'Asked ✗' : 'Hold' };
+      const add = function (person, by, at, ended, endAt, signedBy, open) {
+        if (F.person && person !== F.person) { return; }
+        const a = istOf(at) || { day: '', time: '' }, e = endAt ? istOf(endAt) : null;
+        const row = Object.assign({}, base, { day: a.day, called: person || '', by: by || '', called_time: a.time, ended: ended, ended_time: e ? e.time : '', signed_by: signedBy || '',
+          wait_min: minOf(at, endAt || now), at: at });
+        if (open) { row.open = true; }
+        rows.push(row); steps[r.rec_id] = true;
+      };
+      (r.calls || []).forEach(x => add(x.person, x.by, x.at, x.ended || 'changed, did not come', x.ended_at, '', false));
+      if (r.called_at) {
+        if (r.signed_at) { add(r.called, r.called_by, r.called_at, r.signed_by === r.called ? 'came and signed' : 'signed by another', r.signed_at, r.signed_by, false); }
+        else { add(r.called, r.called_by, r.called_at, 'waiting', null, '', true); }
+      }
+    });
+    rows.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+    rows.forEach(r => { delete r.at; });
+    const pp = {};
+    rows.forEach(function (r) {
+      const p = pp[r.called] = pp[r.called] || { person: r.called, calls: 0, came: 0, other: 0, not_came: 0, waiting: 0, ended: [] };
+      p.calls++;
+      if (r.ended === 'came and signed') { p.came++; } else if (r.ended === 'signed by another') { p.other++; } else if (r.ended === 'waiting') { p.waiting++; } else { p.not_came++; }
+      if (r.ended !== 'waiting' && r.wait_min !== null) { p.ended.push(r.wait_min); }
+    });
+    const stat = l => l.length ? { avg_min: one(l.reduce((a, b) => a + b, 0) / l.length), max_min: Math.max.apply(null, l) } : { avg_min: null, max_min: null };
+    const people = Object.keys(pp).sort((a, b) => a.localeCompare(b)).map(k => { const p = pp[k], o = Object.assign({}, p, stat(p.ended)); delete o.ended; return o; });
+    const sum = k => people.reduce((a, r) => a + (Number(r[k]) || 0), 0);
+    const allEnded = [].concat.apply([], Object.keys(pp).map(k => pp[k].ended));
+    const n = rows.length, w = rows.filter(r => r.open).length, s = Object.keys(steps).length;
+    return { cols: CALL_COLS, rows: rows, total: { wait_min: one(rows.filter(r => !r.open).reduce((a, r) => a + (Number(r.wait_min) || 0), 0)) },   /* the total: ended calls only (a wait still open counts to now) */
+      line: n + ' call' + (n === 1 ? '' : 's') + ' to sign' + (n ? ' on ' + s + ' step' + (s === 1 ? '' : 's') : '') + (w ? ', ' + w + ' still waiting' : ''),
+      people: { cols: CALL_PEOPLE_COLS, rows: people, total: Object.assign({ calls: sum('calls'), came: sum('came'), other: sum('other'), not_came: sum('not_came'), waiting: sum('waiting') }, stat(allEnded)),
+        line: 'Minutes from the call to its end; average and longest of the ended calls only' } };
+  }
   function rpBook(D, F, now, meta) {
     F = F || {}; meta = meta || {};
     const see = !!D.see_time;
@@ -342,9 +397,11 @@ const ENGINE_REPORTS = (function () {
       const Hh = rpHelp(D.help, F);
       out.push(sheet('Help', 'tHelp', Hh), sheet('Steps to make clearer', 'tClearer', Hh.clear), sheet('Help per person', 'tHelpPeople', Hh.per100));
     }
+    const Cc = D.calls ? rpCalls(D.calls, F, now) : null;   /* 84d (12DEC 5 m): the hold wait, See time only */
+    if (Cc && see) { out.push(sheet('Hold wait', 'tHoldWait', Cc), sheet('Hold wait per person', 'tHoldWaitPeople', Cc.people)); }
     return out;
   }
 
-  return { rpRunTimes, rpFirstPass, rpFilter, rpSections, rpPeople, rpSerials, rpYield, rpPlan, rpBook, rpHelp };
+  return { rpRunTimes, rpFirstPass, rpFilter, rpSections, rpPeople, rpSerials, rpYield, rpPlan, rpBook, rpHelp, rpCalls };
 })();
 if (typeof module !== 'undefined') module.exports = ENGINE_REPORTS;

@@ -278,9 +278,16 @@ const ENGINE_FLOOR_RUN = (function () {
     const lim = calls.filter(x => x.why === 'repair_limit').sort(by('at')).map(call);
     /* 84c (12DEC 5 k): a hold with a person called reaches only that person */
     const hl = holds.filter(x => !x.called || !me || x.called === me).sort(by('operator_at')).map(x => ({ kind: 'hold', rec_id: x.rec_id, run_id: x.run_id, wo_id: x.wo_id,
-      serial: serial(x.wo_id), section: x.section, key: x.key, lead: x.lead, at: x.operator_at, called: x.called || null, crew: x.crew || [], ask: !!x.ask }));
+      serial: serial(x.wo_id), section: x.section, key: x.key, lead: x.lead, at: x.operator_at, called: x.called || null, crew: x.crew || [], ask: !!x.ask, serial_photo: x.serial_photo || null }));   /* 84d (12DEC 5 k): the serial's photo */
     const bell = calls.filter(x => x.why !== 'repair_limit').sort(by('at')).map(call);
     return lim.concat(hl, bell);
+  }
+
+  /* flHoldPhotoNames(holds) → the serial photos of the holds (sop_floor_jobs serial_photo, 84d), each once, for the photo read door (12DEC 5 k) */
+  function flHoldPhotoNames(holds) {
+    const out = [];
+    (holds || []).forEach(h => { const n = h && h.serial_photo; if (n && out.indexOf(n) < 0) { out.push(n); } });
+    return out;
   }
 
   /* flCanSign(person, run) → a Supervisor or QC person signs a hold, never on a run they lead (spec USERS AND ROLES; FLOOR_PEOPLE part 6.8) */
@@ -746,6 +753,6 @@ const ENGINE_FLOOR_RUN = (function () {
   return { flSecName, flWarnText, flNeedsDraft, flSignRole, flCheckLine, flToolName, flRepeatOf, flTapView, flWait, flWaitLeft, flGoodBad, flListItems, flSerialWrite, flSetupAnswer, flHelpers, flUnitWord,
     flAutoHelp, flHelpRoute, flHelpState, flHelpInbox, flHelpOpen, flEscalate, HELP_REASONS,
     flFailView, flIfFail, flDoneFails, flCanEdit, flValues, flParts, flCheckText, flRestartNext, flRunSteps, flNeeds, flCards, flSteps, flView, flNext, flSkip, flAsks, flRepeat, flRepairs, flSetups, flJudge, flWarnIcons, flDefects, flSummary, flSuper, flCanSign, flCallList, flCalls, flRoles, flNewMark, flInstallCase,
-    flLine, flDefectName, flDoneView, flTimeShown, flQueue, flCanUndo, flWhyIcon, flPhotoFiles, flPhotoNames, flStepPhoto, flDefectPhoto, flPhotoAsk, flPhotoKeep, flStepPictures, flDrawings, PAUSE_REASONS };
+    flLine, flDefectName, flDoneView, flTimeShown, flQueue, flCanUndo, flWhyIcon, flPhotoFiles, flPhotoNames, flStepPhoto, flDefectPhoto, flPhotoAsk, flPhotoKeep, flStepPictures, flDrawings, flHoldPhotoNames, PAUSE_REASONS };
 })();
 if (typeof module !== 'undefined') module.exports = ENGINE_FLOOR_RUN;

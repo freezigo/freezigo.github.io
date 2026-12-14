@@ -293,3 +293,4 @@ button { font: inherit; color: inherit; border: 0; border-radius: 14px; cursor: 
 .callinfo .caller { font-size: 22px; }
 .callinfo .check { margin-top: 6px; font-size: 18px; }
 .callinfo .crew { margin-top: 6px; font-size: 18px; color: #f0dca0; }
+.head .pic.serialpic { width: 96px; height: 96px; }   /* 84d (12DEC 5 k): the serial with its photo on the sign card; tap to see it big */

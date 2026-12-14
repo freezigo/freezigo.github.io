@@ -166,7 +166,7 @@
     const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     const nice = d => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d || '')); return m ? Number(m[3]) + ' ' + MON[Number(m[2]) - 1] + ' ' + m[1] : String(d || ''); };
     const KINDS = [['sections', 'Time per section', false], ['people', 'Time per person', true], ['serials', 'Labour per serial', false], ['yield', 'Quality: first-pass yield and defects', false],
-      ['plan', 'Standard vs actual', true], ['help', 'Help requests', false]];   /* 84 (items 20 and 26): the 🙋 requests */
+      ['plan', 'Standard vs actual', true], ['help', 'Help requests', false], ['calls', 'Hold wait', true]];   /* 84 (items 20 and 26): the 🙋 requests; 84d (12DEC 5 m): the hold wait, See time only */
     const st = { kind: 'sections', data: {}, read_at: '', f: null };
     function filters() {
       if (!st.f) { const d = today(); st.f = { from: d.slice(0, 8) + '01', to: d, sop: '', serial: '', section: '', person: '', test: false, cancelled: false, stopped: false }; }
@@ -183,6 +183,8 @@
       st.data = {};
       list.forEach((k, i) => { st.data[k] = got[i]; });
       try { st.data.help = await rpc('sop_report_help', { p: dbF() }); } catch (e) { st.data.help = null; }   /* 84: before the step of 84 the Help tab says so */
+      st.data.calls = null;
+      if (see()) { try { st.data.calls = await rpc('sop_report_calls', { p: dbF() }); } catch (e) { st.data.calls = null; } }   /* 84d: before the step of 84d the Hold wait tab says so */
       const n = new Intl.DateTimeFormat('en-GB', { timeZone: CONFIG.timezone || 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date());
       st.read_at = n;
       S.rep = st;
@@ -232,6 +234,12 @@
         return '<h3>Help per step and reason</h3>' + table(h, 'rp-help') + '<h3>Steps to make clearer</h3>' + table(h.clear, 'rp-clearer') +
           '<h3>Help per 100 steps per person</h3>' + table(h.per100, 'rp-help-people') + '<h3>All requests</h3>' + table({ cols: ALL, rows: rows, total: { state: '', day: '' }, line: rows.length + (rows.length === 1 ? ' request' : ' requests') }, 'rp-help-all');
       }
+      if (k === 'calls') {   /* 84d (12DEC 5 m): each call to sign a hold or an asked ✗, then per person called (See time only) */
+        if (!d.calls) { return '<p class="muted">The hold wait comes with the database step of build 84d.</p>'; }
+        const c = R.rpCalls(d.calls, f, d.calls.now);
+        if (!c) { return ''; }
+        return '<h3>Hold wait per person called</h3>' + table(c.people, 'rp-calls-people') + '<h3>Every call</h3>' + table(c, 'rp-calls');
+      }
       return '';
     }
     function choices() {
@@ -268,7 +276,7 @@
     }
     function excel() {
       const d = st.data;
-      const all = Object.assign({}, d.sections, { defects: (d.yield && d.yield.defects) || [], help: d.help || undefined });
+      const all = Object.assign({}, d.sections, { defects: (d.yield && d.yield.defects) || [], help: d.help || undefined, calls: d.calls || undefined });
       const f = enF();
       const at = new Intl.DateTimeFormat('en-CA', { timeZone: CONFIG.timezone || 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date()).replace(',', '');
       const bytes = ENGINE_XLSX.xlsxBook(R.rpBook(all, f, all.now, { made_by: S.me.name, made_at: at, build: CONFIG.builder_build }));
