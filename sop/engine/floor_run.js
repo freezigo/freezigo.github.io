@@ -782,7 +782,28 @@ const ENGINE_FLOOR_RUN = (function () {
       return { section: x.section, needs_sections: [before.section] };
     });
   }
-  return { flSecName, flWarnText, flNeedsDraft, flSignRole, flCheckLine, flToolName, flRepeatOf, flTapView, flWait, flWaitLeft, flGoodBad, flListItems, flSerialWrite, flSetupAnswer, flHelpers, flUnitWord,
+  /* ---- build 86, the switch view (FROM_UI_CHAT_15DEC section 8; tests/golden84.js; spec/example_view_86.md) ---- */
+  /* flViewScope(jobs) → 8 c: a role view shows the runs of view_runs as its own (lead 'VIEW', the role's stand-in person); else as it came */
+  function flViewScope(J) {
+    if (!J) { return null; }
+    if (!J.viewing || !J.viewing.role || !Array.isArray(J.view_runs) || !J.view_runs.length) { return J; }
+    const mine = J.view_runs;
+    return Object.assign({}, J, { runs: (J.runs || []).map(r => (mine.indexOf(r.run_id) >= 0 ? Object.assign({}, r, { lead: 'VIEW' }) : r)) });
+  }
+  /* flViewBar(viewing, lang) → 8 g: "Viewing as Umesh" / "Viewing as QC" (Gujarati and Hindi: drafts, Divyal checks) */
+  const VIEW_ROLE_WORDS = { Lead: { gu: 'લીડ', hi: 'लीड' }, Helper: { gu: 'હેલ્પર', hi: 'हेल्पर' }, Supervisor: { gu: 'સુપરવાઇઝર', hi: 'सुपरवाइज़र' }, QC: { gu: 'QC', hi: 'QC' } };
+  function flViewBar(viewing, lang) {
+    if (!viewing) { return ''; }
+    const n = viewing.role ? ((VIEW_ROLE_WORDS[viewing.role] || {})[lang] || viewing.role) : String(viewing.name || '');
+    if (lang === 'gu') { return n + ' તરીકે જુઓ છો'; }
+    if (lang === 'hi') { return n + ' के रूप में देख रहे हैं'; }
+    return 'Viewing as ' + n;
+  }
+  /* flViewAllowed(act) → 8 a, d: while viewing, only the taps that look */
+  const VIEW_TAPS = ['card', 'home', 'close', 'tools', 'steps', 'photo', 'pics', 'drawings', 'check', 'check-more', 'warn-more', 'lang-open', 'lang', 'settings', 'view-back', 'refused'];
+  function flViewAllowed(act) { return VIEW_TAPS.indexOf(act) >= 0; }
+
+  return { flViewScope, flViewBar, flViewAllowed, flSecName, flWarnText, flNeedsDraft, flSignRole, flCheckLine, flToolName, flRepeatOf, flTapView, flWait, flWaitLeft, flGoodBad, flListItems, flSerialWrite, flSetupAnswer, flHelpers, flUnitWord,
     flAutoHelp, flHelpRoute, flHelpState, flHelpInbox, flHelpOpen, flEscalate, HELP_REASONS,
     flFailView, flIfFail, flDoneFails, flCanEdit, flValues, flParts, flCheckText, flRestartNext, flRunSteps, flNeeds, flCards, flSteps, flView, flNext, flSkip, flAsks, flRepeat, flRepairs, flSetups, flJudge, flWarnIcons, flDefects, flSummary, flSuper, flCanSign, flQcNone, flPicCaption, flCallList, flCalls, flRoles, flCrewList, flNewMark, flInstallCase,
     flLine, flDefectName, flDoneView, flTimeShown, flQueue, flCanUndo, flWhyIcon, flPhotoFiles, flPhotoNames, flStepPhoto, flDefectPhoto, flPhotoAsk, flPhotoKeep, flStepPictures, flDrawings, flHoldPhotoNames, PAUSE_REASONS };

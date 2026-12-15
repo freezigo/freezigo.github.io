@@ -299,3 +299,19 @@ button { font: inherit; color: inherit; border: 0; border-radius: 14px; cursor: 
 /* 85b (item 22): on a reading step the warning's icons sit beside its sentence, so the Check line and the tool line fit above the pad */
 .reading .warn { flex-direction: row; align-items: center; gap: 10px; font-size: 26px; padding: 6px 10px; }
 .reading .warn .wtext { flex: 1; }
+/* build 86 (FROM_UI_CHAT_15DEC section 8): the office sign-in, the switch and the bar of a viewed screen */
+.office-link { min-height: 44px; margin-top: 14px; background: none; color: var(--dim); font-size: 15px; text-decoration: underline; align-self: center; }
+.office-form { display: flex; flex-direction: column; gap: 14px; margin-bottom: 16px; }
+.office-form label { display: flex; flex-direction: column; gap: 6px; font-size: 16px; color: var(--dim); }
+.office-form input { font: inherit; font-size: 20px; padding: 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--text); user-select: text; }
+.office-err { color: var(--red); font-size: 16px; margin: 6px 0; }
+.viewroles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 12px 0; }
+.viewrole { background: var(--card); display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 88px; }
+.viewrole .ic { font-size: 30px; }
+.viewrole small { font-size: 14px; margin-top: 4px; }
+.viewpeople .tile { min-height: 72px; font-size: 20px; }
+.viewbar { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 44px; margin-bottom: 8px; background: var(--amber); color: #14181f;
+  font-size: 17px; font-weight: 700; border-radius: 12px; position: sticky; top: 0; z-index: 5; }
+.viewbar .x { font-size: 18px; }
+#app.viewing [data-act="ok"], #app.viewing [data-act="notok"], #app.viewing [data-act="hold"], #app.viewing [data-act="start"], #app.viewing [data-act="finish"],
+#app.viewing [data-act="pause"], #app.viewing [data-act="enter"], #app.viewing [data-act="skip"], #app.viewing [data-act="key"], #app.viewing [data-act="signout"] { opacity: .35; }

@@ -20,13 +20,19 @@
    as the instruction, a code always needed, ✓ alone saves, ‹ goes back with nothing recorded; after ✓ the lead picks 🔁 (do it again: a new
    record, the first ✗ stays) or 🙋 (a Supervisor or QC person signs "go ahead" or no); F6 names the ✗ steps and has one 🏠 button; the tiles
    ગ ह E in the top bar of every screen; a long press on a step opens ✏ (the Live edits page on that step) for an SOP person with edit or
-   approve (tests/golden73.js, tests/floor83_check.js). */
+   approve (tests/golden73.js, tests/floor83_check.js).
+   Build 86 (FROM_UI_CHAT_15DEC.md section 8; spec/example_view_86.md): the switch view. Under the name tiles a small "Office sign-in": the
+   ERP login (the one the phone's browser holds, else email and password once); never a name and PIN. After it the switch: four role tiles
+   and the active floor people; a tap shows the Floor App as that role or that person, look only (engine flViewScope, flViewAllowed): the
+   phone holds no floor token while viewing, every tap that would write does nothing, and the database refuses (public.sop_floor_view
+   reads, it writes nothing). A bar on top of every viewed screen ("Viewing as Umesh", engine flViewBar), one tap back to the switch. The
+   long press stays for an SOP person with edit (8 e); the New SOP tile on the switch (8 h) (tests/golden84.js, tests/floor86_check.js). */
 (function () {
   'use strict';
   const E = ENGINE_FLOOR_RUN;
   const O = CONFIG.online;
   const K = { token: 'fz.floor.token', person: 'fz.floor.person', lang: 'fz.floor.lang', dev: 'fz.floor.device', n: 'fz.floor.n', queue: 'fz.floor.queue',
-    jobs: 'fz.floor.jobs', people: 'fz.floor.people', pics: 'fz.floor.pics', taps: 'fz.floor.taps', ticks: 'fz.floor.ticks', waits: 'fz.floor.waits', heard: 'fz.floor.heard', called: 'fz.floor.called' };
+    jobs: 'fz.floor.jobs', people: 'fz.floor.people', pics: 'fz.floor.pics', taps: 'fz.floor.taps', ticks: 'fz.floor.ticks', waits: 'fz.floor.waits', heard: 'fz.floor.heard', called: 'fz.floor.called', office: 'fz.floor.office' };
   const WORDS = {
     start: { en: 'Start', gu: 'શરૂ કરો', hi: 'शुरू करें' }, finish: { en: 'Finish', gu: 'પૂરું કરો', hi: 'पूरा करें' },
     hold: { en: 'Hold started', gu: 'હોલ્ડ શરૂ', hi: 'होल्ड शुरू' }, serial: { en: 'Serial', gu: 'સીરીયલ', hi: 'सीरियल' },
@@ -35,7 +41,11 @@
     'No material': { en: 'No material', gu: 'મટીરીયલ નથી', hi: 'मटीरियल नहीं' }, 'Waiting for QC': { en: 'Waiting for QC', gu: 'QC ની રાહ', hi: 'QC का इंतज़ार' },
     'Machine down': { en: 'Machine down', gu: 'મશીન બંધ', hi: 'मशीन बंद' }, 'Called away': { en: 'Called away', gu: 'બીજે બોલાવ્યા', hi: 'कहीं और बुलाया' },
     next: { en: 'Next job', gu: 'આગળનું કામ', hi: 'अगला काम' },
-    newsop: { en: 'New SOP', gu: 'નવી SOP', hi: 'नई SOP' },   /* 84f (FROM_UI_CHAT_15DEC 2 a): the tile for an SOP person; a draft, Divyal checks */   /* 83: drafts, Divyal checks (guesses doc) */
+    newsop: { en: 'New SOP', gu: 'નવી SOP', hi: 'नई SOP' },
+    /* 86 (8 a, c): the office sign-in and the switch; drafts, Divyal checks (guesses doc) */
+    office: { en: 'Office sign-in', gu: 'ઓફિસ સાઇન-ઇન', hi: 'ऑफ़िस साइन-इन' }, signin: { en: 'Sign in', gu: 'સાઇન ઇન', hi: 'साइन इन' },
+    email: { en: 'Email', gu: 'ઇમેઇલ', hi: 'ईमेल' }, password: { en: 'Password', gu: 'પાસવર્ડ', hi: 'पासवर्ड' },
+    Lead: { en: 'Lead', gu: 'લીડ', hi: 'लीड' }, Helper: { en: 'Helper', gu: 'હેલ્પર', hi: 'हेल्पर' }, Supervisor: { en: 'Supervisor', gu: 'સુપરવાઇઝર', hi: 'सुपरवाइज़र' }, QC: { en: 'QC', gu: 'QC', hi: 'QC' },   /* 84f (FROM_UI_CHAT_15DEC 2 a): the tile for an SOP person; a draft, Divyal checks */   /* 83: drafts, Divyal checks (guesses doc) */
     /* 84 (FROM_UI_CHAT_11DEC part 6, item 11 and 17 to 19): one word under each icon; drafts, Divyal checks (guesses doc) */
     help: { en: 'Help', gu: 'મદદ', hi: 'मदद' }, pause: { en: 'Pause', gu: 'રોકો', hi: 'रोकें' }, tools: { en: 'Tools', gu: 'સાધનો', hi: 'औज़ार' },
     drawing: { en: 'Drawing', gu: 'ડ્રોઇંગ', hi: 'ड्रॉइंग' }, sign: { en: 'Sign', gu: 'સહી', hi: 'साइन' }, skip: { en: 'Skip', gu: 'છોડો', hi: 'छोड़ें' },
@@ -292,7 +302,8 @@
   }
   const clean = function (r) { const o = Object.assign({}, r); delete o.n; delete o.refused; delete o.photo_local; delete o.stop; return o; };
   function signInAgain() { S.syncing = false; S.token = null; ls.del(K.token); S.pick = S.person; S.screen = 'pin'; S.pin = ''; draw(); }
-  function queue(row) { const id = row.id ? { id: row.id, n: nextId().n } : nextId(); const r = Object.assign({ recorded_at: nowIso(), at: nowIso() }, row, id); S.queue.push(r); saveQueue(); sync(); return r; }
+  function queue(row) { if (S.viewing) { console.log('[floor] viewing: nothing is recorded'); return { id: null }; }   /* 86 (8 d): look only */
+    const id = row.id ? { id: row.id, n: nextId().n } : nextId(); const r = Object.assign({ recorded_at: nowIso(), at: nowIso() }, row, id); S.queue.push(r); saveQueue(); sync(); return r; }
 
   /* ---- screens ---- */
   const app = document.getElementById('app');
@@ -304,6 +315,7 @@
   /* 84 (item 17): 🙋 Help with its word in the top bar of My jobs, the step, pause and ✗ screens (in place of 🔔); the tiles ગ ह E on every
      screen (5.4: the name gives way, never the tiles) */
   function top(back, backAct, noHelp) {
+    if (S.viewing) { noHelp = true; }   /* 86: no 🙋 while viewing (it would write) */
     return '<div class="top">' + (back ? '<button class="icon-btn" data-act="' + (backAct || 'home') + '">‹</button>' : '') + '<span class="me">' + esc(S.person ? S.person.name : '') + '</span>' +
       langTiles() + cloud() + (noHelp ? '' : lab('help', '🙋', 'help', 'helpbtn')) + (back ? '' : '<button class="icon-btn" data-act="settings">⚙</button>') + '</div>' +
       (S.token && S.jobs ? myHelp(view()) : '');   /* 84 (item 19): my open requests and their state under the top bar of every screen */
@@ -331,7 +343,74 @@
     const last = ls.get(K.person, null);
     /* build 82b (NEXT JOB 0t12, the thumb zone): the names fill from the bottom, the person last signed in on this phone last (nearest the thumb) */
     const list = (S.people || []).slice().sort((a, b) => (last && a.id === last.id ? 1 : last && b.id === last.id ? -1 : b.name.localeCompare(a.name)));
-    return '<div class="top"><span class="me"></span>' + langTiles() + '</div><div class="grow"></div><div class="tiles">' + list.map(p => '<button class="tile' + (last && p.id === last.id ? ' last' : '') + '" data-act="pick" data-id="' + esc(p.id) + '">' + esc(p.name) + '</button>').join('') + '</div>';
+    return '<div class="top"><span class="me"></span>' + langTiles() + '</div><div class="grow"></div><div class="tiles">' + list.map(p => '<button class="tile' + (last && p.id === last.id ? ' last' : '') + '" data-act="pick" data-id="' + esc(p.id) + '">' + esc(p.name) + '</button>').join('') + '</div>' +
+      '<button class="office-link" data-act="office">' + esc(w('office')) + '</button>';   /* 86 (8 a): small, under the name tiles */
+  }
+  /* ---- build 86: the office sign-in and the switch (FROM_UI_CHAT_15DEC section 8) ---- */
+  function drawOffice() {
+    const o = S.officeForm || {};
+    return '<div class="top"><button class="icon-btn" data-act="office-out">‹</button><span class="me">' + esc(w('office')) + '</span>' + langTiles() + '</div><div class="grow"></div>' +
+      '<form class="office-form" onsubmit="return false"><label>' + esc(w('email')) + '<input id="office-email" type="email" autocomplete="username" value="' + esc(o.email || '') + '"></label>' +
+      '<label>' + esc(w('password')) + '<input id="office-pass" type="password" autocomplete="current-password"></label>' +
+      (S.officeErr ? '<div class="office-err">' + esc(S.officeErr) + '</div>' : '') + '</form>' +
+      '<div class="bottom"><button class="main go" data-act="office-go">' + esc(w('signin')) + '</button></div>';
+  }
+  const ROLE_ICON = { Lead: '👷', Helper: '🤝', Supervisor: '🧑‍💼', QC: '✅' };
+  function drawSwitch() {
+    const o = S.office || {}, v = o.viewer || {};
+    const rec = v.sop_edit ? '<a class="card rec" href="../record/"><span class="pic">🎥</span><span><div class="serial">' + esc(w('newsop')) + '</div></span><span class="state">●</span></a>' : '';   /* 8 h */
+    const roles = '<div class="viewroles">' + (o.roles || []).map(r => '<button class="viewrole" data-act="view-role" data-k="' + esc(r) + '"><span class="ic">' + (ROLE_ICON[r] || '👁') + '</span><small>' + esc(w(r)) + '</small></button>').join('') + '</div>';
+    const names = '<div class="tiles viewpeople">' + (o.people || []).map(p => '<button class="tile" data-act="view-person" data-id="' + esc(p.id) + '">' + esc(p.name) + '</button>').join('') + '</div>';
+    return '<div class="top"><button class="icon-btn" data-act="office-out">‹</button><span class="me">' + esc(v.name || '') + '</span>' + langTiles() + '</div>' +
+      (S.officeErr ? '<div class="office-err">' + esc(S.officeErr) + '</div>' : '') + '<div class="grow"></div>' + rec + roles + names;
+  }
+  function viewBar() { return S.viewing ? '<button class="viewbar" data-act="view-back">👁 ' + esc(E.flViewBar(S.viewing, S.lang)) + '<span class="x">✕</span></button>' : ''; }
+  /* the ERP's Supabase client, loaded on the first office sign-in only (the floor's own pages need no login) */
+  function supa() {
+    if (S.client) { return Promise.resolve(S.client); }
+    const make = () => { S.client = supabase.createClient(O.url, O.key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } }); return S.client; };
+    if (typeof supabase !== 'undefined' && supabase.createClient) { return Promise.resolve(make()); }
+    return new Promise(function (ok, no) {
+      const sc = document.createElement('script'); sc.src = '../vendor/supabase.js';
+      sc.onload = () => ok(make()); sc.onerror = () => no(new Error('the Supabase script did not load'));
+      document.head.appendChild(sc);
+    });
+  }
+  async function officeView(as) {
+    const c = await supa();
+    const r = await c.rpc('sop_floor_view', { p_as: as || {} });
+    if (r.error) { throw new Error(r.error.message || String(r.error)); }
+    return r.data;
+  }
+  /* office(): the login the browser holds, else the form; a floor name signed in on this phone is signed out first (8 d) */
+  async function officeOpen() {
+    S.officeErr = null;
+    if (S.token) { try { await rpc('floor_sign_out', { p_token: S.token }); } catch (e) { /* the token ends in 7 days */ } S.token = null; ls.del(K.token); }
+    let sess = null;
+    try { const c = await supa(); const g = await c.auth.getSession(); sess = g && g.data && g.data.session; } catch (e) { S.officeErr = e.message; }
+    if (!sess) { S.screen = 'office'; return draw(); }
+    return officeSwitch();
+  }
+  async function officeSwitch() {
+    try {
+      const d = await officeView({});
+      S.office = { viewer: d.viewer, roles: d.roles, people: d.people }; ls.set(K.office, true); S.officeErr = null;
+    } catch (e) { S.office = null; S.officeErr = e.message.replace(/^.*?(Not shown:)/, '$1'); S.screen = 'office'; return draw(); }
+    S.viewing = null; S.jobs = null; S.person = null; S.screen = 'switch'; draw();
+  }
+  async function viewAs(as) {
+    try {
+      const d = await officeView(as);
+      S.viewing = d.viewing; S.jobs = E.flViewScope(d); S.person = d.person; S.online = true;
+      S.wo = null; S.run = null; S.overlay = null; S.screen = 'jobs'; draw();
+    } catch (e) { S.officeErr = e.message.replace(/^.*?(Not shown:)/, '$1'); S.viewing = null; S.screen = 'switch'; draw(); }
+  }
+  async function viewRefresh() {
+    if (!S.viewing || S.viewBusy) { return; }
+    S.viewBusy = true;
+    try { const as = S.viewing.role ? { role: S.viewing.role } : { person: S.viewing.person }; const d = await officeView(as); if (S.viewing) { S.jobs = E.flViewScope(d); S.person = d.person; S.online = true; } }
+    catch (e) { S.online = false; console.log('[floor] view: ' + e.message); }
+    S.viewBusy = false; draw();
   }
   function drawPin() {
     let d = ''; for (let i = 0; i < 4; i++) { d += '<i class="' + (i < S.pin.length ? 'on' : '') + '"></i>'; }
@@ -796,8 +875,11 @@
   }
   function draw() {
     let h;
-    if (!S.token && (S.install === 'install' || S.install === 'chrome' || S.install === 'ios')) { app.innerHTML = drawInstall(); app.dataset.screen = 'install'; return; }
-    if (!S.token) { h = S.screen === 'pin' ? drawPin() : drawSignIn(); }
+    const live = !!(S.token || S.viewing);   /* 86: a viewed screen draws as the phone's own */
+    if (!live && S.screen === 'office') { app.innerHTML = drawOffice(); app.dataset.screen = 'office'; return; }
+    if (!live && S.screen === 'switch' && S.office) { app.innerHTML = drawSwitch(); app.dataset.screen = 'switch'; return; }
+    if (!live && (S.install === 'install' || S.install === 'chrome' || S.install === 'ios')) { app.innerHTML = drawInstall(); app.dataset.screen = 'install'; return; }
+    if (!live) { h = S.screen === 'pin' ? drawPin() : drawSignIn(); }
     else if (S.screen === 'start') { h = drawStart(); }
     else if (S.screen === 'step') { h = drawStep(); }
     else if (S.screen === 'defect') { h = drawDefect(); }
@@ -806,11 +888,12 @@
     else if (S.screen === 'sign' && S.sign) { h = drawSign(); }
     else if (S.screen === 'call' && S.call) { h = drawCall(); }
     else { h = drawJobs(); }
-    app.innerHTML = h + drawOverlay();
+    app.innerHTML = viewBar() + h + drawOverlay();
     if (S.lockUntil && Date.now() < S.lockUntil) { app.querySelectorAll(TICKS.map(t => '[data-act="' + t + '"]').join(',')).forEach(b => b.classList.add('locked')); }
     const fresh = app.querySelector('.line'); if (fresh && S.slideKey !== fresh.textContent) { S.slideKey = fresh.textContent; fresh.classList.add('slide'); }
     app.classList.toggle('reading', !!app.querySelector('[data-act="enter"]'));
-    app.dataset.screen = S.token ? S.screen : (S.screen === 'pin' ? 'pin' : 'signin');
+    app.dataset.screen = live ? S.screen : (S.screen === 'pin' ? 'pin' : 'signin');
+    app.classList.toggle('viewing', !!S.viewing);
     /* 82b (0t12): a list that grows up opens at its bottom (the running section and the last name nearest the thumb) */
     const shown = app.dataset.screen + '|' + app.querySelectorAll('.card, .tile').length;
     if (shown !== S.shownScreen) { S.shownScreen = shown; if (/^(jobs|signin)\|/.test(shown)) { try { window.scrollTo(0, document.documentElement.scrollHeight); } catch (e) { /* none */ } } }
@@ -856,7 +939,7 @@
   }
   setInterval(tickWait, 1000);
   function go(screen) { if (screen !== 'jobs' && S.screen === 'jobs') { try { history.pushState({ f: 1 }, ''); } catch (e) { /* file:// */ } } S.screen = screen; S.overlay = null; draw(); }
-  window.addEventListener('popstate', function () { if (S.token) { S.screen = 'jobs'; S.overlay = null; draw(); } });
+  window.addEventListener('popstate', function () { if (S.token || S.viewing) { S.screen = 'jobs'; S.overlay = null; draw(); } });
 
   /* ---- a photo made small on the phone: 1600 px on the long side, JPEG 0.8 (FLOOR_PEOPLE part 9.1) ---- */
   function takePhoto(file) {
@@ -880,6 +963,20 @@
       try { const ch = await bip.userChoice; if (ch && ch.outcome === 'accepted') { ls.set(INSTALL_KEYS.installed, true); S.install = 'app'; } } catch (e) { /* no choice */ }
       return draw();
     }
+    /* 86: the office sign-in and the switch */
+    if (a === 'office') { return officeOpen(); }
+    if (a === 'office-go') {
+      const em = (document.getElementById('office-email') || {}).value || '', pw = (document.getElementById('office-pass') || {}).value || '';
+      S.officeForm = { email: em };
+      if (!em || !pw) { return; }
+      try { const cl = await supa(); const r = await cl.auth.signInWithPassword({ email: em.trim(), password: pw }); if (r.error) { S.officeErr = r.error.message; return draw(); } }
+      catch (e) { S.officeErr = e.message; return draw(); }
+      return officeSwitch();
+    }
+    if (a === 'office-out') { S.office = null; S.viewing = null; S.jobs = null; S.person = null; S.officeErr = null; ls.del(K.office); S.screen = 'signin'; loadPeople(); return draw(); }
+    if (a === 'view-role') { return viewAs({ role: el.dataset.k }); }
+    if (a === 'view-person') { return viewAs({ person: el.dataset.id }); }
+    if (a === 'view-back') { S.viewing = null; S.jobs = null; S.person = null; S.wo = null; S.run = null; S.overlay = null; S.screen = 'switch'; return draw(); }
     if (a === 'pick') { S.pick = (S.people || []).find(p => p.id === el.dataset.id); S.pin = ''; S.screen = 'pin'; return draw(); }
     if (a === 'signin-list') { S.screen = 'signin'; S.pin = ''; return draw(); }
     if (a === 'key' && S.screen === 'sign' && S.sign && S.sign.step === 'pin') {
@@ -1118,7 +1215,8 @@
   app.addEventListener('pointerdown', function (e) {
     const el = e.target.closest('.line[data-key], .list [data-key]');
     pressEnd();
-    if (!el || !E.flCanEdit(S.person)) { return; }
+    const can = S.viewing ? !!(S.office && S.office.viewer && S.office.viewer.sop_edit) : E.flCanEdit(S.person);   /* 86 (8 e): the viewer's own right */
+    if (!el || !can) { return; }
     const key = el.dataset.key;
     pressT = setTimeout(function () { pressT = null; S.editKey = key; S.overlay = 'edit'; draw(); }, 600);
   });
@@ -1126,6 +1224,7 @@
   app.addEventListener('click', function (e) {
     const el = e.target.closest('[data-act]');
     if (!el || el.disabled) { return; }
+    if (S.viewing && !E.flViewAllowed(el.dataset.act)) { return; }   /* 86 (8 a, d): look only */
     if (TICKS.indexOf(el.dataset.act) >= 0 && S.lockUntil && Date.now() < S.lockUntil) { return; }   /* a double tap ticks nothing */
     act(el.dataset.act, el);
   });
@@ -1149,16 +1248,17 @@
       } catch (e) { S.online = false; }
       return sync();
     }
+    if (ls.get(K.office, false)) { return officeOpen(); }   /* 86: the office sign-in stays on this phone until ‹ */
     draw(); loadPeople();
   }
   window.addEventListener('online', () => sync());
   window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); S.bip = e; if (S.install === 'install') { draw(); } });
   window.addEventListener('appinstalled', function () { ls.set(INSTALL_KEYS.installed, true); S.install = 'app'; draw(); });
-  setInterval(function () { if (S.token && !S.syncing && S.screen === 'jobs') { sync(); } }, 20000);
+  setInterval(function () { if (S.token && !S.syncing && S.screen === 'jobs') { sync(); } if (S.viewing && (S.screen === 'jobs' || S.screen === 'step')) { viewRefresh(); } }, 20000);
   /* the SOP Builder's own worker (scope /sop/) keeps the floor files, so the page opens with no network (online only; never on file://) */
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
     navigator.serviceWorker.register('../sw_sop.js', { scope: '../' }).catch(function (e) { console.log('[floor] worker: ' + e.message); });
   }
-  window.FLOOR = { state: S, sync: sync, view: view, fetchPics: fetchPics };
+  window.FLOOR = { state: S, sync: sync, view: view, fetchPics: fetchPics, viewRefresh: viewRefresh };
   begin();
 })();
