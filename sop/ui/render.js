@@ -122,6 +122,7 @@ const RENDER = (function () {
     ['safety', '1 Safety and PPE'], ['materials', '2 Materials, tools and machines'], ['glossary', 'Glossary'], ['gauges', 'Gauges'], ['defects', 'Defects'], ['pictures', 'Pictures'],
     ['examples', 'Worked examples and tables'], ['compare', 'Compare'], ['floor', 'Floor PDF'], ['routing', 'Routing'], ['revisions', 'Revisions'], ['history', 'History']];
 
+  const DETAIL_TABS = ['glossary', 'gauges', 'defects', 'compare', 'routing', 'revisions', 'history'];   /* 85b (item 7) */
   /* tabLabel(view, id): a tab's name with its count ("Values Needed (25 open)"); build 71 (rule 6): no count of zero, and the Release
      check's count is said on the SOP line */
   function tabLabel(view, id) {
@@ -145,7 +146,8 @@ const RENDER = (function () {
       (ln.requests ? ' · <a href="#" class="req-door" id="req-door" title="Open the Requests tab">' + esc(ln.requests) + ' ▸</a>' : '') +
       /* build 77b (spec/example_live_77b.md part 6): the live edits waiting, the same door */
       (ln.live ? ' · <a href="#" class="req-door live-door" id="live-door" title="Open the Requests tab">' + esc(ln.live) + ' ▸</a>' : '');
-    const btn = { 'compare': '<button id="btn-line-compare">Compare</button>', 'edit-my-copy': '<button id="btn-my-copy" class="primary">Edit in my copy</button>',
+    /* 85b (CHECKS_BY_UI_CHAT_15DEC item 7): no Compare button on the line: Compare is a tab of ☰ More (+ details) */
+    const btn = { 'edit-my-copy': '<button id="btn-my-copy" class="primary">Edit in my copy</button>',
       'back-to-main': '<button id="btn-back-main">Back to main SOP</button>' };
     /* build 77: Final change (n) in its slot (ui/app_requests.js drawSlot keeps its count) on a main SOP that takes requests; build 78
        (spec/example_batch_78.md part 8): and on your own copy (view.batch_on) */
@@ -169,11 +171,15 @@ const RENDER = (function () {
     let h = '';
     for (const t of top) { h += '<button class="tab' + (t.active ? ' active' : '') + (t.pinned ? '' : ' unpinned') + '" data-tab="' + t.id + '">' + esc(tabLabel(view, t.id)) + '</button> '; }
     h += '<span class="tabmenu"><button id="btn-tabs" aria-haspopup="true"' + (menuOpen ? ' class="active"' : '') + '>☰ More ▾</button><div class="tab-menu" id="tab-menu" role="menu"' + (menuOpen ? '' : ' hidden') + '>';
-    for (const t of TABS) {
-      const on = pinned.indexOf(t[0]) >= 0;
-      h += '<div class="tm-row"><button class="tm-open" role="menuitem" data-tab="' + t[0] + '">' + esc(tabLabel(view, t[0])) + '</button>' +
-        '<button class="tm-pin' + (on ? ' on' : '') + '" data-pin="' + t[0] + '" title="' + (on ? 'Unpin' : 'Pin to the SOP line') + '" aria-pressed="' + (on ? 'true' : 'false') + '">📌</button></div>';
-    }
+    /* 85b (item 7): the lists shared by every SOP (also on the SOPs page) and the rare tabs wait behind "+ details" at the end of the menu;
+       open when one of them is the open tab */
+    const row = t => { const on = pinned.indexOf(t[0]) >= 0;
+      return '<div class="tm-row"><button class="tm-open" role="menuitem" data-tab="' + t[0] + '">' + esc(tabLabel(view, t[0])) + '</button>' +
+        '<button class="tm-pin' + (on ? ' on' : '') + '" data-pin="' + t[0] + '" title="' + (on ? 'Unpin' : 'Pin to the SOP line') + '" aria-pressed="' + (on ? 'true' : 'false') + '">📌</button></div>'; };
+    for (const t of TABS) { if (DETAIL_TABS.indexOf(t[0]) < 0) { h += row(t); } }
+    const detOpen = top.some(t => t.active && DETAIL_TABS.indexOf(t.id) >= 0);
+    h += '<button class="plus tm-more" id="tm-more" type="button" aria-expanded="' + (detOpen ? 'true' : 'false') + '">' + (detOpen ? '− details' : '+ details') + '</button><div id="tm-details"' + (detOpen ? '' : ' hidden') + '>' +
+      TABS.filter(t => DETAIL_TABS.indexOf(t[0]) >= 0).map(row).join('') + '</div>';
     const menu = (view.line && view.line.menu) || [];
     if (menu.indexOf('another-copy') >= 0) {
       h += '<div class="tm-sep"></div><button class="tm-act" id="tm-copy" role="menuitem" title="Save a copy of this SOP under a name; this SOP stays as it is">Copy</button>';
@@ -274,5 +280,5 @@ const RENDER = (function () {
       '</p><div id="gu-saved"></div><div class="refusal" id="gu-refusal"></div><div id="gu-preview"></div>';
   }
 
-  return { esc, show, lines, list, yn, plusWords, kvTable, grid, topBar, topBarOnline, crumbRest, loginFirst, noAccess, sopList, sopPage, tabsLine, undoButton, tabLabel, headerTab, copyForm, sectionsTab, TABS };
+  return { esc, show, lines, list, yn, plusWords, kvTable, grid, topBar, topBarOnline, crumbRest, loginFirst, noAccess, sopList, sopPage, tabsLine, undoButton, tabLabel, headerTab, copyForm, sectionsTab, TABS, DETAIL_TABS };
 })();

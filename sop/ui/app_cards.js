@@ -67,6 +67,7 @@ const APP_CARDS = (function () {
     }
     for (const a of main().querySelectorAll('.today-line')) { a.onclick = e => { e.preventDefault(); guard('ui todayLine', () => openLine(a.dataset)); }; }
     $('btn-settings').onclick = e => { e.preventDefault(); guard('ui settings', showSettings); };
+    for (const a of main().querySelectorAll('.shared-list')) { a.onclick = e => { e.preventDefault(); guard('ui sharedList', () => showShared(a.dataset.list)); }; }   /* 85b (item 7) */
     if ($('btn-new-sop')) { $('btn-new-sop').onclick = redraw(() => { ui.kickOpen = !ui.kickOpen; console.log('[ui] New SOP ' + (ui.kickOpen ? 'opened' : 'closed')); }); }
     /* Find an SOP: the page again at each letter, the box keeps the caret; Enter opens the first card found; Esc empties the box */
     const box = $('find-sop');
@@ -136,6 +137,23 @@ const APP_CARDS = (function () {
     $('card-photo-cancel').onclick = redraw(() => { ui.photoFor = null; });
   }
 
+  /* ---- 85b (item 7): a list shared by every SOP, from the SOPs page (read only here) ---- */
+  function showShared(kind) {
+    state.sop_id = null; state.section = null; state.tab = null; state.page = 'shared';
+    document.body.classList.remove('tab-flow', 'flow-big');
+    const names = { glossary: 'Glossary', gauges: 'Gauges', defects: 'Defects' };
+    if ($('crumb-rest')) { $('crumb-rest').innerHTML = ' › <span>' + RENDER.esc(names[kind] || kind) + '</span>'; }
+    const v = { glossary: state.tables.glossary || [], gauges: state.tables.gauges || [], defects: state.tables.defects || [], rev: null, sop: null };
+    const T = RENDER_TABS;
+    const body = kind === 'glossary' ? T.glossaryTab(v, ui.sharedFind || '', [], false) : kind === 'gauges' ? T.gaugesTab(v) : T.defectsTab(v);
+    APP.main().innerHTML = RENDER_CARDS.sharedList(body);
+    $('btn-shared-back').onclick = e => { e.preventDefault(); guard('ui showSopList', APP.showSopList); };
+    if ($('gl-find')) {
+      const f = $('gl-find');
+      f.oninput = () => guard('ui sharedFind', () => { ui.sharedFind = f.value; showShared('glossary'); const g = $('gl-find'); g.focus(); g.setSelectionRange(g.value.length, g.value.length); });
+    }
+    console.log('[ui] shared list ' + kind);
+  }
   /* ---- Settings ---- */
   function showSettings() {
     state.sop_id = null; state.section = null; state.tab = null; state.page = 'settings';

@@ -40,8 +40,9 @@ const RENDER_CARDS = (function () {
   }
   /* the inside of an opened card: the main SOP, the copies (yours first; other people's behind a plus), Edit photo and New copy */
   function cardOpen(c, ui) {
-    const main = '<a href="#" class="sop-link card-line main-line" data-sop="' + esc(c.sop_id) + '">🔒 Main SOP · ' + esc(c.rev) + ' · ' + esc(c.rev_status || '') + ' · ' +
-      plural(c.steps, 'step', 'steps') + (c.vn_open ? ' · ' + plural(c.vn_open, 'value needed', 'values needed') : '') + (c.open_notes ? ' · ' + plural(c.open_notes, 'note open', 'notes open') : '') +
+    /* 85b (item 10): the card face above says Rev, status and notes; the main SOP line says what the face does not */
+    const main = '<a href="#" class="sop-link card-line main-line" data-sop="' + esc(c.sop_id) + '">🔒 Main SOP · ' +
+      plural(c.steps, 'step', 'steps') + (c.vn_open ? ' · ' + plural(c.vn_open, 'value needed', 'values needed') : '') +
       ' <span class="open-arrow">Open →</span></a>';
     const row = r => '<a href="#" class="sop-link card-line copy-line' + (r.open_notes ? ' has-notes' : '') + '" data-sop="' + esc(r.sop_id) + '">⧉ Copy ' + esc(r.number) +
       (r.owner ? ' · ' + esc(r.owner) : '') + (r.at ? ' · ' + esc(r.at) : '') + (r.open_notes ? ' · <span class="st-notes-n">' + plural(r.open_notes, 'note open', 'notes open') + '</span>' : '') +
@@ -61,8 +62,9 @@ const RENDER_CARDS = (function () {
   function product(p, ui) {
     const open = Object.prototype.hasOwnProperty.call(ui.openProducts, p.code) ? ui.openProducts[p.code] : p.cards.length > 0;
     const parts = [plural(p.cards.length, 'SOP', 'SOPs')];
-    if (p.listed.length) { parts.push('+ ' + p.listed.length + ' listed, not started'); }
-    if (p.retired.length) { parts.push('+ ' + p.retired.length + ' retired'); }
+    /* 85b (item 10): while the cards are open the listed and retired lines are the two buttons under them: the line says them only when shut */
+    if (p.listed.length && !open) { parts.push('+ ' + p.listed.length + ' listed, not started'); }
+    if (p.retired.length && !open) { parts.push('+ ' + p.retired.length + ' retired'); }
     const key = (kind, code) => kind + ' ' + code;
     const plusLine = (kind, rows, words) => (!rows.length ? '' : '<button class="plus ' + kind + '-more" data-prod="' + esc(p.code) + '" aria-expanded="' + (ui.plusOpen[key(kind, p.code)] ? 'true' : 'false') + '">' +
       (ui.plusOpen[key(kind, p.code)] ? '− ' : '+ ') + rows.length + ' ' + words + '</button>' + (ui.plusOpen[key(kind, p.code)] ? '<div class="' + kind + '-lines">' + rows.map(lineOf).join('') + '</div>' : ''));
@@ -97,7 +99,14 @@ const RENDER_CARDS = (function () {
     }
     return '<div id="sops"><div class="sops-head"><h1>SOPs</h1>' + acts + '</div>' +
       '<div id="today-slot">' + strip(today, ui.todayOpen) + '</div>' + (ui.kick && ui.kickOpen ? '<div id="kick-card"></div>' : '') + '<div id="rec-slot"></div>' + none +
-      products.map(p => product(p, u)).join('') + '</div>';
+      products.map(p => product(p, u)).join('') +
+      /* 85b (CHECKS_BY_UI_CHAT_15DEC item 7): the lists shared by every SOP open from the SOPs page */
+      '<p class="shared-lists muted">Lists shared by every SOP: <a href="#" class="shared-list" data-list="glossary">Glossary</a> · <a href="#" class="shared-list" data-list="gauges">Gauges</a> · ' +
+      '<a href="#" class="shared-list" data-list="defects">Defects</a></p></div>';
+  }
+  /* sharedList(kind, html) → 85b (item 7): a shared list on a page of its own, read here; it is edited from an SOP (☰ More, + details), in a copy */
+  function sharedList(html) {
+    return '<div id="shared"><p><a href="#" id="btn-shared-back">‹ SOPs</a></p>' + html + '<p class="muted">Read here. To change a row: open an SOP, ☰ More, + details, then the list (in your copy).</p></div>';
   }
 
   /* recordings(rows) → build 84f (FROM_UI_CHAT_15DEC 3 a): "Recordings from the floor" on the SOPs page: each sent recording (name, who, date,
@@ -126,11 +135,11 @@ const RENDER_CARDS = (function () {
     const data = s.online ? 'Data layout ' + esc(s.layout) + (s.master ? ' · edited online since ' + esc(s.master) : '') : esc(s.pcLine || '');
     const details = '<button class="plus" id="btn-settings-details" aria-expanded="' + (detailsOpen ? 'true' : 'false') + '">' + (detailsOpen ? '− details' : '+ details') + '</button>' +
       (detailsOpen ? '<div class="settings-details muted">' + (s.meta ? 'Data: build ' + esc(s.meta.data_build) + ', imported ' + esc(String(s.meta.imported_at || '').slice(0, 16).replace('T', ' ')) +
-        ' (' + esc(s.meta.import_note || '') + ') · contract ' + esc(s.meta.contract_version) : 'No data line') + (s.masterRow ? '<br>Master: ' + esc(s.masterRow) : '') + '</div>' : '');
+        ' (' + esc(s.meta.import_note || '') + ') · contract ' + esc(s.meta.contract_version) : 'No data line') + '</div>' : '');   /* 85b (item 10): "online since" once, in the data line */
     return '<div id="settings"><p><a href="#" id="btn-settings-back">‹ SOPs</a></p><h1>Settings</h1>' +
       '<p class="settings-builds"><b>SOP Builder build ' + esc(s.builder) + '</b> · Floor App: ' + (s.floor ? 'build ' + esc(s.floor) : 'not built yet') + '</p>' +
       '<p class="settings-data">' + data + '</p><p class="settings-counts">' + esc(counts) + '</p>' + details + '<div id="settings-admin"></div></div>';
   }
 
-  return { recordings, page, find, strip, todayList, card, cardOpen, photoForm, settings, PHOTO_NOTE };
+  return { recordings, page, find, strip, todayList, card, cardOpen, photoForm, settings, sharedList, PHOTO_NOTE };
 })();

@@ -32,7 +32,7 @@ const APP_ONLINE = (function () {
     } else {
       /* build 73 (spec/example_fix_73.md part 2): after the switch the box says when and by whom, once; the tools wait behind a closed
          line, Switch back last and apart; while the page is open they stay as left */
-      div.innerHTML = '<p class="switch-line" id="switch-line">' + esc(sw.line) + '</p>' +
+      div.innerHTML = /* 85b (item 10): "edited online since" is the Settings data line; the box keeps only its tools */
         '<button id="btn-admin-tools" class="plus" aria-expanded="' + (toolsOpen ? 'true' : 'false') + '">Admin tools ' + (toolsOpen ? '\u25be' : '\u25b8') + '</button>' +
         '<div id="admin-tools"' + (toolsOpen ? '' : ' hidden') + '>' +
         /* build 85 (CHECKS_BY_UI_CHAT_15DEC item 3): only the backup stays; the move's tools of 20 Nov (new files from a PC, an archive mark,

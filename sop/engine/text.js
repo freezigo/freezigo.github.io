@@ -178,7 +178,34 @@ const ENGINE_TEXT = (function () {
     return String(remark).trim().replace(/^From the floor: ?/, 'From the floor, read by ' + String(who).trim() + ' ' + date + ': ');
   }
 
-  return { parts, partLabel, joinParts, firstPart, stepNoParts, compareStepNo, targetText, result, pictureRefs, defectCodes, sopName, empty, stepImages, guDraft, guChecked,
+  /* shortReason(text) → a History reason without its build notes (build 85b, CHECKS_BY_UI_CHAT_15DEC item 13): a bracket that names a build,
+     a chat note, a contract, a spec, a standing order, NEXT JOB or Vishal goes; at most 90 letters, cut at a word with "…". Empty for none. */
+  const NOTE_RE = /\s*\((?:[^()]*\b(?:build|FROM_UI_CHAT|CHECKS_BY|contract|spec|standing order|NEXT JOB|Vishal|guess)\b[^()]*)\)/gi;
+  function shortReason(text) {
+    let t = String(text === null || text === undefined ? '' : text);
+    for (let i = 0; i < 3; i++) { t = t.replace(NOTE_RE, ''); }
+    t = t.replace(/\s{2,}/g, ' ').trim();
+    if (t.length <= 90) { return t; }
+    const cut = t.slice(0, 90), sp = t.charAt(90) === ' ' ? 90 : cut.lastIndexOf(' ');
+    return (sp > 40 ? cut.slice(0, sp) : cut).replace(/[\s,;:.]+$/, '') + '…';
+  }
+  /* historyGroups(rows) → the History tab's lines, rows newest first (build 85b, item 13): 10 or more rows in a row with the same Who, Reason,
+     minute, table and field (the rows of one data step; a Builder action that changes several fields stays rows) fold into { kind: 'fold', n, at, who, reason, rows } (at = the newest); every
+     other row is { kind: 'row', row } */
+  const FOLD_AT = 10;   /* a data step writes tens of rows of one field; a Builder action (a club, a split) changes several fields and stays rows */
+  function historyGroups(rows) {
+    const out = [], list = rows || [];
+    const same = (a, b) => a && b && a.who === b.who && (a.reason || '') === (b.reason || '') && String(a.at || '').slice(0, 16) === String(b.at || '').slice(0, 16) && a.table === b.table && a.field === b.field;
+    for (let i = 0; i < list.length;) {
+      let j = i + 1;
+      while (j < list.length && same(list[i], list[j])) { j++; }
+      if (j - i >= FOLD_AT) { out.push({ kind: 'fold', n: j - i, at: list[i].at, who: list[i].who, reason: list[i].reason, rows: list.slice(i, j) }); } else { for (let k = i; k < j; k++) { out.push({ kind: 'row', row: list[k] }); } }
+      i = j;
+    }
+    return out;
+  }
+
+  return { shortReason, historyGroups, parts, partLabel, joinParts, firstPart, stepNoParts, compareStepNo, targetText, result, pictureRefs, defectCodes, sopName, empty, stepImages, guDraft, guChecked,
     floorRemark, floorReadRemark };
 })();
 if (typeof module !== 'undefined') module.exports = ENGINE_TEXT;

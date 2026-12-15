@@ -96,10 +96,13 @@
       if (!list.length) { continue; }
       if (g === 'Done') { h += '<details><summary>+ done orders (' + list.length + ')</summary>'; } else { h += '<h3>' + esc(g) + ' (' + list.length + ')</h3>'; }
       h += '<table class="grid">' + list.map(o => {
-        const act = !can ? '' : g === 'Not started' ? '<span class="why"><input placeholder="Why cancel? Example: released twice by mistake" data-why="' + esc(o.wo_id) + '"><button class="pm-red" data-cancel="' + esc(o.wo_id) + '">Cancel ' + esc(o.wo_id) + '</button></span>'
-          : g === 'Done' ? '' : '<span class="why"><input placeholder="Why stop? Example: tank damaged in handling" data-why="' + esc(o.wo_id) + '"><button class="pm-red" data-stop="' + esc(o.wo_id) + '">Stop ' + esc(o.wo_id) + '</button></span>';
-        return '<tr data-row="' + esc(o.wo_id) + '"><td><b>' + esc(o.wo_id) + '</b>' + (o.test ? '<span class="pm-tag">test</span>' : '') + '</td><td>' + esc(o.serial || '') + '</td><td>' + esc(o.sop_id + ' ' + o.rev) +
-          '</td><td>' + esc(o.parent_order || '') + '</td><td class="muted">released ' + esc(o.released_day || '') + '</td><td>' + act + '</td></tr>';
+        /* 85b (CHECKS_BY_UI_CHAT_15DEC item 14): the row says the serial and the SOP's short ID; the work order's number, Rev and Cancel or
+           Stop with its reason sit behind the row's ⋯ */
+        const act = !can ? '' : g === 'Not started' ? '<span class="why"><input placeholder="Why cancel? Example: released twice by mistake" data-why="' + esc(o.wo_id) + '"><button class="pm-red" data-cancel="' + esc(o.wo_id) + '">Cancel</button></span>'
+          : g === 'Done' ? '' : '<span class="why"><input placeholder="Why stop? Example: tank damaged in handling" data-why="' + esc(o.wo_id) + '"><button class="pm-red" data-stop="' + esc(o.wo_id) + '">Stop</button></span>';
+        const more = '<details class="pm-more"><summary title="More">⋯</summary><span class="muted">' + esc(o.wo_id + ' · ' + o.sop_id + ' ' + o.rev) + '</span> ' + act + '</details>';
+        return '<tr data-row="' + esc(o.wo_id) + '"><td><b>' + esc(o.serial || '') + '</b>' + (o.test ? '<span class="pm-tag">test</span>' : '') + '</td><td>' + esc(E.pmShortSop(o.sop_id)) +
+          '</td><td>' + esc(o.parent_order || '') + '</td><td class="muted">released ' + esc(o.released_day || '') + '</td><td>' + more + '</td></tr>';
       }).join('') + '</table>' + (g === 'Done' ? '</details>' : '');
     }
     const closed = S.board.closed || [];

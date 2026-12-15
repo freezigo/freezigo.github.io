@@ -277,6 +277,7 @@ const APP = (function () {
     $('btn-tabs').onclick = function (e) { e.stopPropagation(); drawTabs($('tab-menu').hidden); };
     for (const b of box.querySelectorAll('.tm-open')) { b.onclick = function () { guard('ui showTab', function () { return showTab(b.dataset.tab); }); }; }
     APP_LINE.wireMenu(box);   /* build 71: ☰ Another copy, Delete this copy */
+    if ($('tm-more')) { $('tm-more').onclick = function (e) { e.stopPropagation(); const d = $('tm-details'), open = d.hidden; d.hidden = !open; this.textContent = open ? '− details' : '+ details'; this.setAttribute('aria-expanded', open ? 'true' : 'false'); }; }   /* 85b (item 7) */
     for (const b of box.querySelectorAll('.tm-pin')) {
       b.onclick = function (e) {
         e.stopPropagation();

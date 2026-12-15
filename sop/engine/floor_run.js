@@ -337,6 +337,11 @@ const ENGINE_FLOOR_RUN = (function () {
   }
   /* flRoles(person) → the floor roles of a person (build 82, Vishal 11 Dec 01:38 IST: "one person can be given multiple roles"): floor_roles
      when the ERP gives it, else [floor_role] */
+  /* flCrewList(people, me) → the ids of the people the lead may add at Start (85b, item 19): a Lead or Helper among their floor roles, me
+     left out, in the list's order; a Supervisor or QC person only when one of his roles is Lead or Helper */
+  function flCrewList(people, me) {
+    return (people || []).filter(p => p && p.id !== me && flRoles(p).some(r => r === 'Lead' || r === 'Helper')).map(p => p.id);
+  }
   function flRoles(person) {
     if (!person) { return []; }
     if (Array.isArray(person.floor_roles) && person.floor_roles.length) { return person.floor_roles.slice(); }
@@ -531,6 +536,10 @@ const ENGINE_FLOOR_RUN = (function () {
     return out.map(p => ({ label: p.label, text: p.text.replace(/\s*\(draft\)\s*$/i, '').trim() }));
   }
   const NEEDED = /\[VALUE NEEDED/i;
+  /* 85b (item 23): a length the Check gives as a position ("60 mm below the top edge", "80 mm from the left edge") is where to work, not a
+     value to set: it stays in the Check line and gets no chip */
+  const PLACE_RE = /(\d+(?:[.,]\d+)?)\s*(mm|cm|m)\b(?=\s+(?:below|above|from|left of|right of|behind|in front of|away|inside|outside|deep|under|over)\b)/gi;
+  const notPlace = t => String(t || '').replace(PLACE_RE, ' ');
   /* the verb of a part line: Gujarati ends with it (the last two words when the last is "કરો": "સેટ કરો", "ચેક કરો"), English starts with it */
   function verbOf(text, gu) {
     const w = text.split(/\s+/);
@@ -554,9 +563,10 @@ const ENGINE_FLOOR_RUN = (function () {
       if (best && n[best] >= 2 && n[best] * 2 >= lines.length) { verb = best; }
     }
     const action = step.step_type === 'Action';
+    const waits = action && !!flWait(step);   /* 85b (item 23): a wait step shows no chip: the ▶ and the countdown carry the wait */
     const parts = lines.map(function (p, i) {
       const ck = (lines.length === 1 && !p.label) ? String(step.check || '') : ((checks.find(x => x.label === p.label) || {}).text || '');
-      const values = action ? flValues(ck) : [];
+      const values = action && !waits ? flValues(notPlace(ck)) : [];
       const shared = verb && verbs[i] && verbs[i].verb === verb;
       const own = p.label ? ((ckl.find(x => x.label === p.label) || checks.find(x => x.label === p.label) || {}).text || '') : '';   /* 84b (12DEC 2 c) */
       return { label: p.label, text: shared ? verbs[i].rest : p.text, values: values, check: own ? noTag(own) : '',
@@ -618,6 +628,7 @@ const ENGINE_FLOOR_RUN = (function () {
      the record sheet left out; long = over 160 characters (the phone shows 3 lines and …, a tap shows all) */
   function flCheckLine(step, lang) {
     const t = step ? inLang(step, 'check', 'check_gu', 'check_hi', lang) : '';
+    if (step && step.step_type === 'Action' && flWait(step)) { return { text: '', long: false }; }   /* 85b (item 23): the ▶ carries the wait */
     if (!t || !String(t).trim()) { return { text: '', long: false }; }
     const text = noTag(noSheet(undraft(t)));
     return { text: text, long: text.length > 160 };
@@ -773,7 +784,7 @@ const ENGINE_FLOOR_RUN = (function () {
   }
   return { flSecName, flWarnText, flNeedsDraft, flSignRole, flCheckLine, flToolName, flRepeatOf, flTapView, flWait, flWaitLeft, flGoodBad, flListItems, flSerialWrite, flSetupAnswer, flHelpers, flUnitWord,
     flAutoHelp, flHelpRoute, flHelpState, flHelpInbox, flHelpOpen, flEscalate, HELP_REASONS,
-    flFailView, flIfFail, flDoneFails, flCanEdit, flValues, flParts, flCheckText, flRestartNext, flRunSteps, flNeeds, flCards, flSteps, flView, flNext, flSkip, flAsks, flRepeat, flRepairs, flSetups, flJudge, flWarnIcons, flDefects, flSummary, flSuper, flCanSign, flQcNone, flPicCaption, flCallList, flCalls, flRoles, flNewMark, flInstallCase,
+    flFailView, flIfFail, flDoneFails, flCanEdit, flValues, flParts, flCheckText, flRestartNext, flRunSteps, flNeeds, flCards, flSteps, flView, flNext, flSkip, flAsks, flRepeat, flRepairs, flSetups, flJudge, flWarnIcons, flDefects, flSummary, flSuper, flCanSign, flQcNone, flPicCaption, flCallList, flCalls, flRoles, flCrewList, flNewMark, flInstallCase,
     flLine, flDefectName, flDoneView, flTimeShown, flQueue, flCanUndo, flWhyIcon, flPhotoFiles, flPhotoNames, flStepPhoto, flDefectPhoto, flPhotoAsk, flPhotoKeep, flStepPictures, flDrawings, flHoldPhotoNames, PAUSE_REASONS };
 })();
 if (typeof module !== 'undefined') module.exports = ENGINE_FLOOR_RUN;

@@ -80,7 +80,6 @@ button { font: inherit; color: inherit; border: 0; border-radius: 14px; cursor: 
 .codes { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
 .code { background: var(--card); padding: 8px 4px; min-height: 110px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
 .code .ic { font-size: 40px; }
-.code small { font-size: 13px; color: var(--dim); }
 .code .nm { font-size: 15px; line-height: 1.2; text-align: center; overflow-wrap: anywhere; }   /* 79c2: the code's name */
 .code.on { outline: 4px solid var(--red); }
 .shot { width: 100%; background: var(--card); font-size: 48px; min-height: 120px; margin: 12px 0; }
@@ -212,6 +211,7 @@ button { font: inherit; color: inherit; border: 0; border-radius: 14px; cursor: 
 .num.chip { display: inline-block; font-size: 16px; font-weight: 700; color: var(--dim); background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 1px 8px; margin-right: 8px; vertical-align: middle; line-height: 1.4; }
 .checkline { font-size: 19px; font-weight: 500; line-height: 1.35; color: #d6dde6; margin: 4px 0 6px; }
 .checkline.clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.checkline.one, .toolname.one { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }   /* 85b (item 22): one full line above the pad */
 .toolname { font-size: 18px; color: var(--dim); margin: 2px 0 6px; }
 .warn { flex-direction: column; gap: 2px; }
 .warn .wtext { font-size: 16px; font-weight: 600; line-height: 1.3; }
@@ -296,3 +296,6 @@ button { font: inherit; color: inherit; border: 0; border-radius: 14px; cursor: 
 .callinfo .check { margin-top: 6px; font-size: 18px; }
 .callinfo .crew { margin-top: 6px; font-size: 18px; color: #f0dca0; }
 .head .pic.serialpic { width: 96px; height: 96px; }   /* 84d (12DEC 5 k): the serial with its photo on the sign card; tap to see it big */
+/* 85b (item 22): on a reading step the warning's icons sit beside its sentence, so the Check line and the tool line fit above the pad */
+.reading .warn { flex-direction: row; align-items: center; gap: 10px; font-size: 26px; padding: 6px 10px; }
+.reading .warn .wtext { flex: 1; }

@@ -55,13 +55,15 @@ const ENGINE_PM = (function () {
     return r;
   }
   const RANK = { stuck: 0, hold: 0, paused: 1, running: 2, waiting: 3, done: 4 };
+  /* shortSop("BMC-L1-TANK-01") → "TANK-01" (85b): the SOP ID without its product and level, as the SOPs page's chip (85) */
+  function pmShortSop(id) { const p = String(id || '').split('-'); return p.length > 2 ? p.slice(2).join('-') : String(id || ''); }
   function pmTiles(board) {
     if (!board) { fail('pmTiles', 'the board is missing'); }
     const see = !!board.see_time;
     const tiles = [];
     (board.orders || []).forEach(function (o, idx) {
       const secs = (o.sections || []).filter(s => Number(s.section) >= 3);
-      const t = { wo_id: o.wo_id, serial: o.serial || '', sop_id: o.sop_id, rev: o.rev, test: !!o.test, line: o.sop_id + ' ' + o.rev + ' · ' + o.wo_id, order: o, idx: idx };
+      const t = { wo_id: o.wo_id, serial: o.serial || '', sop_id: o.sop_id, rev: o.rev, test: !!o.test, line: pmShortSop(o.sop_id),   /* 85b (item 14): the serial and the SOP's short ID; the work order's number and Rev are in the table under the tile */ order: o, idx: idx };
       let run = null;
       for (const s of secs) {
         const r = lastRun(o, s.section);
@@ -114,6 +116,6 @@ const ENGINE_PM = (function () {
       return row;
     });
   }
-  return { pmSerialFormat, pmNextSerials, pmCheckSerials, pmTiles, pmCounts, pmTable };
+  return { pmShortSop, pmSerialFormat, pmNextSerials, pmCheckSerials, pmTiles, pmCounts, pmTable };
 })();
 if (typeof module !== 'undefined') module.exports = ENGINE_PM;

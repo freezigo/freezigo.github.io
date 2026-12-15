@@ -103,9 +103,17 @@ const RENDER_TABS = (function () {
   const open = view => !!view.rev && !view.lock_text;
   /* build 71 (rule 6): the lock is said once, on the SOP line; the tabs no longer repeat it */
   const lockLine = () => '';
+  /* 85b (CHECKS_BY_UI_CHAT_15DEC item 11): Status alone says if an item is there (Tag was Divyal's old word for it: kept in the data, shown on
+     the Edit form); Who blank where the SOP gives none ("Not given in Rev 02"); Icon only when a row has one. The rows shown are copies: Edit
+     reads the row by its No. */
+  function safetyCols(rows) {
+    const cols = [['No.', 'no'], ['Status', 'status'], ['Item', 'item'], ['Who', 'who'], ['Used at', 'used_at']];
+    return (rows || []).some(r => r.icon !== null && r.icon !== undefined && String(r.icon).trim()) ? cols.concat([['Icon', 'icon']]) : cols;
+  }
+  function safetyRows(rows) { return (rows || []).map(r => (/^Not given\b/i.test(String(r.who || '')) ? Object.assign({}, r, { who: null }) : r)); }
   function safetyTab(view) {
     return '<h2>1 Safety and PPE <span class="muted">(read only on the floor)</span></h2>' + lockLine(view) +
-      RENDER_LISTS.listGrid('safety_items', [['No.', 'no'], ['Status', 'status'], ['Item', 'item'], ['Who', 'who'], ['Used at', 'used_at'], ['Tag', 'tag'], ['Icon', 'icon']], view.safety_items, open(view));
+      RENDER_LISTS.listGrid('safety_items', safetyCols(view.safety_items), safetyRows(view.safety_items), open(view));
   }
   function materialsTab(view) {
     return '<h2>2 Materials, tools and machines <span class="muted">(read only on the floor)</span></h2>' + lockLine(view) + '<h3>Materials (M-1)</h3>' +
@@ -447,7 +455,7 @@ const RENDER_TABS = (function () {
   /* historyTab(view, opt): opt = { more: all rows, details: the raw columns, steps: the steps table (a Key named by its step number now) } */
   function historyTab(view, opt) {
     const o = opt || {};
-    const all = view.history.slice().reverse();
+    const all = ENGINE_TEXT.historyGroups(view.history.slice().reverse());   /* 85b (item 13): the rows of one data step folded */
     const shown = o.more ? all : all.slice(0, 20);
     const stepNo = {};
     for (const s of (o.steps || [])) { if (s.sop_id === view.sop.sop_id && s.rev === view.sop.current_rev) { stepNo[s.key] = s.step_no; } }
@@ -455,13 +463,21 @@ const RENDER_TABS = (function () {
     let h = '<h2>History <span class="muted">every change made in the Builder, newest first</span> <button class="plus" id="btn-hist-details" aria-expanded="' + (o.details ? 'true' : 'false') + '">' +
       (o.details ? '− details' : '+ details') + '</button></h2><table class="grid hist-grid"><tr>' + heads.map(x => '<th>' + esc(x) + '</th>').join('') + '</tr>';
     if (!all.length) { h += '<tr><td colspan="' + heads.length + '" class="empty">(no rows)</td></tr>'; }
-    for (const r of shown) {
+    /* 85b (item 13): the Reason short (its build notes off; the whole text on hover); + details shows it whole */
+    const why = r => (o.details ? txt(r.reason) : '<span title="' + esc(r.reason || '') + '">' + txt(ENGINE_TEXT.shortReason(r.reason)) + '</span>');
+    const line = r => {
       const w = histWords(r, stepNo);
-      h += '<tr><td>' + esc(String(r.at).slice(0, 16).replace('T', ' ')) + '</td><td>' + txt(r.who) + '</td><td>' + esc(w.what) + '</td><td>' + txt(w.old) + '</td><td>' + txt(w.new) + '</td><td>' + txt(r.reason) + '</td>' +
+      return '<tr><td>' + esc(String(r.at).slice(0, 16).replace('T', ' ')) + '</td><td>' + txt(r.who) + '</td><td>' + esc(w.what) + '</td><td>' + txt(w.old) + '</td><td>' + txt(w.new) + '</td><td>' + why(r) + '</td>' +
         (o.details ? '<td>' + esc(r.hist_id) + '</td><td>' + txt(r.table) + '</td><td>' + txt(r.row_id) + '</td><td>' + txt(r.field) + '</td>' : '') + '</tr>';
+    };
+    for (const g of shown) {
+      if (g.kind === 'row') { h += line(g.row); continue; }
+      const things = Array.from(new Set(g.rows.map(r => r.table))).map(t => (t === 'steps' ? 'steps' : t.replace(/_/g, ' '))).join(', ');
+      h += '<tr class="hist-fold"><td>' + esc(String(g.at).slice(0, 16).replace('T', ' ')) + '</td><td>' + txt(g.who) + '</td><td colspan="' + (heads.length - 2) + '"><details><summary>' +
+        esc(g.n + ' changes to ' + things) + ' · ' + why(g) + '</summary><table class="grid hist-grid">' + g.rows.map(line).join('') + '</table></details></td></tr>';
     }
     h += '</table>';
-    if (all.length > shown.length) { h += '<p><button class="plus" id="btn-hist-more">+ ' + (all.length - shown.length) + ' more</button></p>'; }
+    if (all.length > shown.length) { h += '<p><button class="plus" id="btn-hist-more">+ ' + (all.length - shown.length) + ' more</button></p>'; }   /* lines: a fold counts one */
     return h;
   }
 

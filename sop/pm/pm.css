@@ -58,3 +58,8 @@
 .rp-table tr.rp-open td { font-style: italic; }
 .rp-small { margin-bottom: 10px; }
 #rp h3 { margin: 16px 0 4px; font-size: 15px; color: var(--muted); }
+/* 85b (item 14): the work order's number, Rev and Cancel or Stop behind the row's ⋯ */
+details.pm-more { display: inline-block; }
+details.pm-more summary { cursor: pointer; list-style: none; padding: 0 8px; font-weight: 700; }
+details.pm-more summary::-webkit-details-marker { display: none; }
+details.pm-more[open] { display: block; }

@@ -375,7 +375,7 @@
     }).join('\u0001')).split('\u0001').filter(Boolean).reverse().join('') + inbox.join('') :
       /* 84 (item 15): no cards: the words for "No work now" and 🙋, in place of ⏳ */
       '<div class="grow"></div>' + recTile + '<div class="nowork">' + esc(w('nowork')) + '</div><div class="bottom"><button class="main helpmain" data-act="help">🙋 ' + esc(w('help')) + '</button></div>';
-    return top(false) + body;
+    return top(false, null, !(cards.length || sup || inbox.length)) + body;   /* 85b (item 23): no work: the big 🙋 alone */
   }
   /* 84 (item 20): sound and vibration while the app is open, once per new request */
   function ring(ids) {
@@ -401,7 +401,7 @@
     /* 84 (item 16): a word under each PPE icon (drafts); no confirm button (item 13 refused) */
     const ppe = (wo.plan.safety || []).map(a => { const m = (a.icon && PPE_ICON.find(p => p[2] === a.icon)) || PPE_ICON.find(p => p[0].test(a.item));   /* 84b: the icon picked (1.15) first */ return '<span class="ppei"><span>' + (m ? m[1] : '🦺') + '</span><small>' + esc(w(m ? m[2] : 'ppe')) + '</small></span>'; }).join('');
     const me = S.person.id;
-    const others = (S.jobs.people || []).filter(p => p.id !== me);
+    const crewIds = E.flCrewList(S.jobs.people || [], me), others = (S.jobs.people || []).filter(p => crewIds.indexOf(p.id) >= 0);   /* 85b (item 19): leads and helpers */
     /* 84 (item 14): the helpers the section needs (👤 each); Start stays grey until that many are picked, or a Supervisor or QC person
        lets it go with fewer ("no helper today", his PIN on this phone) */
     const need = E.flHelpers(s), picked = S.crewPick.length, ready = picked >= need || !!S.noHelperBy;
@@ -582,9 +582,10 @@
     if (items) {
       h += '<div class="items">' + items.map((x, i) => '<button class="item' + (tk.indexOf(i) >= 0 ? ' on' : '') + '" data-act="item" data-i="' + i + '"><span class="box">' + (tk.indexOf(i) >= 0 ? '✓' : '') + '</span>' + esc(x) + '</button>').join('') + '</div>';
     } else if (ck.text && !E.flParts(step, S.lang).parts.some(x => x.label)) {   /* 84b (12DEC 2 c): a clubbed step shows each Check part under its part, no second block */
-      h += '<div class="checkline' + (ck.long && !S.checkOpen ? ' clamp' : '') + '"' + (ck.long ? ' data-act="check-more"' : '') + '>' + esc(ck.text) + '</div>';
+      const one = step.step_type === 'Reading';   /* 85b (item 22): above the number pad one full line; a tap opens the rest */
+      h += '<div class="checkline' + (one ? (S.checkOpen ? '' : ' one') : (ck.long && !S.checkOpen ? ' clamp' : '')) + '"' + (ck.long || one ? ' data-act="check-more"' : '') + '>' + esc(ck.text) + '</div>';
     }
-    if (tool) { h += '<div class="toolname">🔧 ' + esc(tool) + '</div>'; }
+    if (tool) { h += '<div class="toolname' + (step.step_type === 'Reading' && !S.checkOpen ? ' one' : '') + '">🔧 ' + esc(tool) + '</div>'; }   /* 85b (item 22): one line above the pad */
     return h;
   }
   /* build 80c (FROM_UI_CHAT_11DEC.md): the step line as a newcomer needs it (engine flParts): the verb once, big, when the clubbed parts share
@@ -598,8 +599,9 @@
   }
   /* 84: the step number in its chip (6.9); the ? button and the 🔧 in the line go: the Check and the tool's name show under it (items 1, 10) */
   function lineHtml(step) {
-    const p = E.flParts(step, S.lang);
-    const val = x => (x.values.length ? x.values.map(v => '<b class="val">' + esc(v) + '</b>').join('') : '') + (x.ask ? '<b class="val ask">?</b>' : '');
+    const p = E.flParts(step, S.lang), can = E.flCanEdit(S.person);   /* 85b (item 18): the amber ? only to an SOP person who can fill it */
+    p.parts.forEach(x => { if (!can) { x.ask = false; } });
+    const val = x => (x.values.length ? x.values.map(v => '<b class="val">' + esc(v) + '</b>').join('') : '') + (x.ask && E.flCanEdit(S.person) ? '<b class="val ask">?</b>' : '');
     const tool = '', q = '';
     if (p.parts.length === 1 && !p.parts[0].label) {
       const x = p.parts[0];
@@ -631,6 +633,11 @@
     const d = ((wo && wo.plan.defects) || []).find(x => x.code === code), u = picOf(E.flDefectPhoto(d));
     return u ? '<span class="ic"><img src="' + u + '" alt=""></span>' : '<span class="ic">✗</span>';
   }
+  /* 85b (item 17): the code's name in the phone's language wherever the lead reads a code; the ID is for the reports */
+  function codeText(code) {
+    const d = (((S.jobs && S.jobs.work_orders) || []).map(x => x.plan.defects || []).reduce((a, b) => a.concat(b), [])).find(x => x.code === code);
+    return (d && E.flDefectName(d, S.lang)) || code || '';
+  }
   /* F4d: the code's name under it, in the phone's language (79c2: name_gu, the draft mark off; else English) */
   function codeName(wo, code) {
     const d = ((wo && wo.plan.defects) || []).find(x => x.code === code);
@@ -647,7 +654,7 @@
     return top(true, 'fail-back') + '<div class="line">' + chip(step.step_no) + ' ' + esc(E.flLine(step, S.lang)) + '</div>' +
       (fv.reading ? '<div class="failread"><b class="bad">' + esc(unitText(fv.reading, step)) + ' ✗</b>' + (fv.target ? '<span class="tgt">' + esc(unitText(fv.target, step)) + '</span>' : '') + '</div>' : '') +
       (iff ? '<div class="iffail">🔧 ' + esc(iff).replace(/\n/g, '<br>') + '</div>' : '') +
-      '<div class="grow"></div><div class="codes">' + codes.map(k => '<button class="code' + (S.defect === k ? ' on' : '') + '" data-act="code" data-k="' + esc(k) + '">' + codeIcon(wo0, k) + '<small>' + esc(k) + '</small>' + codeName(wo0, k) + '</button>').join('') + '</div>' +
+      '<div class="grow"></div><div class="codes">' + codes.map(k => '<button class="code' + (S.defect === k ? ' on' : '') + '" data-act="code" data-k="' + esc(k) + '">' + codeIcon(wo0, k) + codeName(wo0, k) + '</button>').join('') + '</div>' +
       '<div class="bottom"><label class="shot camin">' + (S.shotUrl ? '<img src="' + S.shotUrl + '" alt="">' : '📷') +   /* 83: 📷 beside ✓, so ✓ stays on the screen */
       '<input id="cam" type="file" accept="image/*" capture="environment" hidden></label>' +
       '<button class="yes" data-act="save-notok"' + (S.defect ? '' : ' disabled style="opacity:.4"') + '>✓</button></div>';
@@ -672,7 +679,7 @@
     }
     if (g.step === 'code') {
       const s = secOf(wo, g.section), codes = E.flDefects(wo.plan.defects || [], s.name), wo0 = wo;
-      return tt + head + '<div class="grow"></div><div class="codes">' + codes.map(k => '<button class="code' + (g.defect === k ? ' on' : '') + '" data-act="sign-code" data-k="' + esc(k) + '">' + codeIcon(wo0, k) + '<small>' + esc(k) + '</small>' + codeName(wo0, k) + '</button>').join('') + '</div>' +
+      return tt + head + '<div class="grow"></div><div class="codes">' + codes.map(k => '<button class="code' + (g.defect === k ? ' on' : '') + '" data-act="sign-code" data-k="' + esc(k) + '">' + codeIcon(wo0, k) + codeName(wo0, k) + '</button>').join('') + '</div>' +
         '<div class="bottom"><button class="icon-btn" data-act="sign-cancel">‹</button><button class="yes" data-act="sign-save"' + (g.defect ? '' : ' disabled style="opacity:.4"') + '>✓</button></div>';
     }
     /* 84c (12DEC 5 k): on the called person's own phone: who calls him, the Check line, the helpers on the section */
@@ -701,15 +708,13 @@
   function drawFinish() {
     const m = E.flDoneView(S.summary);
     return top(false) + '<div class="done"><div class="big">✓</div><div>' + m.people.map(p => esc(nameOf(p))).join(' · ') + '</div><div style="margin-top:12px">✓ ' + m.ok + ' · ✗ ' + m.notok + '</div>' +
-      ((S.doneFails || []).length ? '<div class="fails">' + S.doneFails.map(x => '<div>✗ ' + esc(x.step_no) + ' ' + esc(x.code) + '</div>').join('') + '</div>' : '') +
+      ((S.doneFails || []).length ? '<div class="fails">' + S.doneFails.map(x => '<div>✗ ' + esc(x.step_no) + ' ' + esc(codeText(x.code)) + '</div>').join('') + '</div>' : '') +
       '<div class="grow"></div><div class="bottom"><button class="main go" data-act="home">🏠 ' + esc(w('next')) + '</button></div></div>';
   }
   function drawSettings() {
-    const L = [['gu', 'ગુજરાતી'], ['en', 'English'], ['hi', 'हिंदी']];
-    /* 82b (0t12): Sign out (rare) at the top, the languages at the bottom */
+    /* 85b (item 21): Sign out and the build line; the language is the tile in the top bar of every screen (84b) */
     return top(true) + '<button class="out-btn" data-act="signout">' + esc(w('out')) + '</button>' +
-      '<div class="builds">Floor App ' + esc(CONFIG.floor_build) + ' · SOP Builder ' + esc(CONFIG.builder_build) + ' · ' + esc(dev) + '</div><div class="grow"></div>' +
-      '<div class="langs">' + L.map(l => '<button class="lang' + (S.lang === l[0] ? ' on' : '') + '" data-act="lang" data-k="' + l[0] + '"' + '>' + l[1] + '</button>').join('') + '</div>';
+      '<div class="builds">Floor App ' + esc(CONFIG.floor_build) + ' · SOP Builder ' + esc(CONFIG.builder_build) + ' · ' + esc(dev) + '</div><div class="grow"></div>';
   }
   function drawOverlay() {
     if (!S.overlay) { return ''; }
@@ -755,7 +760,7 @@
       const wo1 = h && woOf(h.wo_id), st = h && wo1 && h.key ? wo1.plan.steps.find(x => x.key === h.key) : null;
       const can = ((S.jobs && S.jobs.people) || []).filter(p => p.id !== (S.person && S.person.id) && E.flRoles(p).some(r => ['Supervisor', 'QC', 'Store', 'Maintenance'].indexOf(r) >= 0));
       inner = h ? '<div class="inboxcard"><div class="big">' + reasonIcon(h.reason) + ' ' + esc(w(h.reason)) + '</div><div>' + esc(nameOf(h.person_id)) + ' · ' + esc(wo1 ? wo1.serial : '') + (h.section ? ' · ' + h.section : '') + '</div>' +
-        (st ? '<div class="line">' + chip(st.step_no) + ' ' + esc(E.flLine(st, S.lang)) + '</div>' : '') + (h.defect_code ? '<div>✗ ' + esc(h.defect_code) + '</div>' : '') +
+        (st ? '<div class="line">' + chip(st.step_no) + ' ' + esc(E.flLine(st, S.lang)) + '</div>' : '') + (h.defect_code ? '<div>✗ ' + esc(codeText(h.defect_code)) + '</div>' : '') +
         '<div class="passto"><small>' + esc(w('pass')) + '</small>' + can.map(p => '<button data-act="help-pass" data-id="' + esc(p.id) + '">' + esc(p.name) + '</button>').join('') + '</div>' +
         '<div class="bottom"><button class="main go" data-act="help-done">✓ ' + esc(w('done')) + '</button></div></div>' : '';
     }
@@ -933,7 +938,7 @@
     if (a === 'sign-code') { S.sign.defect = el.dataset.k; return draw(); }
     if (a === 'sign-save') { if (!S.sign.defect) { return; } return sendSign('NOT OK', S.sign.defect); }
     if (a === 'check') { S.overlay = 'check'; return draw(); }
-    if (a === 'pause') { S.overlay = 'pause'; return draw(); }
+    if (a === 'pause') { queue({ kind: 'pause', run_id: S.run, reason: 'Called away' }); return draw(); }   /* 85b (item 20): one tap; the other reasons are Help's */
     if (a === 'refused') { S.overlay = 'refused'; return draw(); }
     if (a === 'drop') { S.queue = S.queue.filter(r => r.id !== el.dataset.id); saveQueue(); if (!E.flQueue(S.queue).refused.length) { S.overlay = null; } return draw(); }
     if (a === 'undo') { queue({ kind: 'undo', run_id: S.run, rec_id: el.dataset.rec }); S.overlay = null; return draw(); }
