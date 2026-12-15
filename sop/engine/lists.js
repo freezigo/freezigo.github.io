@@ -27,7 +27,7 @@ const ENGINE_LISTS = (function () {
   const LABEL = { title: 'Title', product: 'Product', level: 'Level', who_does_it: 'Who does it', input_from: 'Input from', output_to: 'Output to',
     output_serial_tracked: 'Output serial tracked', purpose: 'Purpose', scope: 'Scope', process_flow: 'Process flow', reference_drawings: 'Reference drawings',
     how_to_use: 'How to use', setup_rule: 'Set-up rule', hold_points: 'Hold points', est_min_total: 'Est min total', revision_note: 'Revision note',
-    status: 'Status', item: 'Item', who: 'Who', used_at: 'Used at', tag: 'Tag', material: 'Material', qty: 'Qty', note: 'Note', type: 'Type', name: 'Name',
+    store_kind: 'From the store', issue_section: 'Given for section', status: 'Status', item: 'Item', who: 'Who', used_at: 'Used at', tag: 'Tag', material: 'Material', qty: 'Qty', note: 'Note', type: 'Type', name: 'Name',
     step_text: 'Step', what: 'What to measure', how: 'How', decide: 'Decide', example: 'Example', gauge_id: 'Gauge ID', measures: 'Measures', range: 'Range',
     calibration: 'Calibration', cal_due: 'Cal due', term: 'Term', meaning: 'Meaning', bom_name: 'BOM name', store_label: 'Store label', gujarati: 'Gujarati',
     hindi: 'Hindi', used_in: 'Used in', name_gu: 'Gujarati name' };
@@ -94,7 +94,7 @@ const ENGINE_LISTS = (function () {
      shown: the words of a row in History; perRev: the rows belong to one revision of one SOP (gauges are shared) */
   const LISTS = {
     safety_items: { id: 'no', label: 'P-1', typed: ['status', 'item', 'who', 'used_at', 'tag'], shown: ['item', 'status'], perRev: true },
-    materials: { id: 'sr', label: 'M-1', typed: ['status', 'material', 'qty', 'note', 'used_at'], shown: ['material', 'status'], perRev: true },
+    materials: { id: 'sr', label: 'M-1', typed: ['status', 'material', 'qty', 'note', 'used_at', 'store_kind', 'issue_section'], shown: ['material', 'status'], perRev: true },
     tools: { id: 'no', label: 'T-1', typed: ['type', 'name', 'used_at'], shown: ['name', 'type'], perRev: true },
     worked_examples: { id: 'we_id', label: null, typed: ['step_text', 'what', 'how', 'decide', 'example'], shown: ['what'], perRev: true },
     gauges: { id: 'gauge_id', label: null, typed: ['gauge_id', 'name', 'measures', 'range', 'calibration', 'cal_due'], shown: ['name'], perRev: false },
@@ -175,6 +175,13 @@ const ENGINE_LISTS = (function () {
         else if (input.rows.some(x => x.gauge_id === v)) { refusals.push(ref(f, 'Gauge ID ' + v + ' is already on the list.')); }
       }
     }
+    /* 1.17 (build 87): Given for section is a whole section number, only for a Tank part */
+    if (input.table === 'materials' && !refusals.some(r => r.field === 'issue_section') && 'issue_section' in changes) {
+      const v = next.issue_section;
+      if (!empty(v) && !/^\d+$/.test(String(v).trim())) { refusals.push(ref('issue_section', 'Given for section is a section number, as 3 or 11.')); }
+      else if (!empty(v) && next.store_kind !== 'Tank part') { refusals.push(ref('issue_section', 'Given for section is only for a Tank part.')); }
+      else { next.issue_section = empty(v) ? null : Number(String(v).trim()); }
+    }
     if (refusals.length) { return { refusals: refusals }; }
     const changed = old ? spec.typed.filter(f => E.asText(old[f]) !== E.asText(next[f])) : spec.typed;
     if (!changed.length) { return { refusals: [ref('form', 'Nothing changed')] }; }
@@ -229,6 +236,26 @@ const ENGINE_LISTS = (function () {
     return { codes: list.length, drafts: drafts, checked: list.length - drafts - none, empty: none };
   }
 
-  return { editHeader, saveListRow, removeListRow, guDefect, defectGuCounts, LISTS, SOP_TYPED, REV_TYPED, LABEL };
+  /* matGuess(row, steps) → { store_kind, issue_section } (build 87, FROM_UI_CHAT_14DEC section 2, the rule for every SOP): the guess an empty
+     material form shows. A counted quantity (1 no, 1 set, 1 can, 2 pieces, not "per shift") is a Tank part: given for the section of a check
+     step that counts against Table M-1 or list 2.1 and names it, else for the section of its first use (Used at), else no section. Anything
+     else (m, kg, L, a roll, "as required", a value not given yet) is Floor stock. Steps: the revision's steps (section, step_no, check). */
+  const COUNTED = /^\s*(?:about\s+)?\d+\s*(?:no|nos|set|sets|can|cans|piece|pieces|pcs)\b/i;
+  const NAME_SKIP = ['ss304', 'ss304l', 'sheet', 'spray', 'with', 'from', 'each'];
+  function matGuess(row, steps) {
+    const qty = String((row && row.qty) || '');
+    if (!COUNTED.test(qty) || /per\s+shift/i.test(qty)) { return { store_kind: 'Floor stock', issue_section: null }; }
+    const list = (steps || []).slice().sort((a, b) => (Number(a.seq) || 0) - (Number(b.seq) || 0));
+    const name = String((row && row.material) || '').split(/[:]/)[0].toLowerCase();
+    const words = name.replace(/\([^)]*\)/g, ' ').split(/[^a-z]+/).filter(w => w.length >= 4 && NAME_SKIP.indexOf(w) < 0);
+    const inner = (String((row && row.material) || '').match(/\(([^)]*)\)/) || [, ''])[1].toLowerCase().split(/[^a-z]+/).filter(w => w.length >= 5);
+    const counts = list.find(s => /table\s+m-1|list\s+2\.1/i.test(String(s.check || '')) && words.concat(inner).some(w => String(s.check || '').toLowerCase().indexOf(w) >= 0));
+    if (counts) { return { store_kind: 'Tank part', issue_section: Number(counts.section) }; }
+    const first = (String((row && row.used_at) || '').match(/\d+(?:\.\d+)+/) || [])[0];
+    const at = first ? list.find(s => String(s.step_no) === first) : null;
+    return { store_kind: 'Tank part', issue_section: at ? Number(at.section) : null };
+  }
+
+  return { matGuess, editHeader, saveListRow, removeListRow, guDefect, defectGuCounts, LISTS, SOP_TYPED, REV_TYPED, LABEL };
 })();
 if (typeof module !== 'undefined') module.exports = ENGINE_LISTS;

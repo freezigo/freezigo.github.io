@@ -217,7 +217,10 @@ const TYPES = (function () {
     f('material', 'text', true, 'Material as in the store list.', 'Clean water (leak test)'),
     f('qty', 'text', true, 'Quantity per unit, as written.', 'about 600 L'),
     f('note', 'text', false, 'Note.', ''),
-    f('used_at', 'text', true, 'Steps, as written.', '9.5')
+    f('used_at', 'text', true, 'Steps, as written.', '9.5'),
+    /* 1.17 (build 87, FROM_UI_CHAT_14DEC section 2): how the store gives it, and for which section */
+    f('store_kind', 'set', false, 'Tank part = counted for one tank, given section by section. Floor stock = kept on the floor, topped up in bulk. Not from the store = scrap or water. Empty = not marked yet.', 'Tank part', { set: 'store_kind' }),
+    f('issue_section', 'int', false, 'The section a tank part is given for: the store gives it before that section starts. Empty for floor stock.', '3')
   ]) };
 
   tables.tools = { key: ['sop_id', 'rev', 'no'], fields: REV.concat([
@@ -320,7 +323,7 @@ const TYPES = (function () {
   ] };
 
   tables.meta = { key: [], fields: [
-    f('contract_version', 'text', true, 'Contract this data follows.', '1.16'),
+    f('contract_version', 'text', true, 'Contract this data follows.', '1.17'),
     f('data_build', 'int', true, 'Master build the data came from.', '14'),
     f('imported_at', 'datetime', true, 'When the import ran.', '2026-11-05T18:30:00+05:30'),
     f('import_note', 'text', true, 'What the import did.', '116 keys, 16 sections'),
@@ -334,6 +337,6 @@ const TYPES = (function () {
      (store.js; store/online.js on a page that only reads) */
   const added = { requests: '1.9' };
 
-  return { version: '1.16', tables: tables, removed: removed, added: added };
+  return { version: '1.17', tables: tables, removed: removed, added: added };
 })();
 if (typeof module !== 'undefined') module.exports = TYPES;

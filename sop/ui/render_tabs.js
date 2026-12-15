@@ -117,7 +117,7 @@ const RENDER_TABS = (function () {
   }
   function materialsTab(view) {
     return '<h2>2 Materials, tools and machines <span class="muted">(read only on the floor)</span></h2>' + lockLine(view) + '<h3>Materials (M-1)</h3>' +
-      RENDER_LISTS.listGrid('materials', [['Sr', 'sr'], ['Status', 'status'], ['Material', 'material'], ['Qty', 'qty'], ['Note', 'note'], ['Used at', 'used_at']], view.materials, open(view)) +
+      RENDER_LISTS.listGrid('materials', [['Sr', 'sr'], ['Status', 'status'], ['Material', 'material'], ['Qty', 'qty'], ['Note', 'note'], ['Used at', 'used_at'], ['From the store', 'store_kind'], ['Given for', 'issue_section']], view.materials, open(view)) +
       '<h3>Tools and machines (T-1)</h3>' + RENDER_LISTS.listGrid('tools', [['No.', 'no'], ['Type', 'type'], ['Name', 'name'], ['Used at', 'used_at']], view.tools, open(view));
   }
   /* glossaryGaps(view, gaps, open): build 78d3 (spec/example_gu_78d3.md part 4; F4): the words of this SOP the Glossary lacks, folded behind one

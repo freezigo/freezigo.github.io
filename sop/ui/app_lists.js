@@ -52,7 +52,10 @@ const APP_LISTS = (function () {
     if (key !== null && !row) { throw new Error('ui list: no row ' + key + ' in ' + table); }
     const next = row ? null : nextOf(table);
     const slot = document.querySelector('.row-slot[data-table="' + table + '"]');
-    slot.innerHTML = RENDER_LISTS.rowForm(table, row, next, row ? null : preset);
+    /* build 87 (FROM_UI_CHAT_14DEC section 2): a material with neither store field shows the guess (engine matGuess), marked */
+    const guess = table === 'materials' && row && (row.store_kind === null || row.store_kind === undefined || row.store_kind === '') &&
+      (row.issue_section === null || row.issue_section === undefined || row.issue_section === '') ? ENGINE_LISTS.matGuess(row, (state.tables.steps || []).filter(s => s.sop_id === row.sop_id && s.rev === row.rev)) : null;
+    slot.innerHTML = RENDER_LISTS.rowForm(table, guess ? Object.assign({}, row, guess) : row, next, row ? null : preset, !!guess);
     const form = $('rw-form');
     $('btn-rw-cancel').onclick = () => { slot.innerHTML = ''; };
     $('btn-rw-save').onclick = () => guard('ui saveRow', function () {

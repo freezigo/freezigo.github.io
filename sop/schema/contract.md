@@ -1,4 +1,4 @@
-# SOP App data contract, version 1.16 (1.0 frozen at Stage 2; 1.1 and 1.2 on 2026-11-07, 1.3 and 1.4 on 2026-11-12, 1.5 on 2026-11-13, 1.6 on 2026-11-16, 1.7 on 2026-11-27, 1.8 on 2026-12-02, 1.9 on 2026-12-09, 1.10 and 1.11 on 2026-12-10, 1.12 and 1.13 on 2026-12-11, 1.14 and 1.15 on 2026-12-11 and 12, 1.16 on 2026-12-14, see the end)
+# SOP App data contract, version 1.17 (1.0 frozen at Stage 2; 1.1 and 1.2 on 2026-11-07, 1.3 and 1.4 on 2026-11-12, 1.5 on 2026-11-13, 1.6 on 2026-11-16, 1.7 on 2026-11-27, 1.8 on 2026-12-02, 1.9 on 2026-12-09, 1.10 and 1.11 on 2026-12-10, 1.12 and 1.13 on 2026-12-11, 1.14 and 1.15 on 2026-12-11 and 12, 1.16 on 2026-12-14, 1.17 on 2026-12-16, see the end)
 
 Written 2026-11-05, Builder step 2. Machine version: schema\types.js,
 schema\types_floor.js, schema\sets.js, schema\source_map.json. Both say the
@@ -239,7 +239,9 @@ no (int), status (set item_status), item, who, used_at (text), tag
 
 ### materials (key: sop_id, rev, sr)
 sr (int), status (set item_status), material, qty (text), note (text,
-optional), used_at (text). From table M-1.
+optional), used_at (text). From table M-1. 1.17: store_kind (set
+store_kind, optional: how the store gives it) and issue_section (int,
+optional: the section a tank part is given for).
 
 ### tools (key: sop_id, rev, no)
 no (int), type (set tool_type), name, used_at (text). From table T-1.
@@ -333,6 +335,7 @@ edited_in: SOP project, Builder · step_type: Action, Reading, Hold ·
 limit_status: Given, Needed, Record only, Not applicable · class:
 Critical, Major, Minor · signed_by: Operator, Operator + Supervisor, Operator + QC (84h) ·
 item_status: Available, Soon, Later · tool_type: Tool, Machine ·
+store_kind: Tank part, Floor stock, Not from the store (1.17) ·
 vn_owner: Divyal, Hazrat, Raj, Samrat · defect_section_type:
 Incoming, Fit-up, Weld, Dimension, Leak test, Paint, Insulation, Final ·
 editor: Samrat, Raj, Divyal · role: Editor, Approver, Production Manager,
@@ -697,3 +700,12 @@ do not change; no file of \data changes (the recordings live online only, as the
   "Operator + Supervisor", any other step "Operator"); a floor recording's Sign mark QC gives it (the reader of a draft file keeps it on a Hold).
 - Why: 84e's data step made 9.6 and 12.7 of TANK-01 Rev 02 holds signed by QC, and the floor reads a hold's role from Signed by first; before
   84h the next renumber turned them back to Supervisor. Online: the column is text with no check, so no database step.
+
+## Changes in 1.17 (2026-12-16, Vishal's standing order of 7 Dec 2026 (contract changes approved, logged with their reason); FROM_UI_CHAT_14DEC.md section 2; spec.md NEXT JOB 0t22; spec\example_store_87.md)
+- What: materials gains store_kind (Tank part = counted for one tank, given section by section; Floor stock = kept on the floor, topped up in
+  bulk, booked at the end from the BOM; Not from the store = scrap or water) and issue_section (the section a tank part is given for).
+  Both optional; empty = not marked yet (the Builder's form shows the guess of section 2, engine matGuess).
+- Why: the store gives parts section by section (Vishal 14 Dec 2026: "things are issued in parts"); the store's request one section ahead and
+  the phone's "waiting for the store" (the store part 2) read these two fields.
+- The fields are added at the end of the table. 1.3 to 1.16 files read as 1.17 (the new fields empty). Every write says 1.17.
+- Online: the step 20261216010000_sop_store_87 adds the two columns and sets sop_meta 1.17; the page of build 87 goes with it.

@@ -15,6 +15,7 @@ const SETS = {
   ppe_icon: ['goggles', 'gloves', 'shoes', 'sleeves', 'chain', 'mask', 'ear', 'fire', 'general'],   // 1.15 (build 84b): the phone's picture of a safety item
   hazard: ['goggles', 'fire', 'fumes', 'cylinder', 'lifting', 'wet', 'warning'],   // 1.15: the hazard icons of a step's warning
   tool_type: ['Tool', 'Machine'],
+  store_kind: ['Tank part', 'Floor stock', 'Not from the store'],   // 1.17 (build 87): how a material comes from the store (FROM_UI_CHAT_14DEC section 2)
   vn_owner: ['Divyal', 'Hazrat', 'Raj', 'Samrat'],
   defect_section_type: ['Incoming', 'Fit-up', 'Weld', 'Dimension',
     'Leak test', 'Paint', 'Insulation', 'Final', 'Set-up'],   // 1.14 (build 83): Set-up (SET-OUT, a machine setting out of range)

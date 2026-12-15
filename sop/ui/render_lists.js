@@ -61,7 +61,7 @@ const RENDER_LISTS = (function () {
   }
 
   /* rowForm(table, row): row null = a new row; next = its number (shown) */
-  function rowForm(table, row, next, preset) {
+  function rowForm(table, row, next, preset, guess) {
     const spec = L().LISTS[table], defs = TYPES.tables[table].fields;
     /* build 76b (spec/example_forms_76b.md part 4): the title says what it is, with its number ("Material M-3", "New material M-4"); the
        number is not typed, so it has no row */
@@ -69,7 +69,9 @@ const RENDER_LISTS = (function () {
     const pre = { safety_items: 'P-', materials: 'M-', tools: 'T-', worked_examples: '' }[table];
     const noText = x => (x === null || x === undefined || x === '' ? '' : ' ' + (pre && String(x).indexOf(pre) !== 0 ? pre : '') + x);
     const title = row ? word.charAt(0).toUpperCase() + word.slice(1) + (table === 'glossary' ? ' ' + row.term : (table === 'defects' ? ' ' + row.code + ' ' + row.name : noText(row[spec.id]))) : 'New ' + word + (spec.id === 'gauge_id' || table === 'glossary' ? '' : noText(next));
-    let h = '<div class="card edit-card row-form" id="row-form" data-table="' + esc(table) + '"><h3>' + esc(title) + '</h3><form id="rw-form" onsubmit="return false">';
+    let h = '<div class="card edit-card row-form" id="row-form" data-table="' + esc(table) + '"><h3>' + esc(title) + '</h3>' +
+      /* build 87 (FROM_UI_CHAT_14DEC section 2): a material with no store mark shows the guess, filled in */
+      (guess ? '<p class="note guess-line">From the store and Given for section: a guess: check it, then Save.</p>' : '') + '<form id="rw-form" onsubmit="return false">';
     for (const n of spec.typed) {
       const d = defs.find(f => f.name === n);
       if (n === 'gauge_id' && row) { continue; }
