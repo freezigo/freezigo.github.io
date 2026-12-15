@@ -189,6 +189,14 @@ const ENGINE_TEXT = (function () {
     const cut = t.slice(0, 90), sp = t.charAt(90) === ' ' ? 90 : cut.lastIndexOf(' ');
     return (sp > 40 ? cut.slice(0, sp) : cut).replace(/[\s,;:.]+$/, '') + '…';
   }
+  /* revWorkbook(rows) → { before, own } (build 85c, CHECKS_BY_UI_CHAT_15DEC item 5): the revision history rows of one SOP in rh_id order, split
+     at the SOP's first "Rev 00" row: before = the rows ahead of it (the draft workbook's count Rev 1 to Rev 7, written before Divyal's Rev 00),
+     own = it and every row after; no "Rev 00" row: nothing before. The Revisions tab folds before; the floor copy prints only own. */
+  function revWorkbook(rows) {
+    const list = (rows || []).slice().sort((a, b) => Number(a.rh_id) - Number(b.rh_id));
+    const at = list.findIndex(r => String(r.rev || '').trim() === 'Rev 00');
+    return at <= 0 ? { before: [], own: list } : { before: list.slice(0, at), own: list.slice(at) };
+  }
   /* historyGroups(rows) → the History tab's lines, rows newest first (build 85b, item 13): 10 or more rows in a row with the same Who, Reason,
      minute, table and field (the rows of one data step; a Builder action that changes several fields stays rows) fold into { kind: 'fold', n, at, who, reason, rows } (at = the newest); every
      other row is { kind: 'row', row } */
@@ -205,7 +213,7 @@ const ENGINE_TEXT = (function () {
     return out;
   }
 
-  return { shortReason, historyGroups, parts, partLabel, joinParts, firstPart, stepNoParts, compareStepNo, targetText, result, pictureRefs, defectCodes, sopName, empty, stepImages, guDraft, guChecked,
+  return { shortReason, historyGroups, revWorkbook, parts, partLabel, joinParts, firstPart, stepNoParts, compareStepNo, targetText, result, pictureRefs, defectCodes, sopName, empty, stepImages, guDraft, guChecked,
     floorRemark, floorReadRemark };
 })();
 if (typeof module !== 'undefined') module.exports = ENGINE_TEXT;

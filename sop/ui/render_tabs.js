@@ -423,9 +423,16 @@ const RENDER_TABS = (function () {
     return '<h2>Routing <span class="muted">rows that name ' + (view.copy ? 'the good version ' + esc(view.copy.of) + ' (a copy has no routing of its own)' : 'this SOP') + '</span></h2>' +
       grid([['No.', 'no'], ['From', 'from_id'], ['To', 'to_id'], ['Qty', 'qty'], ['Serial consumed', 'serial_consumed'], ['Note', 'note']], view.routing, function (r, f) { return f === 'serial_consumed' ? yn(r.serial_consumed) : lines(r[f]); });
   }
+  function revGrid(rows) {
+    return grid([['No.', 'rh_id'], ['Rev', 'rev'], ['Date', 'date'], ['What changed', 'what_changed'], ['Changed by', 'changed_by'], ['Approved by', 'approved_by']], rows);
+  }
   function revisionsTab(view) {
+    const split = ENGINE_TEXT.revWorkbook(view.revision_history);
     return '<h2>Revision history <span class="muted">the human log' + (view.copy ? ' of the main SOP ' + esc(view.copy.of) + '; its next revision adds the next row' : '') + '</span></h2>' +
-      grid([['No.', 'rh_id'], ['Rev', 'rev'], ['Date', 'date'], ['What changed', 'what_changed'], ['Changed by', 'changed_by'], ['Approved by', 'approved_by']], view.revision_history);
+      revGrid(split.own) +
+      /* build 85c (CHECKS_BY_UI_CHAT_15DEC item 5): the draft workbook's rows (Rev 1 to Rev 7, before Rev 00) folded, closed */
+      (split.before.length ? '<details class="rh-before"><summary>Before Rev 00: the draft workbook (' + split.before.length + ' row' + (split.before.length === 1 ? '' : 's') + ')</summary>' +
+        revGrid(split.before) + '</details>' : '');
   }
   /* build 74 (spec/example_say_once_74.md part 5): History in words; newest 20, "+ n more"; "+ details" for the raw columns */
   const HIST_THING = {

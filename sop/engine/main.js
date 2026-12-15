@@ -781,7 +781,8 @@ const ENGINE = (function () {
       about: AB.aboutFilled(sop, rev, sections, steps),
       /* build 39: a copy prints for review only (the band on top), with the revision history of its good version */
       copy: copy, copy_band: copy ? 'COPY "' + copy.name + '" of ' + copy.of + ': for review only, never for the floor.' : null,
-      revision_history: SEL.rowsOf(t, 'revision_history', copy ? copy.of : sop.sop_id),
+      /* build 85c (CHECKS_BY_UI_CHAT_15DEC item 5): the draft workbook's rows before Rev 00 stay off the floor copy */
+      revision_history: T.revWorkbook(SEL.rowsOf(t, 'revision_history', copy ? copy.of : sop.sop_id)).own,
       safety_items: forRev('safety_items'), materials: forRev('materials'), tools: forRev('tools'), pictures: pictures,
       sections: sections.map(sec => Object.assign({}, sec, { live_fields: lv.sections[String(sec.section)] || [], steps: SEL.stepsInSection(steps, sec.section).map(s => FL.floorStep(s, pictures, lv.steps[s.key] || [])) })),
       record_sheet: L.recordSheetRows(steps, sections)
