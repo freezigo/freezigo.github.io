@@ -69,6 +69,12 @@ const ENGINE_LINKS = (function () {
   function note(step, target) {
     return step.limit_status === 'Record only' ? 'record only' : (step.limit_status === 'Needed' ? 'limit needed' : target);
   }
+  /* build 85 (CHECKS_BY_UI_CHAT_15DEC item 1): the second sign of a Hold follows its Signed by (84e's 9.6 and 12.7: QC) */
+  function signRole(step) { return /\bQC\b/.test(String(step.signed_by || '')) ? 'QC' : 'Supervisor'; }
+  function rowSignedBy(items) {
+    const roles = ['Supervisor', 'QC'].filter(r => items.some(i => i.kind === 'hold' && i.role === r));
+    return ['Operator'].concat(roles).join(' + ');
+  }
   function recordItem(step) {
     const target = T.targetText(step);
     const name = T.firstPart(step.action);
@@ -80,7 +86,7 @@ const ENGINE_LINKS = (function () {
     if (T.empty(step.hold) || step.hold === 'N') { fail('recordSheetRows', 'hold step ' + step.step_no + ' has no hold label'); }
     const reading = T.empty(step.unit) ? '' : ' ______ ' + step.unit + ' (' + note(step, target) + '),';
     return { step_no: step.step_no, key: step.key, kind: 'hold', hold: step.hold, unit: T.empty(step.unit) ? null : step.unit, target: target,
-      label: 'HOLD ' + step.hold + ' ' + name + ':' + reading + ' Operator sign ______ Supervisor sign ______' };
+      role: signRole(step), label: 'HOLD ' + step.hold + ' ' + name + ':' + reading + ' Operator sign ______ ' + signRole(step) + ' sign ______' };
   }
   function recordSheetRows(steps, sections) {
     const rows = [];
@@ -91,7 +97,7 @@ const ENGINE_LINKS = (function () {
         (s.step_type === 'Reading' || s.step_type === 'Hold')).map(recordItem);
       if (!items.length) { continue; }
       rows.push({ section: sec.section, name: sec.name, step_nos: items.map(i => i.step_no),
-        signed_by: items.some(i => i.kind === 'hold') ? 'Operator + Supervisor' : 'Operator', items: items });
+        signed_by: rowSignedBy(items), items: items.map(i => { const x = Object.assign({}, i); delete x.role; return x; }) });
     }
     const orphan = ordered.find(s => (s.step_type === 'Reading' || s.step_type === 'Hold') && !secs.some(x => x.sop_id === s.sop_id && x.rev === s.rev && x.section === s.section));
     if (orphan) { fail('recordSheetRows', 'step ' + orphan.step_no + ' is in section ' + orphan.section + ', which has no sections row'); }

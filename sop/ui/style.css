@@ -777,3 +777,6 @@ form.lv-short .f[data-level="2"], form.lv-short:not(.is-reading) .f[data-level="
 .floor-line { margin: 2px 0 6px; font-size: 13px; }
 .floor-lbl { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-right: 4px; }
 .floor-words { font-style: italic; }
+/* build 85 (CHECKS_BY_UI_CHAT_15DEC item 9): the passed lines behind one line "n passed" */
+.rel-passed summary { cursor: pointer; color: var(--muted, #8a8f98); padding: 3px 0; }
+.rel-passed .rel-passed-list { margin: 2px 0 4px 14px; }

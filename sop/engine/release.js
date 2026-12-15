@@ -56,7 +56,9 @@ const ENGINE_RELEASE = (function () {
       for (const f of READ_FIELDS) { if (!empty(s[f]) && String(s[f]).indexOf('[VALUE NEEDED') >= 0) { vn.push(s.step_no + ' ' + f); } }
       if (reads && s.limit_status === 'Needed') { vn.push(s.step_no + ' limit'); }
     }
-    items.push(item(3, vn.length === 0, vn.length ? vn.length + ' open' : 'No [VALUE NEEDED] in a hold, reading or warning step', vn));
+    /* build 85 (CHECKS_BY_UI_CHAT_15DEC item 2; Vishal 2 Dec, 11 Dec and 15 Dec 2026 02:56 IST): no value blocks a release: item 3 is
+       still checked and listed (amber, to check), never counted and never asked to be accepted. The skill text goes to Samrat later. */
+    items.push(Object.assign(item(3, vn.length === 0, vn.length ? vn.length + ' open' : 'No [VALUE NEEDED] in a hold, reading or warning step', vn), { blocks: false }));
 
     // 4 every check has an If fail
     const withCheck = steps.filter(s => !empty(s.check));
@@ -103,7 +105,7 @@ const ENGINE_RELEASE = (function () {
     if (last.length === 2 && last.every(v => v.questions_asked === 0)) { items.push(item(8, true, 'Walked twice with 0 questions: ' + last[0].date + ', ' + last[1].date)); }
     else { items.push(item(8, false, 'No Validation_Log row for ' + rev + ' with 0 questions, twice in a row')); }
 
-    const failCount = items.filter(i => !i.pass).length;
+    const failCount = items.filter(i => !i.pass && i.blocks !== false).length;
     return { released: failCount === 0, fail_count: failCount, items: items };
   }
 
@@ -167,7 +169,7 @@ const ENGINE_RELEASE = (function () {
     const lines = [];
     for (const no of FIX_ORDER) {
       const it = check.items.find(i => i.no === no);
-      const ln = { item: no, state: it.pass ? 'green' : 'red', words: it.detail, steps: [], parts: [], who: [], accepted: acc.indexOf(no) >= 0 };
+      const ln = { item: no, state: it.pass ? 'green' : (it.blocks === false ? 'amber' : 'red'), words: it.detail, steps: [], parts: [], who: [], accepted: acc.indexOf(no) >= 0 };
       if (no === 7 && it.pass) { ln.words = 'Record sheet rows for sections ' + it.details.join(', '); }
       if (!it.pass) {
         if (no === 3) {
@@ -189,7 +191,7 @@ const ENGINE_RELEASE = (function () {
           const blocked = {};
           for (const s of steps) { if ((byKey[s.key] || []).some(id => blockers.some(b => b.vn_id === id))) { blocked[s.key] = true; } }
           const n = blockers.length + it.details.filter(d => { const s = byNo[firstNo(d)]; return !s || !blocked[s.key]; }).length;
-          ln.words = n === 1 ? '1 value blocks release' : n + ' values block release';
+          ln.words = n === 1 ? '1 value to check' : n + ' values to check';   /* build 85: amber, never blocks (item 2 of the 15 Dec check) */
           const keys = {};
           for (const x of ln.steps) { keys[x.key] = true; }
           for (const k in blocked) { keys[k] = true; }
@@ -391,11 +393,11 @@ const ENGINE_RELEASE = (function () {
     if (current.status === 'Released') { fail('releaseRevision', sop.sop_id + ' ' + current.rev + ' is already Released'); }
     const acc = Array.isArray(accepted) ? accepted : [];
     if (!check.released && !acc.length) {
-      const nos = (check.items || []).filter(i => !i.pass).map(i => i.no);
+      const nos = (check.items || []).filter(i => !i.pass && i.blocks !== false).map(i => i.no);
       return { refusals: [{ field: 'form', message: 'Not released: ' + check.fail_count + ' of 8 items fail' + (nos.length ? ' (' + nos.join(', ') + ')' : '') +
         '. Tick Accept on each and type a reason, or make them pass.' }] };
     }
-    const failing = (check.items || []).filter(i => !i.pass);
+    const failing = (check.items || []).filter(i => !i.pass && i.blocks !== false);   /* build 85: item 3 never blocks */
     const refusals = [], taken = [];
     for (const it of failing) {
       const a = acc.find(x => Number(x.no) === it.no);

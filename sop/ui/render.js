@@ -7,9 +7,10 @@ const RENDER = (function () {
     if (v === null || v === undefined) { return ''; }
     return String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
-  function show(v) { return (v === null || v === undefined || v === '') ? '<span class="empty">(empty)</span>' : esc(v); }
+  /* build 85 (CHECKS_BY_UI_CHAT_15DEC item 8): an empty cell is blank */
+  function show(v) { return (v === null || v === undefined || v === '') ? '' : esc(v); }
   function lines(v) { return show(v).replace(/\n/g, '<br>'); }
-  function list(v) { return Array.isArray(v) ? (v.length ? esc(v.join(', ')) : '<span class="empty">(empty)</span>') : show(v); }
+  function list(v) { return Array.isArray(v) ? (v.length ? esc(v.join(', ')) : '') : show(v); }
   function yn(v) { return v === true ? 'Y' : (v === false ? 'N' : show(v)); }
   /* plusWords(text, open): the words of a "+" button open ("− details", "1 copy ▾") or closed ("+ details", "1 copy ▸") (build 71) */
   function plusWords(text, open) {

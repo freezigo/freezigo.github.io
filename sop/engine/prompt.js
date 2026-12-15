@@ -9,7 +9,7 @@ const ENGINE_PROMPT = (function () {
 const TYPES_ = (typeof TYPES !== 'undefined') ? TYPES : require('../schema/types.js');
 const SETS_ = (typeof SETS !== 'undefined') ? SETS : require('../schema/sets.js');
 const DR = (typeof ENGINE_DRAFT !== 'undefined') ? ENGINE_DRAFT : require('./draft.js');
-const PROMPT_NAME = 'Freezigo SOP draft prompt v7';
+const PROMPT_NAME = 'Freezigo SOP draft prompt v8';   /* build 85: v8, part 1a (FROM_UI_CHAT_15DEC 3 f) */
 const FILE_NAME = PROMPT_NAME + '.md';
 const EXAMPLE_SOP = 'BMC-L1-TANK-01';
 const EXAMPLE_BY = 'AI chat for Divyal Patel';
@@ -158,6 +158,10 @@ Turn the attached source of one Freezigo manufacturing SOP (PDFs, Word files, a 
 2. \`<SOP ID> draft.pdf\`: the same content in the floor copy layout of part 8, for people to read.
 
 Make the data file first, then the PDF from the data file, so both say the same. Make no other files.
+
+## 1a. An SOP recorded on the floor
+
+When the attached file is the draft file of an SOP recorded on the floor (its steps' Remark starts "From the floor"), the steps are what one worker did on one day, with his words and photos. Fill only the empty fields. Never change the Action or the floor words (the Remark "From the floor: ..."). Never give a number: a value nobody gave stays [VALUE NEEDED: Divyal] with its Values Needed row. The fields to fill are the Check, the If fail, the Why and the missing Gujarati and Hindi lines; end each text you write with "(draft)". Keep the skill's rules (Action verb first, 7 words or fewer; a Check you can measure; If fail one action). Give back the whole file with the same SOP ID, so the SOP Builder shows each filled field as a difference.
 
 ## 2. Ask first
 

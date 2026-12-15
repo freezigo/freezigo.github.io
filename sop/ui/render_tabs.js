@@ -45,18 +45,16 @@ const RENDER_TABS = (function () {
         (own.length ? ' ' + (own.length === 1 ? 'One row came' : own.length + ' rows came') + ' with this copy\'s draft file (marked "this copy\'s"): ' + (own.length === 1 ? 'it goes' : 'they go') +
           ' to ' + esc(view.copy.of) + ' with the copy\'s Send, and with Delete this copy ' + (own.length === 1 ? 'it goes' : 'they go') + ' too.' : '') + '</p>';
     }
-    /* build 74b: "blocks release" = the open rows with Blocks = Y (the door of the To release list's value line) */
-    const st = f.state === 'all' || f.state === 'given' || f.state === 'blocks' ? f.state : 'open';
+    /* build 85 (CHECKS_BY_UI_CHAT_15DEC item 2): no value blocks a release: no "blocks release" filter and no tag */
+    const st = f.state === 'all' || f.state === 'given' ? f.state : 'open';
     h += '<p class="vn-filters"><label>Show <select id="vn-state"><option value="all"' + (st === 'all' ? ' selected' : '') + '>all</option>' +
       '<option value="open"' + (st === 'open' ? ' selected' : '') + '>open</option>' +
-      '<option value="blocks"' + (st === 'blocks' ? ' selected' : '') + '>blocks release</option>' +
       '<option value="given"' + (st === 'given' ? ' selected' : '') + '>given</option></select></label> ' +
       '<label>Section <input id="vn-section" size="4" placeholder="all" value="' + esc(f.section || '') + '"></label> ' +
       '<label title="The rows whose Owner is ' + esc(me || 'the name at the top') + '"><input type="checkbox" id="vn-mine"' + (f.mine ? ' checked' : '') + '> Only mine</label></p>';
     const rows = view.vn.rows.filter(function (v) {
       if (st === 'given' && v.state !== 'given') { return false; }
       if (st === 'open' && v.state !== 'open') { return false; }
-      if (st === 'blocks' && (v.state !== 'open' || !v.blocks_release)) { return false; }
       if (f.section && v.links.sections.indexOf(Number(f.section)) < 0) { return false; }
       if (f.mine && String(v.owner || '').toLowerCase() !== String(me || '').toLowerCase()) { return false; }
       return true;
@@ -66,11 +64,10 @@ const RENDER_TABS = (function () {
     h += '<table class="grid vn-grid"><tr>' + heads.map(x => '<th>' + esc(x) + '</th>').join('') + '</tr>';
     if (!rows.length) { h += '<tr><td colspan="' + heads.length + '" class="empty">(no rows)</td></tr>'; }
     for (const v of rows) {
-      const cls = v.state === 'given' ? 'given' : (v.blocks_release ? 'blocks' : 'amber');
+      const cls = v.state === 'given' ? 'given' : 'amber';
       const can = !view.copy;
       h += '<tr class="vn-row ' + cls + (can ? ' can-give' : '') + '" data-vn="' + esc(v.vn_id) + '"' + (can ? ' tabindex="0" title="' + (v.state === 'open' ? 'Click to give the value' : 'Click to change the value') + '"' : '') + '>' +
         '<td>' + esc(v.no) + '</td><td>' + stepCell(v, nos) + '</td><td>' + folded(v.value_needed) +
-        (v.state === 'open' && v.blocks_release && st !== 'blocks' ? ' <span class="tag blocks">blocks release</span>' : '')   /* build 76: not when the filter says it */ +
         /* build 76c (spec/example_words_76c.md part 2, H3): an open row that asks an older row's ask; Merge is a person's decision, on the main SOP */
         (v.state === 'open' && view.vn_same && view.vn_same[v.vn_id] ? '<br><span class="same-as muted" data-same="' + esc(view.vn_same[v.vn_id]) + '">Same as ' + esc(view.vn_same[v.vn_id]) +
           (can ? ' · <button class="btn-vn-merge" data-keep="' + esc(view.vn_same[v.vn_id]) + '" data-drop="' + esc(v.vn_id) + '" title="Take ' + esc(v.vn_id) + ' out: ' + esc(view.vn_same[v.vn_id]) + ' asks the same">Merge</button><span class="refusal" data-for="form"></span>' : '') + '</span>' : '') + (view.copy && own.indexOf(v.vn_id) >= 0 ? ' <span class="tag">this copy\'s</span>' : '') + '</td>' +
@@ -152,11 +149,11 @@ const RENDER_TABS = (function () {
   }
   /* picturesTab(view, urls): urls = { file: object URL } from the store, or {} when not in a folder */
   function picturesTab(view, urls) {
-    let h = '<h2>Pictures <span class="muted">drawn from CAD; photos are files under source\\Photos named by key</span></h2>';
+    let h = '<h2>Pictures</h2>';   /* build 85 (item 12): no PC folder words */
     if (!view.pictures.length) { return h + '<p class="empty">(no pictures)</p>'; }
     for (const p of view.pictures) {
       const u = urls && urls[p.file];
-      h += '<div class="card"><b>' + esc(p.picture_id) + '</b> ' + esc(p.caption) + ' <span class="muted">' + esc(p.file) + ((p.on_steps || []).length ? ' · on step' + (p.on_steps.length > 1 ? 's ' : ' ') + esc(p.on_steps.join(', ')) : '') + '</span>' +
+      h += '<div class="card"><b>' + esc(p.picture_id) + '</b> ' + esc(p.caption) + ' <span class="muted">' + ((p.on_steps || []).length ? 'on step' + (p.on_steps.length > 1 ? 's ' : ' ') + esc(p.on_steps.join(', ')) : 'on no step') + '</span>' +
         (u ? '<br><img class="picture" src="' + esc(u) + '" alt="' + esc(p.picture_id) + '">' : '<br><span class="empty">(image shown when the SOP App folder is open)</span>') + '</div>';
     }
     return h;
@@ -182,7 +179,7 @@ const RENDER_TABS = (function () {
   /* build 74b (spec/example_to_release_74b.md): the To release list. relList(view, o): one line per release item in fix order
      (ENGINE_RELEASE.releaseLines), the person who must act, each line a link to its item; o = { acceptOpen, kept, canAccept, signs,
      walks, locked }. A passing line stays, green and struck through; the Gujarati line is amber and never blocks */
-  const REL_GO = { 3: 'vn-blocks', 5: 'safety', 7: 'floor', gu: 'gu', 'gu-draft': 'gu-draft' };   /* build 75: the drafts' line opens the first draft */
+  const REL_GO = { 3: 'vn-open', 5: 'safety', 7: 'floor', gu: 'gu', 'gu-draft': 'gu-draft' };   /* build 75: the drafts' line opens the first draft */
   function relLine(ln, o) {
     const go = REL_GO[ln.item];
     if (ln.state === 'green') {
@@ -202,7 +199,7 @@ const RENDER_TABS = (function () {
     const who = ln.who.length ? ' · <span class="rel-who">' + esc(ln.who.join(' or ')) + '</span>' : '';
     const acc = ln.accepted ? ' <span class="tag acc">accepted for the floor trial</span>' : '';
     let box = '';
-    if (o.acceptOpen && !gu) {
+    if (o.acceptOpen && !gu && ln.state === 'red') {   /* build 85: an amber line (values, Gujarati) is never accepted */
       const k = (o.kept || {})[ln.item] || {};
       box = '<div class="acc-box"><label class="radio"><input type="checkbox" class="acc-tick" id="acc-tick-' + esc(ln.item) + '" data-no="' + esc(ln.item) + '"' + (k.on ? ' checked' : '') + '> Accept for the floor trial</label> ' +
         '<span class="muted">reason</span> <input class="acc-reason" id="acc-reason-' + esc(ln.item) + '" data-no="' + esc(ln.item) + '" size="44" value="' + esc(k.reason || '') + '"></div>';
@@ -210,7 +207,16 @@ const RENDER_TABS = (function () {
     return '<li class="rel-line ' + esc(ln.state) + '" data-item="' + esc(ln.item) + '"><span class="rel-dot"></span>' + words + steps + count + parts + who + acc + plist + box +
       (o.signs && o.signs[ln.item] ? o.signs[ln.item] : '') + (ln.item === 8 && o.walks ? o.walks : '') + '</li>';
   }
-  function relList(lines, o) { return '<ul class="rel-list" id="rel-list">' + lines.map(ln => relLine(ln, o)).join('') + '</ul>'; }
+  /* build 85 (CHECKS_BY_UI_CHAT_15DEC item 9): the passed checks fold into one line "n passed" at the end, a door to them; the sign-offs
+     (Checked by, Approved by) and the Floor trial stay in their place when green: they carry the sign and the walks */
+  const SIGN_ITEMS = [1, 2, 8];
+  function relList(lines, o) {
+    const fold = ln => ln.state === 'green' && SIGN_ITEMS.indexOf(ln.item) < 0;
+    const open = lines.filter(ln => !fold(ln)), passed = lines.filter(fold);
+    return '<ul class="rel-list" id="rel-list">' + open.map(ln => relLine(ln, o)).join('') +
+      (passed.length ? '<li class="rel-passed" id="rel-passed"><details><summary>' + passed.length + ' passed</summary><ul class="rel-list rel-passed-list">' +
+        passed.map(ln => relLine(ln, o)).join('') + '</ul></details></li>' : '') + '</ul>';
+  }
   /* relGrey(lines, kept): Release stays grey until every red line is ticked Accept with a reason (the release rule; the engine decides) */
   function relGrey(lines, kept) {
     return lines.some(ln => ln.state === 'red' && !(kept && kept[ln.item] && kept[ln.item].on && String(kept[ln.item].reason || '').trim()));
@@ -219,7 +225,7 @@ const RENDER_TABS = (function () {
   function relWords(view, open) {
     const items = view.release.check.items.map(it => '<li>' + esc(it.no) + ' ' + esc(it.name) + '</li>').join('');
     return '<p class="rel-more"><button class="plus" id="btn-rel-details" aria-expanded="' + (open ? 'true' : 'false') + '">' + (open ? '− details' : '+ details') + '</button></p>' +
-      '<div class="rel-words"' + (open ? '' : ' hidden') + '><p>Release needs every line green, or ticked Accept with a reason for a floor trial. The earlier Released revision becomes Superseded. ' +
+      '<div class="rel-words"' + (open ? '' : ' hidden') + '><p>Release needs every red line green, or ticked Accept with a reason for a floor trial. An amber line (a value or a Gujarati line to check) never stops the release. The earlier Released revision becomes Superseded. ' +
       'A missing Gujarati line never stops the release: the floor copy shows the English line.</p><p class="muted">The release check of the skill:</p><ol class="rel-items">' + items + '</ol></div>';
   }
   /* signBox(view, role): the sign on the Checked by (role checked) or Approved by line: on the PC the name list, the date and the button;

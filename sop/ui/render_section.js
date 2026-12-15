@@ -17,7 +17,7 @@ const RENDER_SECTION = (function () {
     return '<div class="gu draft"' + a + '>' + lines(text) + (key ? ' <button class="btn-gu-check" data-key="' + esc(key) + '" title="Read it, fix it if needed, then click: (draft) comes off">Gujarati checked</button>' : '') + '</div>';
   }
   function vnLabel(vn) {
-    return 'No. ' + esc(vn.no) + ' (' + (vn.state === 'open' ? 'open' + (vn.blocks_release ? ', blocks release' : '') : 'given') + ')';
+    return 'No. ' + esc(vn.no) + ' (' + (vn.state === 'open' ? 'open' : 'given') + ')';
   }
 
   /* build 74 (spec/example_say_once_74.md part 2.2): an empty Est min, Skilled or Helper says "needed" in red */
@@ -85,7 +85,7 @@ const RENDER_SECTION = (function () {
     return (ic.length ? RENDER_ICONS.icons(ic) : '') + (st.step_type === 'Hold' && st.hold && st.hold !== 'N' ? ' <span class="hold" title="' + esc(holdWords(st.hold)) + '">' + esc(st.hold) + '</span>' : '') +
       (st.warning ? ' <span class="warn-mark" title="' + esc('Warning: ' + st.warning) + '">⚠</span>' : '');
   }
-  const DOT_WORD = { red: 'Stops the release', amber: 'A value needed is open', green: 'Nothing open' };
+  const DOT_WORD = { red: 'Stops the release', amber: 'A value to check (never stops the release)', green: 'Nothing open' };
   function dotTitle(st) { return st.dot === 'green' ? DOT_WORD.green : DOT_WORD[st.dot] + ': ' + (st.dot_why || []).join(' · '); }
 
   /* sectionView(v, vnById, openKey): v = ENGINE.sectionView(...); vnById = Values Needed rows by vn_id (for the labels); openKey = the
@@ -98,16 +98,21 @@ const RENDER_SECTION = (function () {
     const guDrafts = v.steps.filter(st => ENGINE_TEXT.guDraft(st.action_gu)).length + (ENGINE_TEXT.guDraft(s.name_gu) ? 1 : 0);
     const unread = v.steps.filter(st => { const x = ENGINE_TEXT.floorRemark(st.remark); return x.floor && !x.read; }).length;   /* 84h */
     let h = sectionCard(s, locked, { open: f.secOpen, more: f.secMore, gu: guDrafts, floor: unread });
-    h += '<table class="grid steps"><tr><th></th><th></th><th>Step</th><th>Action</th><th></th><th>Target</th><th></th></tr>';
+    /* build 85 (CHECKS_BY_UI_CHAT_15DEC item 16): no column that stays empty: the tick and the move columns only where a person can edit,
+       Target only in a section with a target */
+    const tgt = st => (st.limit_status && st.limit_status !== 'Not applicable' ? esc(st.target) : '');
+    const hasTarget = v.steps.some(st => tgt(st) !== '');
+    const cols = 4 + (locked ? 0 : 2) + (hasTarget ? 1 : 0);
+    h += '<table class="grid steps"><tr>' + (locked ? '' : '<th></th>') + '<th></th><th>Step</th><th>Action</th><th></th>' + (hasTarget ? '<th>Target</th>' : '') + (locked ? '' : '<th></th>') + '</tr>';
     for (const st of v.steps) {
       const open = openKey === st.key, k = esc(st.key);
-      const target = st.limit_status && st.limit_status !== 'Not applicable' ? esc(st.target) : '';
-      h += '<tr class="step-row' + (open ? ' open' : '') + '" data-key="' + k + '"><td class="c-tick">' + (locked ? '' : '<input type="checkbox" class="club-tick" data-key="' + k + '">') + '</td>' +
+      const target = tgt(st);
+      h += '<tr class="step-row' + (open ? ' open' : '') + '" data-key="' + k + '">' + (locked ? '' : '<td class="c-tick"><input type="checkbox" class="club-tick" data-key="' + k + '"></td>') +
         '<td class="c-dot"><span class="dot ' + esc(st.dot || 'green') + '" title="' + esc(dotTitle(st)) + '"></span></td>' +
         '<td class="c-step">' + esc(st.step_no) + '</td><td class="c-action">' + floorRow(st) + lines(st.action) + floorTag(st) + gu(st.action_gu) + '</td>' +
-        '<td class="c-marks">' + marks(st) + '</td><td class="c-target">' + target + '</td><td class="move">' + (locked ? '' :
-        '<button class="btn-move" data-key="' + k + '" data-dir="up" title="Move up">▲</button><button class="btn-move" data-key="' + k + '" data-dir="down" title="Move down">▼</button>') + '</td></tr>';
-      if (open) { h += '<tr class="card-row" data-key="' + k + '"><td colspan="7">' + stepCard(st, vnById, locked, { more: f.cardMore, ask: f.ask, live: f.live }) + '</td></tr>'; }
+        '<td class="c-marks">' + marks(st) + '</td>' + (hasTarget ? '<td class="c-target">' + target + '</td>' : '') + (locked ? '' : '<td class="move">' +
+        '<button class="btn-move" data-key="' + k + '" data-dir="up" title="Move up">▲</button><button class="btn-move" data-key="' + k + '" data-dir="down" title="Move down">▼</button></td>') + '</tr>';
+      if (open) { h += '<tr class="card-row" data-key="' + k + '"><td colspan="' + cols + '">' + stepCard(st, vnById, locked, { more: f.cardMore, ask: f.ask, live: f.live }) + '</td></tr>'; }
     }
     return h + '</table>' + (locked ? '' : writeBox(s));
   }
@@ -158,7 +163,7 @@ const RENDER_SECTION = (function () {
     /* build 43 (example_pictures.md part 5): the Pictures the step names, with ✕, and Add a picture */
     const pics = (st.images || []).filter(m => m.kind === 'picture').map(m => m.name);
     return '<div class="photo-tools" data-key="' + esc(st.key) + '">' + refs.map(n => '<span class="pref">' + esc(n) + ' <button class="btn-photo-del" data-key="' + esc(st.key) + '" data-file="' + esc(n) +
-      '" title="Take this photo off the step; the file stays in source\\Photos">✕</button></span>').join('') +
+      '" title="Take this photo off the step; the file stays">✕</button></span>').join('') +
       pics.map(n => '<span class="pref">' + esc(n) + ' <button class="btn-pic-del" data-key="' + esc(st.key) + '" data-pic="' + esc(n) +
       '" title="Take this picture off the step; it stays in the SOP (Pictures tab)">✕</button></span>').join('') +
       '<button class="btn-photo-add" data-key="' + esc(st.key) + '" data-kind="OK">Add OK photo</button> <button class="btn-photo-add" data-key="' + esc(st.key) + '" data-kind="BAD">Add BAD photo</button>' +

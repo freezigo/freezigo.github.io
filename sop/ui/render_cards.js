@@ -11,7 +11,7 @@ const RENDER_CARDS = (function () {
   function strip(today, openKind) {
     if (!today || !today.length) { return ''; }
     return '<div class="today" id="today">' + today.map(x => '<button class="today-count' + (x.kind === openKind ? ' open' : '') + '" data-kind="' + esc(x.kind) + '" aria-expanded="' +
-      (x.kind === openKind ? 'true' : 'false') + '">' + esc(x.label) + ' <b>' + esc(x.count) + '</b></button>').join('<span class="today-dot">·</span>') + '</div>' +
+      (x.kind === openKind ? 'true' : 'false') + '">' + esc(x.label) + (x.name ? ': ' + esc(x.name) : '') + ' <b>' + esc(x.count) + '</b></button>').join('<span class="today-dot">·</span>') + '</div>' +
       (openKind ? todayList(today.find(x => x.kind === openKind)) : '');
   }
   function todayList(item) {

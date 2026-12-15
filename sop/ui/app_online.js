@@ -35,12 +35,10 @@ const APP_ONLINE = (function () {
       div.innerHTML = '<p class="switch-line" id="switch-line">' + esc(sw.line) + '</p>' +
         '<button id="btn-admin-tools" class="plus" aria-expanded="' + (toolsOpen ? 'true' : 'false') + '">Admin tools ' + (toolsOpen ? '\u25be' : '\u25b8') + '</button>' +
         '<div id="admin-tools"' + (toolsOpen ? '' : ' hidden') + '>' +
-        '<div class="online-actions"><button id="btn-put-files">Put this PC\'s new files online</button>' +
-        '<button id="btn-save-folder">Save the data online as a SOP App folder</button>' +
-        '<button id="btn-mark-archive">Mark a PC folder as an archive</button>' +
-        '<span class="gap"></span><button id="btn-switch-back" class="danger">Switch back to the PC</button> <span id="switch-confirm"></span></div>' +
-        '<p class="muted">New files: the photos, pictures and chart files of a PC folder that are not online, or differ; nothing online is taken out ' +
-        'and no table changes. Save: into an empty folder; the SOP Builder on a PC can open it. Switch back: everyone is View only online again.</p></div>' +
+        /* build 85 (CHECKS_BY_UI_CHAT_15DEC item 3): only the backup stays; the move's tools of 20 Nov (new files from a PC, an archive mark,
+           Switch back to the PC) are gone from the page (their engine stays) */
+        '<div class="online-actions"><button id="btn-save-folder">Save the data online as a SOP App folder</button> <span id="switch-confirm"></span></div>' +
+        '<p class="muted">Save: into an empty folder, as a backup; the SOP Builder on a PC can open it.</p></div>' +
         '<div id="online-out" class="online-out"></div>';
     }
     root.insertBefore(div, root.firstChild);
@@ -55,10 +53,7 @@ const APP_ONLINE = (function () {
         $('btn-admin-tools').textContent = 'Admin tools ' + (toolsOpen ? '\u25be' : '\u25b8');
         $('btn-admin-tools').setAttribute('aria-expanded', toolsOpen ? 'true' : 'false');
       };
-      $('btn-put-files').onclick = function () { APP.guard('ui putNewFiles', putFiles); };
       $('btn-save-folder').onclick = function () { APP.guard('ui saveAsFolder', saveFolder); };
-      $('btn-mark-archive').onclick = function () { APP.guard('ui markArchive', markArchive); };
-      $('btn-switch-back').onclick = function () { confirmThen('Switch back? Everyone is View only online until the next switch.', 'Yes, switch back', 'ui switchBack', switchBack); };
     }
   }
   /* a question in the card (no browser dialog): yes runs fn */
@@ -115,16 +110,6 @@ const APP_ONLINE = (function () {
     lastSource = null;
     await APP.startOnline();
   }
-  async function putFiles() {
-    const src = await STORE.pickSource();
-    const r = await ONLINE.putNewFiles(src, sayer());
-    let h = r.lines.length ? '<p class="err"><b>Not the same as this PC:</b></p><ul>' + r.lines.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>'
-      : '<p class="ok"><b>Put online: ' + n(r.put.length) + (r.put.length === 1 ? ' file' : ' files') + '; ' + n(r.same) + ' the same as online already.</b></p>';
-    if (r.put.length) { h += '<ul>' + r.put.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>'; }
-    if (r.skipped.length) { h += '<p class="muted">Left on this PC:</p><ul>' + r.skipped.map(x => '<li>' + esc(x.path + ': ' + x.why) + '</li>').join('') + '</ul>'; }
-    last = h;
-    await APP.startOnline();
-  }
   async function saveFolder() {
     const target = await STORE.pickTarget();
     const r = await ONLINE.saveAsFolder(target, sayer(), APP.state.me.name, APP.nowIso());
@@ -132,17 +117,7 @@ const APP_ONLINE = (function () {
       ' files. The SOP Builder on a PC can open this folder (Pick folder).</b></p>';
     $('online-out').innerHTML = last;
   }
-  async function markArchive() {
-    const src = await STORE.pickSource();
-    const f = ENGINE_ONLINE.archiveFile(APP.nowIso(), APP.state.me.name);
-    await src.writeFile(f.path, f.text);
-    last = '<p class="ok"><b>The folder ' + esc(src.name) + ' is an archive now: the SOP Builder on that PC only reads it.</b></p>';
-    $('online-out').innerHTML = last;
-  }
-  async function switchBack() {
-    await ONLINE.switchTo('pc');
-    last = '<p class="ok"><b>Switched back to the PC: everyone is View only online. Edit on a PC in a folder saved from the data online, put it online and switch again.</b></p>';
-    await APP.startOnline();
-  }
+  /* build 85: Put this PC's new files online, Mark a PC folder as an archive and Switch back to the PC left the page (their engine,
+     ONLINE.putNewFiles and ONLINE.switchTo, stays) */
   return { drawCard, report, isAdmin };
 })();

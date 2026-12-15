@@ -599,7 +599,7 @@ const APP = (function () {
   /* relGo(go, section): a link of the To release list (build 74b, spec/example_to_release_74b.md part 2) */
   async function relGo(go, section, key) {
     const sop = state.view.sop;
-    if (go === 'vn-blocks') { state.vnFilter = { state: 'blocks', section: '', mine: false }; return showTab('vn'); }
+    if (go === 'vn-open') { state.vnFilter = { state: 'open', section: '', mine: false }; return showTab('vn'); }   /* build 85: no blocks filter */
     if (go === 'gu') { state.lastSection[sop.sop_id] = Number(section); return showTab('sections'); }
     if (go === 'gu-draft') { return key ? openStepCard(key) : (state.lastSection[sop.sop_id] = Number(section), showTab('sections')); }   /* build 75: the first draft */
     if (go === 'safety' || go === 'floor') { return showTab(go); }

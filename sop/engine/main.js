@@ -48,12 +48,15 @@ const ENGINE = (function () {
   /* build 74 (spec/example_say_once_74.md part 2.3): the dot of a step on the Steps view and its reasons: red when the step stops the
      release (flags = ENGINE_RELEASE.stepFlags, or an open value needed with Blocks = Y), amber when a value needed is open on it, else
      green. vnIds = the Values Needed rows linked to the step; vnById = those rows by vn_id */
+  const VALUE_WHY = /^\[VALUE NEEDED\]|^Limit needed$/;
   function dotOf(step, flags, vnIds, vnById) {
     const why = (flags[step.key] || []).slice();
     const open = (vnIds || []).map(id => vnById[id]).filter(v => v && T.empty(v.value));
-    for (const v of open) { why.push(v.vn_id + (v.blocks_release ? ' blocks release' : ' open')); }
-    const red = (flags[step.key] || []).length > 0 || open.some(v => v.blocks_release);
-    return { dot: red ? 'red' : (open.length ? 'amber' : 'green'), dot_why: why };
+    for (const v of open) { why.push(v.vn_id + ' open'); }
+    /* build 85 (CHECKS_BY_UI_CHAT_15DEC item 2): no value blocks a release: a value reason ([VALUE NEEDED], Limit needed, an open value) is
+       amber; red only for the reasons that still stop the release */
+    const red = (flags[step.key] || []).some(w => !VALUE_WHY.test(w));
+    return { dot: red ? 'red' : (why.length ? 'amber' : 'green'), dot_why: why };
   }
   const byId = rows => { const o = {}; for (const v of rows) { o[v.vn_id] = v; } return o; };
   /* texts of one SOP revision that may name a step number (sections, steps, Values Needed) */

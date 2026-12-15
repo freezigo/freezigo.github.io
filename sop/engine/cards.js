@@ -118,6 +118,8 @@ const ENGINE_CARDS = (function () {
      for me = { name, roles }: values (Values to give: open values whose owner is me), gu (Gujarati lines to check: draft lines of the
      revisions I prepared, not Released), approve (To approve: Checked revisions, for an approver), notes (Notes for me: open notes that
      name me, on a main SOP or my copy); build 77: accept, sent and declined (engine/requests.js todayRequests; now = the time, for Declined) */
+  /* shortId("BMC-L1-COIL-01") → "COIL-01": the SOP ID without its product and level */
+  function shortId(id) { const p = String(id || '').split('-'); return p.length > 2 ? p.slice(2).join('-') : String(id || ''); }
   function todayCounts(tables, me, now) {
     if (!tables || !Array.isArray(tables.sops)) { fail('todayCounts', 'table sops is missing'); }
     const who = first(me && me.name), roles = (me && Array.isArray(me.roles)) ? me.roles : [];
@@ -135,6 +137,9 @@ const ENGINE_CARDS = (function () {
       const d = SEL.stepsOf(t, s.sop_id, s.current_rev).slice().sort((a, b) => a.seq - b.seq).filter(x => T.guDraft(x.action_gu));
       return { sop_id: s.sop_id, title: s.title, count: d.length, tab: 'sections', section: d.length ? d[0].section : null, key: d.length ? d[0].key : null };
     }).filter(l => l && l.count));
+    /* build 85 (CHECKS_BY_UI_CHAT_15DEC item 4): the count is of the SOPs I prepared: the line names them (one SOP: its short ID) */
+    const guItem = out.find(x => x.kind === 'gu');
+    if (guItem) { guItem.name = guItem.lines.length === 1 ? shortId(guItem.lines[0].sop_id) : guItem.lines.length + ' SOPs'; }
     if (roles.indexOf('approve') >= 0) {
       add('approve', 'To approve', mains.filter(s => { const rv = SEL.revisionOf(t, s.sop_id, s.current_rev); return rv && rv.status === 'Checked'; })
         .map(s => ({ sop_id: s.sop_id, title: s.title, count: 1, tab: 'release', section: null, key: null })));
