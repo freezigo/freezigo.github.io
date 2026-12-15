@@ -6,7 +6,8 @@
    Build 79 (S3, spec/example_floor_79.md part 4): the Floor App (/sop/floor/) opens with no network. Its files (and the two it shares:
    config.js, engine/floor_run.js) come from the network first; each answer is kept; with no network the kept copy answers. Nothing else.
    Build 78d (the ERP chat's finding on erp_sop79c): the network is asked with cache 'no-cache', so the browser's own cache (GitHub Pages:
-   max-age=600) never hands a floor page an older config.js or floor_run.js after a deploy; an unchanged file costs a 304. */
+   max-age=600) never hands a floor page an older config.js or floor_run.js after a deploy; an unchanged file costs a 304.
+   Build 88: the SOP Builder's own files are asked the same way (never kept): the page after a deploy is the new one at once. */
 const FLOOR_CACHE = 'sop-floor-v1';
 /* build 82 (spec.md NEXT JOB 0t9): the Floor App installs like an app: its manifest and icons are kept too */
 const FLOOR_FILES = /\/sop\/(floor\/(index\.html|floor\.js|floor\.css|manifest\.webmanifest|icons\/floor-(192|512)\.png)?|config\.js|engine\/floor_run\.js)$/;
@@ -20,9 +21,16 @@ self.addEventListener('fetch', function (e) {
   if (e.request.method !== 'GET' || u.origin !== self.location.origin) { return; }
   const rec = RECORD_FILES.test(u.pathname) && (/\/sop\/record\//.test(u.pathname) || (e.request.referrer && /\/sop\/record\//.test(e.request.referrer)));
   if (!rec) {
-    if (!FLOOR_FILES.test(u.pathname)) { return; }
-    /* config.js and floor_run.js are kept only when a floor page asks for them (the Builder's requests stay as they were) */
-    if (!/\/sop\/floor\//.test(u.pathname) && !(e.request.referrer && /\/sop\/floor\//.test(e.request.referrer))) { return; }
+    /* config.js and floor_run.js are kept only when a floor page asks for them; build 88 (erp_sop87's REPLY finding 1): every other SOP
+       Builder file is asked of the network with cache 'no-cache' and kept nowhere, so an open PC never runs the old page for up to 10
+       minutes after a deploy (GitHub Pages max-age=600; "View only: the database has data layout 1.17 and this page 1.16") */
+    const floorAsk = FLOOR_FILES.test(u.pathname) && (/\/sop\/floor\//.test(u.pathname) || (e.request.referrer && /\/sop\/floor\//.test(e.request.referrer)));
+    if (!floorAsk) {
+      if (!/^\/sop\//.test(u.pathname) || /^\/sop\/(floor|record)\//.test(u.pathname)) { return; }
+      const fresh = e.request.mode === 'navigate' ? new Request(e.request.url, { cache: 'no-cache', credentials: 'same-origin' }) : new Request(e.request, { cache: 'no-cache' });
+      e.respondWith(fetch(fresh).catch(function () { return fetch(e.request); }));
+      return;
+    }
   }
   /* a page load (mode navigate) cannot take new options: it is asked again by its address */
   const ask = e.request.mode === 'navigate' ? new Request(e.request.url, { cache: 'no-cache', credentials: 'same-origin' }) : new Request(e.request, { cache: 'no-cache' });

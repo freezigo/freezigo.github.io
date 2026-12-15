@@ -32,7 +32,7 @@
   const E = ENGINE_FLOOR_RUN;
   const O = CONFIG.online;
   const K = { token: 'fz.floor.token', person: 'fz.floor.person', lang: 'fz.floor.lang', dev: 'fz.floor.device', n: 'fz.floor.n', queue: 'fz.floor.queue',
-    jobs: 'fz.floor.jobs', people: 'fz.floor.people', pics: 'fz.floor.pics', taps: 'fz.floor.taps', ticks: 'fz.floor.ticks', waits: 'fz.floor.waits', heard: 'fz.floor.heard', called: 'fz.floor.called', office: 'fz.floor.office' };
+    jobs: 'fz.floor.jobs', people: 'fz.floor.people', pics: 'fz.floor.pics', taps: 'fz.floor.taps', ticks: 'fz.floor.ticks', waits: 'fz.floor.waits', heard: 'fz.floor.heard', called: 'fz.floor.called', office: 'fz.floor.office', store: 'fz.floor.store' };
   const WORDS = {
     start: { en: 'Start', gu: 'શરૂ કરો', hi: 'शुरू करें' }, finish: { en: 'Finish', gu: 'પૂરું કરો', hi: 'पूरा करें' },
     hold: { en: 'Hold started', gu: 'હોલ્ડ શરૂ', hi: 'होल्ड शुरू' }, serial: { en: 'Serial', gu: 'સીરીયલ', hi: 'सीरियल' },
@@ -42,6 +42,11 @@
     'Machine down': { en: 'Machine down', gu: 'મશીન બંધ', hi: 'मशीन बंद' }, 'Called away': { en: 'Called away', gu: 'બીજે બોલાવ્યા', hi: 'कहीं और बुलाया' },
     next: { en: 'Next job', gu: 'આગળનું કામ', hi: 'अगला काम' },
     newsop: { en: 'New SOP', gu: 'નવી SOP', hi: 'नई SOP' },
+    /* 88 (FROM_UI_CHAT_14DEC 2 and 3): the store; drafts, Divyal checks (guesses doc) */
+    tostore: { en: 'Done, send to the store', gu: 'પૂરું, સ્ટોરમાં મોકલો', hi: 'पूरा, स्टोर में भेजें' }, given: { en: 'Given', gu: 'આપ્યું', hi: 'दिया' },
+    accept: { en: 'Accept', gu: 'લઈ લો', hi: 'ले लें' }, notaccepted: { en: 'Not accepted', gu: 'લીધું નથી', hi: 'नहीं लिया' },
+    damaged: { en: 'Damaged', gu: 'નુકસાન', hi: 'नुकसान' }, incomplete: { en: 'Not complete', gu: 'અધૂરું', hi: 'अधूरा' },
+    storewait: { en: 'Waiting for the store', gu: 'સ્ટોરની રાહ', hi: 'स्टोर का इंतज़ार' }, finished: { en: 'Finished', gu: 'પૂરું થયું', hi: 'पूरा हुआ' },
     /* 86 (8 a, c): the office sign-in and the switch; drafts, Divyal checks (guesses doc) */
     office: { en: 'Office sign-in', gu: 'ઓફિસ સાઇન-ઇન', hi: 'ऑफ़िस साइन-इन' }, signin: { en: 'Sign in', gu: 'સાઇન ઇન', hi: 'साइन इन' },
     email: { en: 'Email', gu: 'ઇમેઇલ', hi: 'ईमेल' }, password: { en: 'Password', gu: 'પાસવર્ડ', hi: 'पासवर्ड' },
@@ -66,7 +71,7 @@
   };
   /* 84 (item 16): one word under each refusal icon of the red cloud (drafts) */
   const WHY_WORD = { hold: 'waiting', run_paused: 'pause', run_stopped: 'refused', stopped: 'refused', needs: 'waiting', role: 'refused', not_yours: 'refused', taken: 'refused',
-    defect_code: 'refused', photo: 'refused', sign_in: 'refused', steps_open: 'waiting', asked: 'waiting' };
+    defect_code: 'refused', photo: 'refused', sign_in: 'refused', steps_open: 'waiting', asked: 'waiting', not_open: 'refused', why: 'refused', kind: 'refused' };
   /* 83 (5.4): the three tiles of the top bar, Vishal 12:41 IST "not gu but ga, ha, e" */
   const LANG_TILES = [['gu', 'ગ'], ['hi', 'ह'], ['en', 'E']];
   /* 84b (FROM_UI_CHAT_12DEC answer 1): ONE tile with the phone's language; a tap opens the three to pick (the name gets its room back) */
@@ -108,7 +113,7 @@
 
   /* ---- state ---- */
   const S = {
-    token: ls.get(K.token, null), person: ls.get(K.person, null), lang: ls.get(K.lang, 'gu'), jobs: ls.get(K.jobs, null), queue: ls.get(K.queue, []),
+    token: ls.get(K.token, null), store: ls.get(K.store, null), person: ls.get(K.person, null), lang: ls.get(K.lang, 'gu'), jobs: ls.get(K.jobs, null), queue: ls.get(K.queue, []),
     people: ls.get(K.people, []), screen: 'jobs', pick: null, pin: '', pinBad: false, wo: null, section: null, run: null, crewPick: [], entry: '', slip: false,
     flash: null, defect: null, shot: null, shotUrl: null, noPhotoOk: false, overlay: null, syncing: false, online: true, summary: null, sign: null,
     kept: ls.get(K.pics, { have: {}, missing: {} }), picUrl: {}, picBusy: false, photoName: null,
@@ -281,8 +286,15 @@
           }
         }
       }
-      const send = E.flQueue(S.queue).send.filter(r => !r.photo_local);   /* a row whose photo is not sent yet waits for the next round */
-      if (send.length < E.flQueue(S.queue).send.length) { S.again = true; }
+      /* 88: the store's taps (issued, to_store, accepted, not_accepted) go one by one to sop_store_mark */
+      for (const r of E.flQueue(S.queue).send.filter(x => x.kind === 'store')) {
+        const o = await rpc('sop_store_mark', { p_token: S.token, p_row: Object.assign({ id: r.id, at: r.at, recorded_at: r.recorded_at }, r.store) });
+        if (!o.ok && o.why === 'sign_in') { return signInAgain(); }
+        if (o.ok) { r.sent = true; } else { r.refused = o.why; }
+        saveQueue();
+      }
+      const send = E.flQueue(S.queue).send.filter(r => !r.photo_local && r.kind !== 'store');   /* a row whose photo is not sent yet waits for the next round */
+      if (send.length < E.flQueue(S.queue).send.filter(r => r.kind !== 'store').length) { S.again = true; }
       if (send.length) {
         const out = await rpc('sop_floor_sync', { p_token: S.token, p_rows: send.map(clean) });
         if (!out.ok && out.why === 'sign_in') { return signInAgain(); }
@@ -294,6 +306,8 @@
       }
       const j = await rpc('sop_floor_jobs', { p_token: S.token });
       if (!j.ok && j.why === 'sign_in') { return signInAgain(); }
+      /* 88: the store part (before the step of 88 the call is not there: no store cards, nothing waits) */
+      if (j.ok) { try { const st = await rpc('sop_store_jobs', { p_token: S.token }); if (st && st.ok) { S.store = st; ls.set(K.store, st); } } catch (e) { console.log('[floor] store: ' + e.message); } }
       if (j.ok) { S.jobs = j; ls.set(K.jobs, j); S.person = j.person; ls.set(K.person, j.person); S.queue = S.queue.filter(r => !r.sent); saveQueue(); setTimeout(fetchPics, 0); }
       S.online = true;
     } catch (e) {
@@ -434,6 +448,16 @@
         '<span class="pic">' + icon + '</span><span><div class="serial">' + esc(x.serial || '') + '</div><div class="sec">' + (x.section || '') + ' · ' + esc(secName(s)) + who + '</div></span>' +
         '<span class="state">' + sub + '</span></button>';
     }).join('\u0001') : '';
+    /* 88 (FROM_UI_CHAT_14DEC 2 and 3): the store's cards: 🏁 a finished tank to send (Supervisor), 📦 a section's parts to give, 🏬 a tank to
+       take in (Store); no minutes */
+    const store = S.viewing ? [] : E.flStoreCards(S.store, S.queue).map(function (x) {
+      const wo = woOf(x.wo_id), s = x.section ? (wo ? secOf(wo, x.section) : { section: x.section, name: '' }) : null;
+      const icon = x.kind === 'send' ? '🏁' : x.kind === 'issue' ? '📦' : '🏬';
+      const sub = x.kind === 'issue' ? x.section + (s ? ' · ' + esc(secName(s)) : '') : x.kind === 'send' ? (x.why ? '✗ ' + esc(x.why) + (x.by ? ' · ' + esc(x.by) : '') : esc(w('finished'))) : esc(x.by || '');
+      return '<button class="card store ' + x.kind + '" data-act="store" data-kind="' + x.kind + '" data-wo="' + esc(x.wo_id) + '" data-sec="' + esc(x.section || '') + '">' +
+        '<span class="pic">' + icon + '</span><span><div class="serial">' + esc(x.serial || '') + '</div><div class="sec">' + sub + '</div></span>' +
+        '<span class="state">' + (x.kind === 'issue' ? '<div class="count">' + (x.items || []).length + '</div>' : '') + '</span></button>';
+    }).join('\u0001');
     /* 84 (item 20): the open help requests on top of the list (🛡️ first, red; then oldest first; no minutes) */
     const inbox = E.flHelpInbox(v.help, S.person && S.person.id, E.flRoles(S.person)).map(function (id) {
       const h = v.help.find(x => x.help_id === id), wo = woOf(h.wo_id), st = wo && h.key ? stepNo(wo, h.key) : '';
@@ -445,16 +469,17 @@
     /* 84f (FROM_UI_CHAT_15DEC 2 a): an SOP person (edit or approve) gets one tile on top: record a new SOP on the floor (/sop/record/) */
     const recTile = E.flCanEdit(S.person) ? '<a class="card rec" href="../record/"><span class="pic">🎥</span><span><div class="serial">' + esc(w('newsop')) + '</div></span><span class="state">●</span></a>' : '';
     /* 82b (0t12): the cards stack from the bottom up: the first of the list (the running section, then the holds and calls) lowest */
-    const body = (cards.length || sup || inbox.length) ? '<div class="grow"></div>' + recTile + (sup + '\u0001' + cards.map(function (c) {
+    const body = (cards.length || sup || store || inbox.length) ? '<div class="grow"></div>' + recTile + (sup + '\u0001' + store + '\u0001' + cards.map(function (c) {
       const wo = woOf(c.wo_id), s = secOf(wo, c.section);
-      const icon = c.state === 'running' ? '▶' : c.state === 'hold' ? '⏳' : c.state === 'paused' ? '⏸' : c.state === 'stopped' ? '🛑' : '✓';
-      return '<button class="card ' + c.state + '" data-act="card" data-wo="' + esc(c.wo_id) + '" data-sec="' + c.section + '" data-run="' + esc(c.run_id || '') + '">' +
+      const sw = c.state === 'ready' && !S.viewing ? E.flStoreWait(S.store, c.wo_id, c.section) : null;   /* 88: the section's parts not given yet (the switch On) */
+      const icon = sw ? '⏳' : c.state === 'running' ? '▶' : c.state === 'hold' ? '⏳' : c.state === 'paused' ? '⏸' : c.state === 'stopped' ? '🛑' : '✓';
+      return '<button class="card ' + c.state + (sw ? ' storewait' : '') + '" data-act="' + (sw ? 'store-wait' : 'card') + '" data-wo="' + esc(c.wo_id) + '" data-sec="' + c.section + '" data-run="' + esc(c.run_id || '') + '">' +
         '<span class="pic">' + cardPic(wo) + '</span><span><div class="serial">' + esc(c.serial || '') + '</div><div class="sec">' + c.section + ' · ' + esc(secName(s)) + '</div></span>' +
         '<span class="state">' + icon + (c.state !== 'ready' ? '<div class="count">' + c.done + ' / ' + c.of + '</div>' : '') + '</span></button>';
     }).join('\u0001')).split('\u0001').filter(Boolean).reverse().join('') + inbox.join('') :
       /* 84 (item 15): no cards: the words for "No work now" and 🙋, in place of ⏳ */
       '<div class="grow"></div>' + recTile + '<div class="nowork">' + esc(w('nowork')) + '</div><div class="bottom"><button class="main helpmain" data-act="help">🙋 ' + esc(w('help')) + '</button></div>';
-    return top(false, null, !(cards.length || sup || inbox.length)) + body;   /* 85b (item 23): no work: the big 🙋 alone */
+    return top(false, null, !(cards.length || sup || store || inbox.length)) + body;   /* 85b (item 23): no work: the big 🙋 alone */
   }
   /* 84 (item 20): sound and vibration while the app is open, once per new request */
   function ring(ids) {
@@ -843,6 +868,27 @@
         '<div class="passto"><small>' + esc(w('pass')) + '</small>' + can.map(p => '<button data-act="help-pass" data-id="' + esc(p.id) + '">' + esc(p.name) + '</button>').join('') + '</div>' +
         '<div class="bottom"><button class="main go" data-act="help-done">✓ ' + esc(w('done')) + '</button></div></div>' : '';
     }
+    if (S.overlay === 'store' && S.storeCard) {   /* 88: a store card opened: what it is and its one or two buttons */
+      const x = S.storeCard, wo2 = woOf(x.wo_id), s2 = x.section && wo2 ? secOf(wo2, x.section) : null;
+      const head = '<div class="big">' + (x.kind === 'send' ? '🏁' : x.kind === 'issue' ? '📦' : '🏬') + ' ' + esc(x.serial || '') + '</div>' + (x.section ? '<div>' + x.section + (s2 ? ' · ' + esc(secName(s2)) : '') + '</div>' : '');
+      if (x.kind === 'issue') {
+        inner = '<div class="storecard">' + head + '<div class="list">' + E.flStoreItems(x.items).map(t => '<div>📦 ' + esc(t) + '</div>').join('') + '</div>' +
+          '<div class="bottom"><button class="main go" data-act="store-go" data-k="issued">✅ ' + esc(w('given')) + '</button></div></div>';
+      } else if (x.kind === 'send') {
+        inner = '<div class="storecard">' + head + (x.why ? '<div class="why">✗ ' + esc(x.why) + (x.by ? ' · ' + esc(x.by) : '') + '</div>' : '') +
+          '<div class="bottom"><button class="main go" data-act="store-go" data-k="to_store">✅ ' + esc(w('tostore')) + '</button></div></div>';
+      } else if (S.storeNo) {
+        inner = '<div class="storecard">' + head + '<div class="reasons">' + [['damaged', '💥'], ['incomplete', '🧩'], ['other', '❓']].map(r => '<button class="reason" data-act="store-why" data-k="' + r[0] + '"><span class="ic">' + r[1] + '</span>' + esc(w(r[0])) + '</button>').join('') + '</div></div>';
+      } else {
+        inner = '<div class="storecard">' + head + (x.by ? '<div>🏁 ' + esc(x.by) + '</div>' : '') +
+          '<div class="bottom"><button class="main stop" data-act="store-no">✗ ' + esc(w('notaccepted')) + '</button><button class="main go" data-act="store-go" data-k="accepted">✅ ' + esc(w('accept')) + '</button></div></div>';
+      }
+    }
+    if (S.overlay === 'storewait' && S.storeWait) {   /* 88: the section waits for its parts: who gives them, and 🙋 */
+      const g = S.storeWait;
+      inner = '<div class="storecard"><div class="big">⏳ ' + esc(w('storewait')) + '</div>' + (g.store.length ? '<div>' + esc(g.store.join(', ')) + '</div>' : '') +
+        '<div class="bottom"><button class="main helpmain" data-act="help">🙋 ' + esc(w('help')) + '</button></div></div>';
+    }
     if (S.overlay === 'steps') {
       const c = current();
       inner = '<div class="list">' + c.list.map(function (s) {
@@ -1081,6 +1127,26 @@
       return draw();
     }
     if (a === 'help-solved') { queue({ kind: 'help_solved', help_id: el.dataset.id, solved: el.dataset.k === '1' }); return draw(); }
+    /* 88: the store's taps */
+    if (a === 'store') {
+      const x = E.flStoreCards(S.store, S.queue).find(c => c.kind === el.dataset.kind && c.wo_id === el.dataset.wo && String(c.section || '') === String(el.dataset.sec || ''));
+      if (!x) { return draw(); }
+      S.storeCard = x; S.storeNo = false; S.overlay = 'store'; return draw();
+    }
+    if (a === 'store-go' && S.storeCard) {
+      const x = S.storeCard; queue({ kind: 'store', store: { kind: el.dataset.k, wo_id: x.wo_id, section: x.section || null } });
+      S.storeCard = null; S.overlay = null; return draw();
+    }
+    if (a === 'store-no') { S.storeNo = true; return draw(); }
+    if (a === 'store-why' && S.storeCard) {
+      const x = S.storeCard, k = el.dataset.k; queue({ kind: 'store', store: { kind: 'not_accepted', wo_id: x.wo_id, why: WORDS[k] ? WORDS[k].en : k } });
+      S.storeCard = null; S.storeNo = false; S.overlay = null; return draw();
+    }
+    if (a === 'store-wait') {
+      const sw = E.flStoreWait(S.store, el.dataset.wo, Number(el.dataset.sec));
+      if (!sw) { el.dataset.act = 'card'; return act('card', el); }
+      S.storeWait = sw; S.overlay = 'storewait'; return draw();
+    }
     if (a === 'inbox') {
       S.inboxId = el.dataset.id; const h = view().help.find(x => x.help_id === S.inboxId);
       if (h && !h.seen_at) { queue({ kind: 'help_seen', help_id: S.inboxId }); }

@@ -44,6 +44,8 @@
   }
   async function loadBoard() {
     S.board = await rpc('sop_pm_board');
+    /* 88 (FROM_UI_CHAT_14DEC 2 and 3): the store's part; before the step of 88 there is none (no line, no switch) */
+    try { S.store = await rpc('sop_store_board'); } catch (e) { S.store = null; }
     topbar();
   }
 
@@ -55,7 +57,8 @@
       '<div class="sub">' + esc(t.line) + '</div>' +
       (t.section ? '<div class="sub">' + esc(t.section + ' ' + (t.section_name || '')) + (t.lead ? ' · ' + esc(t.lead) : '') + (people.length ? ' + ' + esc(people.join(', ')) : '') + '</div>' : '') +
       '<div class="what">' + (t.icon ? '<span class="icon">' + esc(t.icon) + '</span>' : '') + esc(t.what) + '</div>' +
-      (t.time ? '<div class="time">' + esc(t.time) + '</div>' : '') + '</button>';
+      (t.time ? '<div class="time">' + esc(t.time) + '</div>' : '') +
+      (function (l) { return l ? '<div class="sub pm-store">📦 ' + esc(l) + '</div>' : ''; })(E.pmStoreLine(t.order, S.store)) + '</button>';
   }
   function detailHtml(o) {
     const see = !!S.board.see_time;
@@ -89,7 +92,12 @@
     const groups = ['Not started', 'Running', 'Paused', 'On hold', 'Between sections', 'Done'];
     const by = {};
     for (const o of S.board.orders || []) { (by[stateOf(o)] = by[stateOf(o)] || []).push(o); }
-    let h = (can ? '<p><button class="pm-go" id="pm-new">+ New work order</button></p>' : '') + (S.form ? formHtml() : '') +
+    /* 88: the switch "The floor waits for the store" (Raj, Samrat or Vishal; Off until the ERP's "issued" is live) */
+    const st = S.store;
+    const sw = st ? '<p class="pm-switch" id="pm-store-switch">The floor waits for the store: <b>' + (st.wait_on ? 'On' : 'Off') + '</b>' +
+      (st.can_switch ? ' <button id="pm-store-flip">' + (st.wait_on ? 'Switch Off' : 'Switch On') + '</button>' : '') +
+      '<br><span class="muted">On: a section whose tank parts are not given yet shows "waiting for the store" on the phone. Example: Off while the ERP does not send "issued" yet.</span></p>' : '';
+    let h = sw + (can ? '<p><button class="pm-go" id="pm-new">+ New work order</button></p>' : '') + (S.form ? formHtml() : '') +
       (S.msg ? '<div class="pm-done-line" id="pm-msg">' + esc(S.msg) + '</div>' : '') + '<div class="pm-list" id="pm-list">';
     for (const g of groups) {
       const list = by[g] || [];
@@ -102,7 +110,7 @@
           : g === 'Done' ? '' : '<span class="why"><input placeholder="Why stop? Example: tank damaged in handling" data-why="' + esc(o.wo_id) + '"><button class="pm-red" data-stop="' + esc(o.wo_id) + '">Stop</button></span>';
         const more = '<details class="pm-more"><summary title="More">⋯</summary><span class="muted">' + esc(o.wo_id + ' · ' + o.sop_id + ' ' + o.rev) + '</span> ' + act + '</details>';
         return '<tr data-row="' + esc(o.wo_id) + '"><td><b>' + esc(o.serial || '') + '</b>' + (o.test ? '<span class="pm-tag">test</span>' : '') + '</td><td>' + esc(E.pmShortSop(o.sop_id)) +
-          '</td><td>' + esc(o.parent_order || '') + '</td><td class="muted">released ' + esc(o.released_day || '') + '</td><td>' + more + '</td></tr>';
+          '</td><td>' + esc(o.parent_order || '') + '</td><td class="muted">released ' + esc(o.released_day || '') + '</td><td class="pm-store">' + esc(E.pmStoreLine(o, S.store)) + '</td><td>' + more + '</td></tr>';
       }).join('') + '</table>' + (g === 'Done' ? '</details>' : '');
     }
     const closed = S.board.closed || [];
@@ -342,6 +350,10 @@
   document.addEventListener('click', function (ev) {
     const t = ev.target.closest('button, summary');
     if (!t || !t.closest('#pm')) { return; }
+    if (t.id === 'pm-store-flip' && S.store) {   /* 88: Raj, Samrat or Vishal; the database checks it again and writes the History row */
+      const to = !S.store.wait_on;
+      return act(async () => { await rpc('sop_store_switch_set', { p_wait: to }); S.msg = 'The floor waits for the store: ' + (to ? 'On' : 'Off') + '.'; await loadBoard(); draw(); });
+    }
     if (t.dataset.tab) { S.tab = t.dataset.tab; if (S.tab === 'reports' && !S.rep) { return act(async () => { await REPORTS.load(); draw(); }); } return draw(); }
     if (t.closest('#rp')) { return REPORTS.click(t); }
     if (t.id === 'pm-reload') { return act(async () => { await loadBoard(); draw(); }); }

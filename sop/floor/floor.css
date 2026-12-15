@@ -315,3 +315,11 @@ button { font: inherit; color: inherit; border: 0; border-radius: 14px; cursor: 
 .viewbar .x { font-size: 18px; }
 #app.viewing [data-act="ok"], #app.viewing [data-act="notok"], #app.viewing [data-act="hold"], #app.viewing [data-act="start"], #app.viewing [data-act="finish"],
 #app.viewing [data-act="pause"], #app.viewing [data-act="enter"], #app.viewing [data-act="skip"], #app.viewing [data-act="key"], #app.viewing [data-act="signout"] { opacity: .35; }
+/* 88 (FROM_UI_CHAT_14DEC 2 and 3): the store's cards and the section that waits for its parts */
+.card.store { border-left: 6px solid var(--blue); }
+.card.store.send { border-left-color: var(--green); }
+.card.storewait { border-color: var(--amber); opacity: 0.85; }
+.storecard { display: flex; flex-direction: column; gap: 12px; font-size: 22px; min-height: 60vh; }
+.storecard .big { font-size: 30px; font-weight: 800; }
+.storecard .why { color: var(--red); font-weight: 700; }
+.storecard .bottom .main { flex: 1; }

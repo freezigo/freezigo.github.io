@@ -803,7 +803,42 @@ const ENGINE_FLOOR_RUN = (function () {
   const VIEW_TAPS = ['card', 'home', 'close', 'tools', 'steps', 'photo', 'pics', 'drawings', 'check', 'check-more', 'warn-more', 'lang-open', 'lang', 'settings', 'view-back', 'refused'];
   function flViewAllowed(act) { return VIEW_TAPS.indexOf(act) >= 0; }
 
-  return { flViewScope, flViewBar, flViewAllowed, flSecName, flWarnText, flNeedsDraft, flSignRole, flCheckLine, flToolName, flRepeatOf, flTapView, flWait, flWaitLeft, flGoodBad, flListItems, flSerialWrite, flSetupAnswer, flHelpers, flUnitWord,
+  /* ---- build 88, the store part 2 (FROM_UI_CHAT_14DEC sections 2 and 3; tests/golden87.js; spec/example_store_88.md) ---- */
+  /* flStoreWait(store, wo, section) → while the switch is On and the database lists the section in waits: { store: the Store people }; else null */
+  function flStoreWait(store, wo, section) {
+    if (!store || !store.wait_on) { return null; }
+    const hit = (store.waits || []).some(x => x.wo_id === wo && Number(x.section) === Number(section));
+    return hit ? { store: (store.store_people || []).slice() } : null;
+  }
+  /* flStoreCards(store, queue) → the store cards: tanks to send (Supervisor), requests (Store), tanks to accept (Store); a tap waiting in the
+     phone's queue hides its card */
+  function flStoreCards(store, queue) {
+    if (!store) { return []; }
+    const waiting = (queue || []).filter(r => r && r.kind === 'store' && r.store).map(r => r.store);
+    const queued = (kinds, wo, sec) => waiting.some(x => kinds.indexOf(x.kind) >= 0 && x.wo_id === wo && (sec === undefined || Number(x.section) === Number(sec)));
+    const out = [];
+    (store.to_send || []).forEach(function (x) {
+      if (queued(['to_store'], x.wo_id)) { return; }
+      const o = { kind: 'send', wo_id: x.wo_id, serial: x.serial };
+      if (x.why) { o.why = x.why; o.by = x.answer_by_name || ''; }
+      out.push(o);
+    });
+    (store.requests || []).forEach(function (x) {
+      if (queued(['issued'], x.wo_id, x.section)) { return; }
+      out.push({ kind: 'issue', wo_id: x.wo_id, section: x.section, serial: x.serial, items: x.items || [] });
+    });
+    (store.to_accept || []).forEach(function (x) {
+      if (queued(['accepted', 'not_accepted'], x.wo_id)) { return; }
+      out.push({ kind: 'accept', wo_id: x.wo_id, serial: x.serial, by: x.sent_by_name || '' });
+    });
+    return out;
+  }
+  /* flStoreItems(items) → one line per part, the quantity first */
+  function flStoreItems(items) {
+    return (items || []).map(i => (i.qty && String(i.qty).trim() ? String(i.qty).trim() + ' · ' : '') + String(i.material || ''));
+  }
+
+  return { flStoreWait, flStoreCards, flStoreItems, flViewScope, flViewBar, flViewAllowed, flSecName, flWarnText, flNeedsDraft, flSignRole, flCheckLine, flToolName, flRepeatOf, flTapView, flWait, flWaitLeft, flGoodBad, flListItems, flSerialWrite, flSetupAnswer, flHelpers, flUnitWord,
     flAutoHelp, flHelpRoute, flHelpState, flHelpInbox, flHelpOpen, flEscalate, HELP_REASONS,
     flFailView, flIfFail, flDoneFails, flCanEdit, flValues, flParts, flCheckText, flRestartNext, flRunSteps, flNeeds, flCards, flSteps, flView, flNext, flSkip, flAsks, flRepeat, flRepairs, flSetups, flJudge, flWarnIcons, flDefects, flSummary, flSuper, flCanSign, flQcNone, flPicCaption, flCallList, flCalls, flRoles, flCrewList, flNewMark, flInstallCase,
     flLine, flDefectName, flDoneView, flTimeShown, flQueue, flCanUndo, flWhyIcon, flPhotoFiles, flPhotoNames, flStepPhoto, flDefectPhoto, flPhotoAsk, flPhotoKeep, flStepPictures, flDrawings, flHoldPhotoNames, PAUSE_REASONS };

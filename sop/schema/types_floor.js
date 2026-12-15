@@ -22,6 +22,8 @@
    by the step 20261211130000_sop_floor_83.
    1.11 (build 84f; FROM_UI_CHAT_15DEC.md section 5, Vishal 15 Dec 2026 00:04 IST): the tables recordings and recording_steps (a new SOP
    recorded on the floor: one photo and 3 to 7 words per action, five marks), made by the step 20261215010000_sop_record_84f.
+   1.12 (build 88; FROM_UI_CHAT_14DEC sections 2 and 3): the tables store_issues, store_handovers and store_switch (the store's part of a
+   work order: the parts given per section, the finished tank sent to the store and the store's answer, the switch of the wait).
    Every floor row carries recorded_at (device clock when made) and
    synced_at (server clock when stored; null while offline).
    Classic script in the browser (global TYPES_FLOOR); module in Node. */
@@ -245,6 +247,37 @@ const TYPES_FLOOR = (function () {
     f('key', 'text', false, 'The Key once the SOP is made (next build).', '')
   ].concat(STAMP) };
 
-  return { version: '1.11', tables: tables };
+  /* 1.12 (build 88; FROM_UI_CHAT_14DEC sections 2 and 3; spec.md NEXT JOB 0t26 (1)): the store's part of a work order, on the SOP side's
+     own tables (public.sop_store_issues, sop_store_handovers, sop_store_switch; written only by public.sop_store_mark and
+     sop_store_switch_set; the ERP writes to the first two later, source ERP), made by the step 20261216020000_sop_store_88 */
+  tables.store_issues = { key: ['wo_id', 'section'], since: '1.12', fields: [
+    f('wo_id', 'text', true, 'Work order.', 'WO-0001'),
+    f('section', 'int', true, 'The section the parts are given for (materials issue_section).', '3'),
+    f('issued_by', 'uuid', false, 'The floor person who gave them (empty when the ERP wrote it).', ''),
+    f('issued_by_name', 'text', true, 'Who gave them.', 'Alpesh'),
+    f('issued_at', 'datetime', true, 'When they were given (phone time).', '2026-12-16T09:10:00+05:30'),
+    f('source', 'text', true, 'SOP (the Store role on the phone) or ERP (the Transfer to Production).', 'SOP'),
+    f('row_id', 'text', false, 'The phone row id.', 'A1B2-000123')
+  ].concat(STAMP) };
+  tables.store_handovers = { key: ['wo_id'], since: '1.12', fields: [
+    f('wo_id', 'text', true, 'Work order (Done).', 'WO-0001'),
+    f('sent_by', 'uuid', false, 'The supervisor who sent the tank to the store.', ''),
+    f('sent_by_name', 'text', true, 'Who sent it.', 'Umesh'),
+    f('sent_at', 'datetime', true, 'When (phone time).', '2026-12-16T17:40:00+05:30'),
+    f('state', 'text', true, 'Sent, Accepted (In store) or Not accepted (back to the supervisor).', 'Sent'),
+    f('answer_by_name', 'text', false, 'Who in the store answered.', 'Alpesh'),
+    f('answer_at', 'datetime', false, 'When the store answered.', ''),
+    f('why', 'text', false, 'Why not accepted.', 'Damaged'),
+    f('source', 'text', true, 'SOP or ERP.', 'SOP'),
+    f('log', 'json', true, 'Every earlier send and answer.', '[]')
+  ].concat(STAMP) };
+  tables.store_switch = { key: ['id'], since: '1.12', fields: [
+    f('id', 'int', true, 'Always 1.', '1'),
+    f('wait_on', 'bool', true, 'The floor waits for the store (Off until the ERP sends issued).', 'false'),
+    f('changed_by', 'text', false, 'Raj, Samrat or Vishal.', 'Vishal'),
+    f('changed_at', 'datetime', false, 'When.', '')
+  ] };
+
+  return { version: '1.12', tables: tables };
 })();
 if (typeof module !== 'undefined') module.exports = TYPES_FLOOR;

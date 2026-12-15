@@ -116,6 +116,23 @@ const ENGINE_PM = (function () {
       return row;
     });
   }
-  return { pmShortSop, pmSerialFormat, pmNextSerials, pmCheckSerials, pmTiles, pmCounts, pmTable };
+  /* build 88 (FROM_UI_CHAT_14DEC 2 and 3; tests/golden87.js): the store's word for one work order on the board (public.sop_store_board) */
+  function pmStoreLine(order, board) {
+    if (!board || !order) { return ''; }
+    if (order.status === 'Done') {
+      const h = (board.handovers || []).find(x => x.wo_id === order.wo_id);
+      if (!h) { return 'Not sent to the store yet'; }
+      if (h.state === 'Accepted') { return 'In store' + (h.answer_by_name ? ' (' + h.answer_by_name + ')' : ''); }
+      if (h.state === 'Not accepted') { return 'Not accepted: ' + (h.why || '') + (h.answer_by_name ? ' (' + h.answer_by_name + ')' : ''); }
+      return 'Sent to the store' + (h.sent_by_name ? ' by ' + h.sent_by_name : '');
+    }
+    const r = (board.requests || []).filter(x => x.wo_id === order.wo_id && (x.issued || x.requested));
+    const given = r.filter(x => x.issued).map(x => x.section), wait = r.filter(x => !x.issued).map(x => x.section);
+    if (!given.length && !wait.length) { return ''; }
+    if (!given.length) { return 'Parts waiting: ' + wait.join(', '); }
+    return 'Parts given: ' + given.join(', ') + (wait.length ? ' · waiting: ' + wait.join(', ') : '');
+  }
+
+  return { pmShortSop, pmSerialFormat, pmNextSerials, pmCheckSerials, pmTiles, pmCounts, pmTable, pmStoreLine };
 })();
 if (typeof module !== 'undefined') module.exports = ENGINE_PM;
