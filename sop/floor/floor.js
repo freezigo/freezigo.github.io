@@ -42,6 +42,8 @@
     'Machine down': { en: 'Machine down', gu: 'મશીન બંધ', hi: 'मशीन बंद' }, 'Called away': { en: 'Called away', gu: 'બીજે બોલાવ્યા', hi: 'कहीं और बुलाया' },
     next: { en: 'Next job', gu: 'આગળનું કામ', hi: 'अगला काम' },
     newsop: { en: 'New SOP', gu: 'નવી SOP', hi: 'नई SOP' },
+    /* 89 (16DEC 2 c): the Maintenance call; drafts, Divyal checks (guesses doc) */
+    onway: { en: 'On my way', gu: 'રસ્તામાં છું', hi: 'रास्ते में हूँ' }, fixed: { en: 'Fixed', gu: 'ઠીક થયું', hi: 'ठीक हुआ' }, called: { en: 'Called', gu: 'બોલાવ્યા', hi: 'बुलाया' },
     /* 88 (FROM_UI_CHAT_14DEC 2 and 3): the store; drafts, Divyal checks (guesses doc) */
     tostore: { en: 'Done, send to the store', gu: 'પૂરું, સ્ટોરમાં મોકલો', hi: 'पूरा, स्टोर में भेजें' }, given: { en: 'Given', gu: 'આપ્યું', hi: 'दिया' },
     accept: { en: 'Accept', gu: 'લઈ લો', hi: 'ले लें' }, notaccepted: { en: 'Not accepted', gu: 'લીધું નથી', hi: 'नहीं लिया' },
@@ -136,9 +138,14 @@
   };
 
   /* ---- 79c: the SOP's photos through the read door, kept on the phone by path ---- */
-  const readDoor = function (names) {
-    return fetch(O.url + '/functions/v1/floor-photo-read', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: O.key, Authorization: 'Bearer ' + O.key },
-      body: JSON.stringify({ p_token: S.token, p_names: names }) }).then(r => r.json().then(j => ({ status: r.status, j: j })));
+  /* 89 (16DEC 1 a): while viewing (no floor token) the door is asked with the office login, never with a p_token */
+  const readDoor = async function (names) {
+    let access = null;
+    if (!S.token && S.viewing) { try { const c = await supa(); const g = await c.auth.getSession(); access = g && g.data && g.data.session && g.data.session.access_token; } catch (e) { access = null; } }
+    const ask = E.flDoorAsk(S.token, access, names);
+    if (!ask) { return { status: 401, j: { why: 'sign_in' } }; }
+    return fetch(O.url + '/functions/v1/floor-photo-read', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: O.key, Authorization: 'Bearer ' + (ask.bearer === 'site' ? O.key : access) },
+      body: JSON.stringify(ask.body) }).then(r => r.json().catch(() => ({})).then(j => ({ status: r.status, j: j })));
   };
   /* the photos kept on this phone, as links the page can show */
   async function showKept() {
@@ -150,7 +157,7 @@
   }
   /* after My jobs: ask the door once for the names not kept yet; fetch each link (1 hour) and keep the file */
   async function fetchPics() {
-    if (S.picBusy || !S.token || !S.jobs) { return; }
+    if (S.picBusy || !(S.token || S.viewing) || !S.jobs) { return; }
     S.picBusy = true;
     try {
       const names = [];
@@ -158,7 +165,8 @@
       E.flHoldPhotoNames(S.jobs.holds).forEach(n => { if (names.indexOf(n) < 0) { names.push(n); } });   /* 84d (12DEC 5 k): the serial's photo of a hold */
       for (const part of E.flPhotoAsk(names, S.kept, nowIso())) {
         const a = await readDoor(part);
-        if (a.status === 401) { S.picBusy = false; return signInAgain(); }
+        if (a.status === 401 && S.token) { S.picBusy = false; return signInAgain(); }
+        if (E.flDoorWhy(a, 'en')) { S.doorNo = a; S.picBusy = false; return draw(); }   /* 89 (16DEC 1 b): said on the phone, in its language */
         if (!a.j || !a.j.ok) { console.log('[floor] photo door: ' + ((a.j && a.j.why) || a.status)); break; }
         const got = [];
         for (const p of a.j.photos || []) {
@@ -244,15 +252,17 @@
         const r = runs.find(x => x.run_id === q.run_id); if (r) { r.status = 'Finished'; r.finished_at = q.at; }
       } else if (q.kind === 'help') {   /* 84: ☁ saved here until the server has it; 🛡️ stops the section at once on this phone */
         if (!help.some(h => h.help_id === q.id) && !(q.note === 'open_already')) {
-          help.push({ help_id: q.id, person_id: me, wo_id: q.wo_id, section: q.section, run_id: q.run_id, key: q.key, reason: q.reason, at: q.at, local: !q.sent });
+          help.push({ help_id: q.id, person_id: me, wo_id: q.wo_id, section: q.section, run_id: q.run_id, key: q.key, reason: q.reason, at: q.at, local: !q.sent,
+            called: q.called || undefined, to_role: q.called ? 'Maintenance' : undefined });   /* 89: a called Maintenance call */
           const r = q.reason === 'safety' && runs.find(x => x.run_id === q.run_id);
           if (r && r.status !== 'Finished') { r.status = 'Stopped'; r.stop_why = 'safety'; }
         }
-      } else if (q.kind === 'help_seen' || q.kind === 'help_done' || q.kind === 'help_solved' || q.kind === 'help_pass') {
+      } else if (q.kind === 'help_seen' || q.kind === 'help_done' || q.kind === 'help_solved' || q.kind === 'help_pass' || q.kind === 'help_call') {
         const h = help.find(x => x.help_id === q.help_id);
         if (h && q.kind === 'help_seen') { h.seen_at = h.seen_at || q.at; }
         if (h && q.kind === 'help_done') { h.done_at = h.done_at || q.at; const r = h.reason === 'safety' && runs.find(x => x.run_id === h.run_id && x.stop_why === 'safety'); if (r) { r.status = 'Running'; r.stop_why = null; } }
         if (h && q.kind === 'help_pass') { h.passed_to = q.person_id; }
+        if (h && q.kind === 'help_call' && !h.done_at) { h.called = q.person_id; h.seen_at = null; }   /* 89: another Maintenance person */
         if (h && q.kind === 'help_solved') { if (q.solved) { h.solved = true; } else { h.done_at = null; } }
       }
     }
@@ -348,6 +358,11 @@
         '<div class="grow"></div><div class="bottom yesno"><button class="no" data-act="help-solved" data-id="' + esc(dn.help_id) + '" data-k="0">✗</button><button class="yes" data-act="help-solved" data-id="' + esc(dn.help_id) + '" data-k="1">✓</button></div></div>';
     }
     return '<div class="myhelp">' + mine.map(function (h) {
+      const ms = E.flMaintState(h);   /* 89 (16DEC 2 b, c): 📨 called, 🚶 on his way, with his name; Call another */
+      if (ms && ms !== 'fixed') {
+        return '<div class="hreq maint ' + ms + '"><span class="ic">' + reasonIcon(h.reason) + '</span><span class="st">' + (ms === 'onway' ? '🚶' : '📨') + '<small>' + esc(w(ms === 'onway' ? 'onway' : 'called')) + '</small></span>' +
+          '<span class="who">' + esc(nameOf(h.called)) + '</span><button class="icon-btn callother" data-act="maint-change" data-id="' + esc(h.help_id) + '">🔁<small>' + esc(w('callother')) + '</small></button></div>';
+      }
       const st = E.flHelpState(h);
       return '<div class="hreq ' + st + (h.reason === 'safety' ? ' safety' : '') + '"><span class="ic">' + reasonIcon(h.reason) + '</span><span class="st">' + STATE_ICON[st] + '<small>' + esc(w(st)) + '</small></span>' +
         (st === 'done' ? '<span class="solve"><small>' + esc(w('solved')) + '</small><button class="no" data-act="help-solved" data-id="' + esc(h.help_id) + '" data-k="0">✗</button><button class="yes" data-act="help-solved" data-id="' + esc(h.help_id) + '" data-k="1">✓</button></span>' : '') + '</div>';
@@ -378,7 +393,8 @@
     return '<div class="top"><button class="icon-btn" data-act="office-out">‹</button><span class="me">' + esc(v.name || '') + '</span>' + langTiles() + '</div>' +
       (S.officeErr ? '<div class="office-err">' + esc(S.officeErr) + '</div>' : '') + '<div class="grow"></div>' + rec + roles + names;
   }
-  function viewBar() { return S.viewing ? '<button class="viewbar" data-act="view-back">👁 ' + esc(E.flViewBar(S.viewing, S.lang)) + '<span class="x">✕</span></button>' : ''; }
+  function viewBar() { return S.viewing ? '<button class="viewbar" data-act="view-back">👁 ' + esc(E.flViewBar(S.viewing, S.lang)) + '<span class="x">✕</span></button>' +
+    (S.doorNo ? '<div class="doorwhy">🖼️ ' + esc(E.flDoorWhy(S.doorNo, S.lang)) + '</div>' : '') : ''; }   /* 89 (16DEC 1 b) */
   /* the ERP's Supabase client, loaded on the first office sign-in only (the floor's own pages need no login) */
   function supa() {
     if (S.client) { return Promise.resolve(S.client); }
@@ -415,14 +431,14 @@
   async function viewAs(as) {
     try {
       const d = await officeView(as);
-      S.viewing = d.viewing; S.jobs = E.flViewScope(d); S.person = d.person; S.online = true;
-      S.wo = null; S.run = null; S.overlay = null; S.screen = 'jobs'; draw();
+      S.viewing = d.viewing; S.jobs = E.flViewScope(d); S.person = d.person; S.online = true; S.doorNo = null;
+      S.wo = null; S.run = null; S.overlay = null; S.screen = 'jobs'; draw(); setTimeout(fetchPics, 0);   /* 89: the photos while viewing */
     } catch (e) { S.officeErr = e.message.replace(/^.*?(Not shown:)/, '$1'); S.viewing = null; S.screen = 'switch'; draw(); }
   }
   async function viewRefresh() {
     if (!S.viewing || S.viewBusy) { return; }
     S.viewBusy = true;
-    try { const as = S.viewing.role ? { role: S.viewing.role } : { person: S.viewing.person }; const d = await officeView(as); if (S.viewing) { S.jobs = E.flViewScope(d); S.person = d.person; S.online = true; } }
+    try { const as = S.viewing.role ? { role: S.viewing.role } : { person: S.viewing.person }; const d = await officeView(as); if (S.viewing) { S.jobs = E.flViewScope(d); S.person = d.person; S.online = true; setTimeout(fetchPics, 0); } }
     catch (e) { S.online = false; console.log('[floor] view: ' + e.message); }
     S.viewBusy = false; draw();
   }
@@ -859,7 +875,19 @@
       inner = '<div class="helptiles">' + E.HELP_REASONS.map(r => '<button class="reason hr-' + r[0] + '" data-act="help-why" data-k="' + r[0] + '"><span class="ic">' + r[1] + '</span>' + esc(w(r[0])) + '</button>').join('') + '</div>' +
         (st ? '<label class="shot camin helpcam">' + (S.shotUrl ? '<img src="' + S.shotUrl + '" alt="">' : '📷') + '<input id="cam" type="file" accept="image/*" capture="environment" hidden></label>' : '');
     }
-    if (S.overlay === 'inbox') {   /* 84 (item 20): seen at the tap; then ✓ done, or pass to another person who can take it */
+    if (S.overlay === 'maint') {   /* 89 (16DEC 2 b): the Maintenance people, one big button each, as the hold's call list */
+      const cur = S.maintChange && view().help.find(x => x.help_id === S.maintChange);
+      inner = '<div class="maintpick"><div class="big">⚙️ ' + esc(w('machine')) + '</div><div class="tiles">' + E.flMaintPeople((S.jobs && S.jobs.people) || [], S.person && S.person.id)
+        .filter(p => !cur || p.id !== cur.called).map(p => '<button class="tile" data-act="maint-pick" data-id="' + esc(p.id) + '">🛠️ ' + esc(p.name) + '</button>').join('') + '</div></div>';
+    }
+    if (S.overlay === 'inbox' && E.flMaintState(view().help.find(x => x.help_id === S.inboxId))) {   /* 89 (16DEC 2 c): the Maintenance call: machine, section, serial, who */
+      const h = view().help.find(x => x.help_id === S.inboxId), wo1 = woOf(h.wo_id), s1 = wo1 && h.section ? secOf(wo1, h.section) : null;
+      const mach = wo1 ? E.flSectionMachines(wo1.plan, h.section) : [];
+      inner = '<div class="inboxcard maintcard"><div class="big">⚙️ ' + esc(w('machine')) + '</div>' + mach.map(m => '<div class="line">🛠️ ' + esc(m) + '</div>').join('') +
+        '<div>' + (h.section ? h.section + (s1 ? ' · ' + esc(secName(s1)) : '') : '') + '</div><div class="serial">' + esc(wo1 ? wo1.serial : '') + '</div>' +
+        '<div>🙋 ' + esc(nameOf(h.person_id)) + ' ' + esc(w('callsyou')) + '</div>' +
+        '<div class="bottom">' + (h.seen_at ? '' : '<button class="main onway" data-act="maint-onway">🚶 ' + esc(w('onway')) + '</button>') + '<button class="main go" data-act="help-done">✓ ' + esc(w('fixed')) + '</button></div></div>';
+    } else if (S.overlay === 'inbox') {   /* 84 (item 20): seen at the tap; then ✓ done, or pass to another person who can take it */
       const v = view(), h = v.help.find(x => x.help_id === S.inboxId);
       const wo1 = h && woOf(h.wo_id), st = h && wo1 && h.key ? wo1.plan.steps.find(x => x.key === h.key) : null;
       const can = ((S.jobs && S.jobs.people) || []).filter(p => p.id !== (S.person && S.person.id) && E.flRoles(p).some(r => ['Supervisor', 'QC', 'Store', 'Maintenance'].indexOf(r) >= 0));
@@ -1000,6 +1028,19 @@
   }
 
   /* ---- taps ---- */
+  /* 84's 🙋 sent (a row, the photo, the pause of 📦 and ⚙️); 89: from the tile or from the Maintenance pick */
+  async function helpSend(row, hs, k) {
+    {
+      const id = nextId();
+      if (S.shot && hs.key) { await photos.put(id.id, S.shot); row.photo_local = id.id; }
+      queue(Object.assign(row, { id: id.id })); S.shot = null; S.shotUrl = null; S.overlay = null;
+      /* 📦 pauses the section with "No material", ⚙️ with "Machine down" (the existing pauses) */
+      const pr = k === 'material' ? 'No material' : k === 'machine' ? 'Machine down' : null;
+      const run = hs.run_id && view().runs.find(r => r.run_id === hs.run_id);
+      if (pr && run && (run.status === 'Running' || run.status === 'On hold')) { queue({ kind: 'pause', run_id: hs.run_id, reason: pr }); }
+      return draw();
+    }
+  }
   async function act(a, el) {
     const c = (S.screen === 'step' || S.screen === 'defect') ? current() : null;
     if (a === 'no-install') { ls.set(INSTALL_KEYS.no, true); S.install = 'app'; return draw(); }
@@ -1117,15 +1158,18 @@
       const open = E.flHelpOpen(view().help, S.person && S.person.id, hs.key, k);
       if (open) { S.overlay = null; return draw(); }   /* a second tap: the open one (its state shows at the top) */
       const row = { kind: 'help', reason: k, key: hs.key || undefined, wo_id: hs.wo_id || undefined, section: hs.section || undefined, run_id: hs.run_id || undefined };
-      const id = nextId();
-      if (S.shot && hs.key) { await photos.put(id.id, S.shot); row.photo_local = id.id; }
-      queue(Object.assign(row, { id: id.id })); S.shot = null; S.shotUrl = null; S.overlay = null;
-      /* 📦 pauses the section with "No material", ⚙️ with "Machine down" (the existing pauses) */
-      const pr = k === 'material' ? 'No material' : k === 'machine' ? 'Machine down' : null;
-      const run = hs.run_id && view().runs.find(r => r.run_id === hs.run_id);
-      if (pr && run && (run.status === 'Running' || run.status === 'On hold')) { queue({ kind: 'pause', run_id: hs.run_id, reason: pr }); }
-      return draw();
+      /* 89 (16DEC 2 b): ⚙️ while somebody holds Maintenance: the lead picks one, as for a hold; nobody: as 84 (the Supervisors) */
+      if (k === 'machine' && !S.maintRow && E.flMaintPeople((S.jobs && S.jobs.people) || [], S.person && S.person.id).length) { S.maintRow = row; S.maintChange = null; S.overlay = 'maint'; return draw(); }
+      return helpSend(row, hs, k);
     }
+    if (a === 'maint-pick') {
+      if (S.maintChange) { queue({ kind: 'help_call', help_id: S.maintChange, person_id: el.dataset.id }); S.maintChange = null; S.overlay = null; return draw(); }
+      const row = S.maintRow; S.maintRow = null;
+      if (!row) { S.overlay = null; return draw(); }
+      return helpSend(Object.assign(row, { called: el.dataset.id }), S.helpStep || {}, 'machine');
+    }
+    if (a === 'maint-change') { S.maintChange = el.dataset.id; S.maintRow = null; S.overlay = 'maint'; return draw(); }
+    if (a === 'maint-onway') { queue({ kind: 'help_seen', help_id: S.inboxId }); return draw(); }
     if (a === 'help-solved') { queue({ kind: 'help_solved', help_id: el.dataset.id, solved: el.dataset.k === '1' }); return draw(); }
     /* 88: the store's taps */
     if (a === 'store') {
@@ -1149,7 +1193,7 @@
     }
     if (a === 'inbox') {
       S.inboxId = el.dataset.id; const h = view().help.find(x => x.help_id === S.inboxId);
-      if (h && !h.seen_at) { queue({ kind: 'help_seen', help_id: S.inboxId }); }
+      if (h && !h.seen_at && !E.flMaintState(h)) { queue({ kind: 'help_seen', help_id: S.inboxId }); }   /* 89: a Maintenance call says On my way by its button */
       S.overlay = 'inbox'; return draw();
     }
     if (a === 'help-done') { queue({ kind: 'help_done', help_id: S.inboxId }); S.overlay = null; return draw(); }

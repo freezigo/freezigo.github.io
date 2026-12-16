@@ -129,8 +129,9 @@ const ENGINE_PM = (function () {
     const r = (board.requests || []).filter(x => x.wo_id === order.wo_id && (x.issued || x.requested));
     const given = r.filter(x => x.issued).map(x => x.section), wait = r.filter(x => !x.issued).map(x => x.section);
     if (!given.length && !wait.length) { return ''; }
-    if (!given.length) { return 'Parts waiting: ' + wait.join(', '); }
-    return 'Parts given: ' + given.join(', ') + (wait.length ? ' · waiting: ' + wait.join(', ') : '');
+    const secs = l => (l.length > 1 ? 'sections ' : 'section ') + l.join(', ');   /* 89 (erp_sop88's finding 2): "3" read as three parts */
+    if (!given.length) { return 'Parts waiting: ' + secs(wait); }
+    return 'Parts given: ' + secs(given) + (wait.length ? ' · waiting: ' + secs(wait) : '');
   }
 
   return { pmShortSop, pmSerialFormat, pmNextSerials, pmCheckSerials, pmTiles, pmCounts, pmTable, pmStoreLine };

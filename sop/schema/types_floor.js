@@ -158,7 +158,9 @@ const TYPES_FLOOR = (function () {
     f('solved', 'bool', false, 'The worker\'s answer to "solved?": true; ✗ reopens it.', '', { since: '1.9' }),
     f('solved_at', 'datetime', false, 'When.', '', { since: '1.9' }),
     f('passed_to', 'uuid', false, 'Passed to: ' + PERSON, '', { since: '1.9' }),
-    f('passed_at', 'datetime', false, 'When.', '', { since: '1.9' })
+    f('passed_at', 'datetime', false, 'When.', '', { since: '1.9' }),
+    f('called', 'uuid', false, 'The Maintenance person the lead picked for a ⚙️ Machine down (another by help_call): ' + PERSON, '', { since: '1.13' }),
+    f('called_at', 'datetime', false, 'When he was called.', '', { since: '1.13' })
   ]) };
   tables.floor_help_log = { key: ['log_id'], fields: [
     f('log_id', 'text', true, 'Device id + running number of the row that made the change.', 'PJE0M-000205', { since: '1.9' }),
@@ -278,6 +280,6 @@ const TYPES_FLOOR = (function () {
     f('changed_at', 'datetime', false, 'When.', '')
   ] };
 
-  return { version: '1.12', tables: tables };
+  return { version: '1.13', tables: tables };
 })();
 if (typeof module !== 'undefined') module.exports = TYPES_FLOOR;

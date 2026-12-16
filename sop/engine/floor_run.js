@@ -746,7 +746,8 @@ const ENGINE_FLOOR_RUN = (function () {
      Store, Maintenance their own) or passed to him; never his own; 🛡️ first, then oldest */
   function flHelpInbox(reqs, me, roles) {
     const R = roles || [], sup = R.indexOf('Supervisor') >= 0 || R.indexOf('QC') >= 0;
-    const mine = q => q.passed_to === me || (q.to_role === 'All' && sup) || (q.to_role === 'Supervisor' && sup) || ((q.to_role === 'Store' || q.to_role === 'Maintenance') && R.indexOf(q.to_role) >= 0);
+    const mine = q => q.passed_to === me || (q.to_role === 'All' && sup) || (q.to_role === 'Supervisor' && sup) ||
+      ((q.to_role === 'Store' || q.to_role === 'Maintenance') && R.indexOf(q.to_role) >= 0 && !(q.to_role === 'Maintenance' && q.called && q.called !== me && q.passed_to !== me));   /* 89: a called Maintenance call to him only */
     return (reqs || []).filter(q => !q.done_at && q.person_id !== me && mine(q))
       .sort((a, b) => ((a.reason === 'safety' ? 0 : 1) - (b.reason === 'safety' ? 0 : 1)) || (ms(a.at) - ms(b.at))).map(q => q.help_id);
   }
@@ -838,7 +839,39 @@ const ENGINE_FLOOR_RUN = (function () {
     return (items || []).map(i => (i.qty && String(i.qty).trim() ? String(i.qty).trim() + ' · ' : '') + String(i.material || ''));
   }
 
-  return { flStoreWait, flStoreCards, flStoreItems, flViewScope, flViewBar, flViewAllowed, flSecName, flWarnText, flNeedsDraft, flSignRole, flCheckLine, flToolName, flRepeatOf, flTapView, flWait, flWaitLeft, flGoodBad, flListItems, flSerialWrite, flSetupAnswer, flHelpers, flUnitWord,
+  /* ---- build 89, the photo door while viewing and the Maintenance role (FROM_UI_CHAT_16DEC sections 1 and 2; tests/golden88.js) ---- */
+  /* flDoorAsk(token, access, names) → the read door's question: a floor token with the site key; else, viewing, the office login (no
+     p_token is ever sent then); neither: null (erp_sop86's REPLY "The question, answered") */
+  function flDoorAsk(token, access, names) {
+    if (token) { return { bearer: 'site', body: { p_token: token, p_names: names || [] } }; }
+    if (access) { return { bearer: 'login', body: { p_names: names || [] } }; }
+    return null;
+  }
+  /* flDoorWhy(answer, lang) → 1 b: the door's 403 "floor_view" in plain words (Gujarati and Hindi: drafts, Divyal checks); else '' */
+  const DOOR_WHY = { en: 'Photos need "floor view". Ask Raj, Samrat or Vishal.', gu: 'ફોટા માટે "floor view" જોઈએ. રાજ, સમ્રાટ કે વિશાલને પૂછો.', hi: 'फ़ोटो के लिए "floor view" चाहिए. राज, सम्राट या विशाल से पूछें.' };
+  function flDoorWhy(a, lang) {
+    if (!a || a.status !== 403 || !a.j || a.j.why !== 'floor_view') { return ''; }
+    return DOOR_WHY[lang] || DOOR_WHY.en;
+  }
+  /* flSectionMachines(plan, section) → 2 c: the plan's tools of type Machine named in the section's steps' tool text (the name before ':'),
+     in the plan's order; none: [] */
+  function flSectionMachines(plan, section) {
+    if (!plan) { return []; }
+    const text = (plan.steps || []).filter(s => Number(s.section) === Number(section)).map(s => String(s.tool || '').toLowerCase()).join(' | ');
+    return (plan.tools || []).filter(t => /^machine$/i.test(String(t.type || '').trim())).map(t => String(t.name || '').split(':')[0].trim())
+      .filter((n, i, a) => n && a.indexOf(n) === i && text.indexOf(n.replace(/\s*\([^)]*\)\s*$/, '').toLowerCase()) >= 0);   /* "(welding gas)" is not in the step's words */
+  }
+  /* flMaintPeople(people, me) → 2 b: the active floor people who hold Maintenance, never me, by name */
+  function flMaintPeople(people, me) {
+    return (people || []).filter(p => p.active !== false && p.id !== me && flRoles(p).indexOf('Maintenance') >= 0)
+      .map(p => ({ id: p.id, name: p.name })).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+  }
+  /* flMaintState(req) → 2 c: a Machine down call to Maintenance: called, onway (On my way), fixed; else null */
+  function flMaintState(q) {
+    if (!q || q.reason !== 'machine' || q.to_role !== 'Maintenance') { return null; }
+    return q.done_at ? 'fixed' : q.seen_at ? 'onway' : 'called';
+  }
+  return { flDoorAsk, flDoorWhy, flSectionMachines, flMaintPeople, flMaintState, flStoreWait, flStoreCards, flStoreItems, flViewScope, flViewBar, flViewAllowed, flSecName, flWarnText, flNeedsDraft, flSignRole, flCheckLine, flToolName, flRepeatOf, flTapView, flWait, flWaitLeft, flGoodBad, flListItems, flSerialWrite, flSetupAnswer, flHelpers, flUnitWord,
     flAutoHelp, flHelpRoute, flHelpState, flHelpInbox, flHelpOpen, flEscalate, HELP_REASONS,
     flFailView, flIfFail, flDoneFails, flCanEdit, flValues, flParts, flCheckText, flRestartNext, flRunSteps, flNeeds, flCards, flSteps, flView, flNext, flSkip, flAsks, flRepeat, flRepairs, flSetups, flJudge, flWarnIcons, flDefects, flSummary, flSuper, flCanSign, flQcNone, flPicCaption, flCallList, flCalls, flRoles, flCrewList, flNewMark, flInstallCase,
     flLine, flDefectName, flDoneView, flTimeShown, flQueue, flCanUndo, flWhyIcon, flPhotoFiles, flPhotoNames, flStepPhoto, flDefectPhoto, flPhotoAsk, flPhotoKeep, flStepPictures, flDrawings, flHoldPhotoNames, PAUSE_REASONS };

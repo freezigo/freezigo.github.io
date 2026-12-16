@@ -323,3 +323,17 @@ button { font: inherit; color: inherit; border: 0; border-radius: 14px; cursor: 
 .storecard .big { font-size: 30px; font-weight: 800; }
 .storecard .why { color: var(--red); font-weight: 700; }
 .storecard .bottom .main { flex: 1; }
+
+/* 89 (FROM_UI_CHAT_16DEC 1 b and 2): the door's refusal under the view bar; the Maintenance pick, the lead's line, the Maintenance card */
+.doorwhy { background: #4a3a10; color: #ffe7a3; font-size: 16px; padding: 6px 10px; border-radius: 8px; margin: 0 0 8px; position: sticky; top: 52px; z-index: 5; }
+.maintpick { display: flex; flex-direction: column; gap: 10px; }
+.maintpick .big, .maintcard .big { font-size: 34px; }
+.maintpick .tiles { display: flex; flex-direction: column; gap: 10px; }
+.maintpick .tile { min-height: 64px; font-size: 22px; }
+.hreq.maint .who { font-size: 18px; }
+.hreq.maint .callother { margin-left: auto; display: inline-flex; flex-direction: column; align-items: center; min-width: 64px; min-height: 52px; font-size: 22px; }
+.hreq.maint .callother small { font-size: 11px; color: #c9d1dc; }
+.maintcard .serial { font-size: 26px; font-weight: 700; }
+.maintcard .bottom { display: flex; gap: 10px; }
+.maintcard .bottom .main { flex: 1; }
+.maintcard .bottom .main.onway { background: var(--amber); color: #14181f; }
