@@ -111,8 +111,8 @@
     const key = r => r.kind + '|' + r.wo_id + '|' + (r.section || '');
     const row = r => '<div class="stock-row" data-stock="' + esc(key(r)) + '"><b>' + esc(r.serial || r.wo_id) + '</b> <span class="muted">' + esc(r.wo_id) + '</span> · ' + esc(r.what) +
       ' · ' + esc(r.who || '') + ' · ' + esc(when(r.at)) + (r.parts.length ? '<ul>' + r.parts.map(p => '<li>' + esc(p) + '</li>').join('') + '</ul>' : '') +
-      '<div class="ent"><a class="pm-go" href="' + esc(home) + '" target="_self">Put in ERP stock</a> <span class="muted">or</span> <input data-ref="' + esc(key(r)) + '" placeholder="TRF-WEB-1234"> ' +
-      '<button data-entered="' + esc(key(r)) + '">Entered by hand</button></div></div>';
+      '<div class="ent"><a class="pm-go" href="' + esc(home) + '" target="_self">Put in ERP stock</a>' + (CONFIG.stock_by_hand ? ' <span class="muted">or</span> <input data-ref="' + esc(key(r)) + '" placeholder="TRF-WEB-1234"> ' +
+      '<button data-entered="' + esc(key(r)) + '">Entered by hand</button>' : ' <span class="muted">in the ERP: Home, Updates, Put in stock</span>') + '</div></div>';   /* 91 (erp_sop88b's finding 1): one place to enter */
     const done = (s.entered || []).slice(0, 5).map(x => '<li>' + esc(x.serial || x.wo_id) + (x.section ? ' section ' + esc(x.section) : ' tank') + ': ' + esc(x.entry_ref || '') + ' · ' + esc(x.entry_by_name || '') + ' · ' + esc(when(x.entry_at)) + '</li>').join('');
     return '<div class="card stock-card" id="pm-stock"><h3>Stock entries to put in ERP: ' + rows.length + '</h3>' +
       '<p class="muted">The store\'s Given and the tanks taken in change no ERPNext stock. One of Raj, Samrat or Vishal puts each in ERP stock. The floor does not wait for it.</p>' +
@@ -226,7 +226,7 @@
     const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     const nice = d => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d || '')); return m ? Number(m[3]) + ' ' + MON[Number(m[2]) - 1] + ' ' + m[1] : String(d || ''); };
     const KINDS = [['sections', 'Time per section', false], ['people', 'Time per person', true], ['serials', 'Labour per serial', false], ['yield', 'Quality: first-pass yield and defects', false],
-      ['plan', 'Standard vs actual', true], ['help', 'Help requests', false], ['calls', 'Hold wait', true]];   /* 84 (items 20 and 26): the 🙋 requests; 84d (12DEC 5 m): the hold wait, See time only */
+      ['plan', 'Standard vs actual', true], ['help', 'Help requests', false], ['calls', 'Hold wait', true], ['rd', 'R&D and Service', false]];   /* 91 (18DEC 5 h): minutes only with See time */   /* 84 (items 20 and 26): the 🙋 requests; 84d (12DEC 5 m): the hold wait, See time only */
     const st = { kind: 'sections', data: {}, read_at: '', f: null };
     function filters() {
       if (!st.f) { const d = today(); st.f = { from: d.slice(0, 8) + '01', to: d, sop: '', serial: '', section: '', person: '', test: false, cancelled: false, stopped: false }; }
@@ -243,6 +243,7 @@
       st.data = {};
       list.forEach((k, i) => { st.data[k] = got[i]; });
       try { st.data.help = await rpc('sop_report_help', { p: dbF() }); } catch (e) { st.data.help = null; }   /* 84: before the step of 84 the Help tab says so */
+      try { st.data.rd = await rpc('sop_report_rd', { p: dbF() }); } catch (e) { st.data.rd = null; }   /* 91: before the step of 91 the tab says so */
       st.data.calls = null;
       if (see()) { try { st.data.calls = await rpc('sop_report_calls', { p: dbF() }); } catch (e) { st.data.calls = null; } }   /* 84d: before the step of 84d the Hold wait tab says so */
       const n = new Intl.DateTimeFormat('en-GB', { timeZone: CONFIG.timezone || 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date());
@@ -294,6 +295,11 @@
         return '<h3>Help per step and reason</h3>' + table(h, 'rp-help') + '<h3>Steps to make clearer</h3>' + table(h.clear, 'rp-clearer') +
           '<h3>Help per 100 steps per person</h3>' + table(h.per100, 'rp-help-people') + '<h3>All requests</h3>' + table({ cols: ALL, rows: rows, total: { state: '', day: '' }, line: rows.length + (rows.length === 1 ? ' request' : ' requests') }, 'rp-help-all');
       }
+      if (k === 'rd') {   /* 91 (18DEC 5 h): per day, kind, job and person; the notes */
+        if (!d.rd) { return '<p class="muted">The R&amp;D and Service time comes with the database step of build 91.</p>'; }
+        const r = R.rpRd(d.rd, f, d.rd.now);
+        return '<h3>R&amp;D and Service per day, job and person</h3>' + table(r, 'rp-rd') + '<h3>Notes</h3>' + table(r.notes, 'rp-rd-notes');
+      }
       if (k === 'calls') {   /* 84d (12DEC 5 m): each call to sign a hold or an asked ✗, then per person called (See time only) */
         if (!d.calls) { return '<p class="muted">The hold wait comes with the database step of build 84d.</p>'; }
         const c = R.rpCalls(d.calls, f, d.calls.now);
@@ -336,7 +342,7 @@
     }
     function excel() {
       const d = st.data;
-      const all = Object.assign({}, d.sections, { defects: (d.yield && d.yield.defects) || [], help: d.help || undefined, calls: d.calls || undefined });
+      const all = Object.assign({}, d.sections, { defects: (d.yield && d.yield.defects) || [], help: d.help || undefined, calls: d.calls || undefined, rd: d.rd || undefined });
       const f = enF();
       const at = new Intl.DateTimeFormat('en-CA', { timeZone: CONFIG.timezone || 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date()).replace(',', '');
       const bytes = ENGINE_XLSX.xlsxBook(R.rpBook(all, f, all.now, { made_by: S.me.name, made_at: at, build: CONFIG.builder_build }));
@@ -363,13 +369,37 @@
     return { load, html, click, change, input, state: st };
   })();
 
+  /* ---- build 91 (FROM_UI_CHAT_18DEC 5 b): the R&D and Service jobs; Divyal, Samrat, Raj or Vishal add one or close it ---- */
+  const RD = { data: null, form: { kind: 'R&D', name: '', note: '' } };
+  async function rdLoad() { try { RD.data = await rpc('sop_report_rd', { p: {} }); } catch (e) { RD.data = { error: e.message }; } }
+  function rdHtml() {
+    const d = RD.data;
+    if (!d) { return '<p class="muted">Reading the R&amp;D and Service jobs…</p>'; }
+    if (d.error) { return '<p class="muted" id="rd-none">The R&amp;D and Service jobs come with the database step of build 91. (' + esc(d.error) + ')</p>'; }
+    const open = (d.runs || []).filter(r => r.status !== 'Stopped');
+    const name = r => { const j = (d.jobs || []).find(x => x.job_id === r.job_id); return j ? j.name : 'Other: ' + (r.other_note || ''); };
+    const f = RD.form;
+    const form = d.can_edit ? '<div class="card" id="rd-form"><h3>New job</h3>' +
+      '<div class="rd-f"><label>Kind</label><select id="rd-kind"><option' + (f.kind === 'R&D' ? ' selected' : '') + '>R&amp;D</option><option' + (f.kind === 'Service' ? ' selected' : '') + '>Service</option></select>' +
+      '<div class="note">R&amp;D for trials and new designs, Service for a customer\'s machine. Example: R&amp;D.</div></div>' +
+      '<div class="rd-f"><label>Job name</label><input id="rd-name" maxlength="80" value="' + esc(f.name) + '" style="width:320px"><div class="note">What the floor sees on the phone, 2 to 80 letters. Example: Heat exchanger trial.</div></div>' +
+      '<div class="rd-f"><label>Note</label><input id="rd-note" maxlength="300" value="' + esc(f.note) + '" style="width:420px"><div class="note">Optional: the customer, the machine, what is wrong. Example: Amul Anand, BMC 2 KL, compressor trips.</div></div>' +
+      '<button class="pm-go" id="rd-add">Add job</button></div>' : '';
+    const jobRow = j => '<tr><td>' + esc(j.job_id) + '</td><td>' + esc(j.kind) + '</td><td>' + esc(j.name) + '</td><td>' + esc(j.note || '') + '</td><td>' + esc(j.status) + '</td><td>' + esc(j.added_by || '') + '</td><td>' +
+      (d.can_edit ? '<button class="pm-plain" data-rdjob="' + esc(j.job_id) + '" data-rdto="' + (j.status === 'Open' ? 'Closed' : 'Open') + '">' + (j.status === 'Open' ? 'Close' : 'Open again') + '</button>' : '') + '</td></tr>';
+    return '<div id="rd-tab">' + form + '<h3>Jobs</h3>' + ((d.jobs || []).length ? '<table class="grid" id="rd-jobs"><thead><tr><th>ID</th><th>Kind</th><th>Job</th><th>Note</th><th>Status</th><th>Added by</th><th></th></tr></thead><tbody>' +
+      d.jobs.map(jobRow).join('') + '</tbody></table>' : '<p class="muted">No jobs yet.</p>') +
+      '<h3>On the floor now</h3>' + (open.length ? '<ul id="rd-open">' + open.map(r => '<li>' + (r.status === 'Paused' ? '⏸ ' : '▶ ') + esc(r.kind) + ': ' + esc(name(r)) + ' · ' + esc(r.lead || '') + '</li>').join('') + '</ul>' : '<p class="muted">Nobody is on an R&amp;D or Service job.</p>') +
+      '<p class="muted">Time per job, person and day: Reports, R&amp;D and Service.</p></div>';
+  }
+
   /* ---- drawing and the clicks ---- */
   function draw() {
     if (!S.board) { return; }
     const keep = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.serial;
     $('pm').innerHTML = '<div class="pm-tabs"><button data-tab="board"' + (S.tab === 'board' ? ' class="active"' : '') + '>WIP board</button><button data-tab="list"' +
-      (S.tab === 'list' ? ' class="active"' : '') + '>Work orders</button>' + (canReports() ? '<button data-tab="reports"' + (S.tab === 'reports' ? ' class="active"' : '') + '>Reports</button>' : '') +
-      '</div><div id="pm-body">' + (S.tab === 'board' ? boardHtml() : S.tab === 'reports' && canReports() ? REPORTS.html() : listHtml()) + '</div>';
+      (S.tab === 'list' ? ' class="active"' : '') + '>Work orders</button>' + '<button data-tab="rd"' + (S.tab === 'rd' ? ' class="active"' : '') + '>R&amp;D and Service</button>' + (canReports() ? '<button data-tab="reports"' + (S.tab === 'reports' ? ' class="active"' : '') + '>Reports</button>' : '') +
+      '</div><div id="pm-body">' + (S.tab === 'board' ? boardHtml() : S.tab === 'rd' ? rdHtml() : S.tab === 'reports' && canReports() ? REPORTS.html() : listHtml()) + '</div>';
     if (keep !== undefined) { const el = document.querySelector('[data-serial="' + keep + '"]'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }
   }
   function refusalOnly() {
@@ -403,7 +433,7 @@
       const to = !S.store.wait_on;
       return act(async () => { await rpc('sop_store_switch_set', { p_wait: to }); S.msg = 'The floor waits for the store: ' + (to ? 'On' : 'Off') + '.'; await loadBoard(); draw(); });
     }
-    if (t.dataset.entered && S.stock) {   /* 88b: Entered by hand; the database checks the person and the voucher again and writes the History row */
+    if (t.dataset.entered && S.stock && CONFIG.stock_by_hand) {   /* 88b: Entered by hand; the database checks the person and the voucher again and writes the History row */
       const k = t.dataset.entered.split('|'), inp = document.querySelector('[data-ref="' + t.dataset.entered + '"]'), ref = inp ? inp.value : '';
       const why = E2.pmEnteredCheck(ref);
       if (why) { return alertLine('Not entered: ' + why); }
@@ -415,7 +445,17 @@
       if (why) { return alertLine('Not changed: ' + why); }
       return act(async () => { await rpc('sop_call_times_set', { p_kind: k, p_first: Number(a), p_second: Number(b) }); S.msg = 'Calls that move up the line, ' + (KIND_WORD[k] || k) + ': ' + a + ' and ' + b + ' minutes.'; await loadBoard(); draw(); });
     }
-    if (t.dataset.tab) { S.tab = t.dataset.tab; if (S.tab === 'reports' && !S.rep) { return act(async () => { await REPORTS.load(); draw(); }); } return draw(); }
+    if (t.dataset.tab) { S.tab = t.dataset.tab; if (S.tab === 'rd') { return act(async () => { await rdLoad(); draw(); }); } if (S.tab === 'reports' && !S.rep) { return act(async () => { await REPORTS.load(); draw(); }); } return draw(); }
+    if (t.id === 'rd-add') {   /* 91: the database checks the person and the name again and writes the History row */
+      const f = RD.form; f.kind = $('rd-kind').value; f.name = $('rd-name').value; f.note = $('rd-note').value;
+      const why = E.pmRdJobCheck(f, (RD.data && RD.data.jobs) || []);
+      if (why) { return alertLine('Not added: ' + why); }
+      return act(async () => { const r = await rpc('sop_rd_job_save', { p: { kind: f.kind, name: f.name.trim(), note: f.note.trim() } }); S.msg = 'Added ' + r.job_id + ': ' + f.name.trim() + '. The floor sees it on the phone.'; RD.form = { kind: f.kind, name: '', note: '' }; await rdLoad(); draw(); });
+    }
+    if (t.dataset.rdjob) {
+      const id = t.dataset.rdjob, to = t.dataset.rdto;
+      return act(async () => { await rpc('sop_rd_job_save', { p: { job_id: id, status: to } }); S.msg = id + ': ' + to + '.'; await rdLoad(); draw(); });
+    }
     if (t.closest('#rp')) { return REPORTS.click(t); }
     if (t.id === 'pm-reload') { return act(async () => { await loadBoard(); draw(); }); }
     if (t.dataset.wo) { S.open = S.open === t.dataset.wo ? null : t.dataset.wo; return draw(); }

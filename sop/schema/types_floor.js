@@ -28,6 +28,10 @@
    work order: the parts given per section, the finished tank sent to the store and the store's answer, the switch of the wait).
    1.15 (build 88b; FROM_UI_CHAT_18DEC 4 b): store_issues and store_handovers entry_state, entry_by_name, entry_at, entry_ref (the stock
    entry Raj, Samrat or Vishal put in ERP: a store issue or a receipt makes none by itself).
+   1.16 (build 91; FROM_UI_CHAT_18DEC part 5, Vishal 18 Dec 2026 01:55 and about 02:05 IST): the R&D and Service time: rd_jobs (the jobs
+   kept on the Work orders page), rd_runs (one time on a job, from a phone, Running, Paused or Stopped; Other with its note), rd_people
+   (who was on it, join and leave), rd_pauses (a pause stops everyone), rd_notes (text and a photo), rd_log (every phone row taken, by its
+   id), made by the step 20261218040100_sop_rd_91. No minutes on a phone; the minutes are counted for See time only.
    Every floor row carries recorded_at (device clock when made) and
    synced_at (server clock when stored; null while offline).
    Classic script in the browser (global TYPES_FLOOR); module in Node. */
@@ -302,6 +306,49 @@ const TYPES_FLOOR = (function () {
     f('changed_at', 'datetime', false, 'When.', '')
   ] };
 
-  return { version: '1.15', tables: tables };
+  /* 1.16 (build 91, FROM_UI_CHAT_18DEC part 5): the R&D and Service time */
+  tables.rd_jobs = { key: ['job_id'], since: '1.16', fields: [
+    f('job_id', 'text', true, 'RD-0001 for R&D, SV-0001 for Service; made by the database.', 'RD-0001'),
+    f('kind', 'text', true, 'R&D or Service.', 'R&D'),
+    f('name', 'text', true, 'What the floor sees, 2 to 80 letters.', 'Heat exchanger trial'),
+    f('note', 'text', false, 'The customer, the machine, what is wrong; at most 300 letters.', 'Amul Anand, BMC 2 KL'),
+    f('status', 'text', true, 'Open (on the phones) or Closed.', 'Open'),
+    f('added_by', 'text', true, 'Divyal, Samrat, Raj or Vishal.', 'Divyal'),
+    f('added_at', 'datetime', true, 'When.', '2026-12-18T10:00:00+05:30'),
+    f('closed_by', 'text', false, 'Who closed it.', 'Vishal'),
+    f('closed_at', 'datetime', false, 'When.', '')
+  ] };
+  tables.rd_runs = { key: ['run_id'], since: '1.16', fields: [
+    f('run_id', 'text', true, 'The phone\'s row id of the Start.', 'P7K2-000123'),
+    f('job_id', 'text', false, 'The job of the list; empty for Other.', 'RD-0001'),
+    f('kind', 'text', true, 'R&D or Service.', 'Service'),
+    f('other_note', 'text', false, 'Other: the note typed on the phone, 2 to 120 letters; empty with a job of the list.', 'Amul BMC compressor'),
+    f('lead', 'uuid', true, 'The floor person who started it.', ''),
+    f('status', 'text', true, 'Running, Paused or Stopped; one Running or Paused per person.', 'Running'),
+    f('started_at', 'datetime', true, 'Start, phone time.', ''),
+    f('finished_at', 'datetime', false, 'Stop, phone time.', ''),
+    f('still_at', 'datetime', false, 'The last "Still working?" yes (after 12 hours).', ''),
+    f('stop_by', 'uuid', false, 'Who stopped it: the lead, or a Supervisor after 12 hours.', ''),
+    f('stop_why', 'text', false, 'The Supervisor\'s reason, 2 to 80 letters.', 'Went home, forgot Stop')
+  ].concat(STAMP) };
+  tables.rd_people = { key: ['run_id', 'person_id', 'joined_at'], since: '1.16', fields: [
+    f('run_id', 'text', true, 'The job\'s time.', ''), f('person_id', 'uuid', true, 'The lead or a helper (no phone).', ''),
+    f('joined_at', 'datetime', true, 'Phone time.', ''), f('left_at', 'datetime', false, 'Phone time; empty while on it.', '')
+  ].concat(STAMP) };
+  tables.rd_pauses = { key: ['pause_id'], since: '1.16', fields: [
+    f('pause_id', 'text', true, 'The phone\'s row id of the Pause.', ''), f('run_id', 'text', true, 'The job\'s time.', ''),
+    f('paused_at', 'datetime', true, 'Phone time.', ''), f('resumed_at', 'datetime', false, 'Phone time of Resume or Stop.', ''), f('by', 'uuid', true, 'The lead.', '')
+  ].concat(STAMP) };
+  tables.rd_notes = { key: ['note_id'], since: '1.16', fields: [
+    f('note_id', 'text', true, 'The phone\'s row id.', ''), f('run_id', 'text', true, 'The job\'s time.', ''), f('person_id', 'uuid', true, 'Who wrote it.', ''),
+    f('text', 'text', false, 'At most 500 letters.', 'Brazed joint leaks at 12 bar'), f('photo_file', 'text', false, 'The photo door\'s path.', 'floor/2026-12-18/x.jpg'),
+    f('at', 'datetime', true, 'Phone time.', '')
+  ].concat(STAMP) };
+  tables.rd_log = { key: ['id'], since: '1.16', fields: [
+    f('id', 'text', true, 'The phone\'s row id (taken once).', ''), f('run_id', 'text', false, 'The job\'s time.', ''), f('kind', 'text', true, 'rd_start, rd_pause, rd_resume, rd_stop, rd_still, rd_join, rd_leave or rd_note.', 'rd_pause'),
+    f('person_id', 'uuid', true, 'Who sent it.', ''), f('at', 'datetime', true, 'Phone time.', '')
+  ].concat(STAMP) };
+
+  return { version: '1.16', tables: tables };
 })();
 if (typeof module !== 'undefined') module.exports = TYPES_FLOOR;

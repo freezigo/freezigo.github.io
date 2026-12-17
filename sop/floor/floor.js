@@ -26,13 +26,18 @@
    and the active floor people; a tap shows the Floor App as that role or that person, look only (engine flViewScope, flViewAllowed): the
    phone holds no floor token while viewing, every tap that would write does nothing, and the database refuses (public.sop_floor_view
    reads, it writes nothing). A bar on top of every viewed screen ("Viewing as Umesh", engine flViewBar), one tap back to the switch. The
-   long press stays for an SOP person with edit (8 e); the New SOP tile on the switch (8 h) (tests/golden84.js, tests/floor86_check.js). */
+   long press stays for an SOP person with edit (8 e); the New SOP tile on the switch (8 h) (tests/golden84.js, tests/floor86_check.js).
+   Build 91 (spec/example_push_rd_91.md): the phone rings for its person's calls with the app shut (handover\FLOOR_PEOPLE.md part 12 A: 🔔
+   in Settings and once after a sign-in, from a tap; saved again quietly at a sign-in, a new language or each hour; dropped at Sign out;
+   Test ring), and the R&D and Service time (FROM_UI_CHAT_18DEC part 5: the tile 🔬, a job from the list or Other with a note, ▶ ⏸ ⏹ 📝 and
+   helpers; no minutes; "Still working?" after 12 hours) (tests/golden91.js, tests/push_rd91_check.js). */
 (function () {
   'use strict';
   const E = ENGINE_FLOOR_RUN;
   const O = CONFIG.online;
   const K = { token: 'fz.floor.token', person: 'fz.floor.person', lang: 'fz.floor.lang', dev: 'fz.floor.device', n: 'fz.floor.n', queue: 'fz.floor.queue',
-    jobs: 'fz.floor.jobs', people: 'fz.floor.people', pics: 'fz.floor.pics', taps: 'fz.floor.taps', ticks: 'fz.floor.ticks', waits: 'fz.floor.waits', heard: 'fz.floor.heard', called: 'fz.floor.called', office: 'fz.floor.office', store: 'fz.floor.store' };
+    jobs: 'fz.floor.jobs', people: 'fz.floor.people', pics: 'fz.floor.pics', taps: 'fz.floor.taps', ticks: 'fz.floor.ticks', waits: 'fz.floor.waits', heard: 'fz.floor.heard', called: 'fz.floor.called', office: 'fz.floor.office', store: 'fz.floor.store',
+    ring: 'fz.floor.ring', ringAsk: 'fz.floor.ringask', ringSaved: 'fz.floor.ringsaved', rd: 'fz.floor.rd' };
   const WORDS = {
     start: { en: 'Start', gu: 'શરૂ કરો', hi: 'शुरू करें' }, finish: { en: 'Finish', gu: 'પૂરું કરો', hi: 'पूरा करें' },
     hold: { en: 'Hold started', gu: 'હોલ્ડ શરૂ', hi: 'होल्ड शुरू' }, serial: { en: 'Serial', gu: 'સીરીયલ', hi: 'सीरियल' },
@@ -69,7 +74,16 @@
     Safety: { en: 'Safety', gu: 'સલામતી', hi: 'सुरक्षा' },
     goggles: { en: 'Goggles', gu: 'ગોગલ્સ', hi: 'चश्मा' }, gloves: { en: 'Gloves', gu: 'મોજા', hi: 'दस्ताने' }, shoes: { en: 'Safety shoes', gu: 'સેફ્ટી શૂઝ', hi: 'सेफ्टी जूते' },
     sleeves: { en: 'Full sleeves', gu: 'આખી બાંય', hi: 'पूरी बाँह' }, chain: { en: 'Chain', gu: 'સાંકળ', hi: 'चेन' }, mask: { en: 'Mask', gu: 'માસ્ક', hi: 'मास्क' },
-    ear: { en: 'Ear plugs', gu: 'કાનના પ્લગ', hi: 'कान के प्लग' }, ppe: { en: 'Safety', gu: 'સલામતી', hi: 'सुरक्षा' }
+    ear: { en: 'Ear plugs', gu: 'કાનના પ્લગ', hi: 'कान के प्लग' }, ppe: { en: 'Safety', gu: 'સલામતી', hi: 'सुरक्षा' },
+    /* 91: ringing and the R&D and Service time; drafts, Divyal checks (guesses doc) */
+    ring: { en: 'Ring this phone', gu: 'આ ફોન વગાડો', hi: 'यह फ़ोन बजाएँ' }, ringstop: { en: 'Stop ringing', gu: 'રિંગ બંધ', hi: 'रिंग बंद' },
+    testring: { en: 'Test ring', gu: 'ટેસ્ટ રિંગ', hi: 'टेस्ट रिंग' }, rd: { en: 'R&D / Service', gu: 'R&D / સર્વિસ', hi: 'R&D / सर्विस' },
+    'R&D': { en: 'R&D', gu: 'R&D', hi: 'R&D' }, Service: { en: 'Service', gu: 'સર્વિસ', hi: 'सर्विस' }, resume: { en: 'Resume', gu: 'ફરી શરૂ', hi: 'फिर शुरू' },
+    stop: { en: 'Stop', gu: 'બંધ કરો', hi: 'बंद करें' }, note: { en: 'Note', gu: 'નોંધ', hi: 'नोट' }, helpers: { en: 'Helpers', gu: 'હેલ્પર', hi: 'हेल्पर' },
+    still: { en: 'Still working?', gu: 'હજી કામ ચાલુ છે?', hi: 'अभी भी काम चल रहा है?' }, save: { en: 'Save', gu: 'સાચવો', hi: 'सहेजें' },
+    rdbusy: { en: 'A job is open: stop it first', gu: 'એક કામ ચાલુ છે: પહેલાં બંધ કરો', hi: 'एक काम चालू है: पहले बंद करें' },
+    rdsection: { en: 'Pause or leave the section first', gu: 'પહેલાં વિભાગ રોકો અથવા છોડો', hi: 'पहले सेक्शन रोकें या छोड़ें' },
+    rdlong: { en: 'Open 12 hours', gu: '12 કલાકથી ચાલુ', hi: '12 घंटे से चालू' }, why: { en: 'Why', gu: 'કેમ', hi: 'क्यों' }
   };
   /* 84 (item 16): one word under each refusal icon of the red cloud (drafts) */
   const WHY_WORD = { hold: 'waiting', run_paused: 'pause', run_stopped: 'refused', stopped: 'refused', needs: 'waiting', role: 'refused', not_yours: 'refused', taken: 'refused',
@@ -119,7 +133,8 @@
     people: ls.get(K.people, []), screen: 'jobs', pick: null, pin: '', pinBad: false, wo: null, section: null, run: null, crewPick: [], entry: '', slip: false,
     flash: null, defect: null, shot: null, shotUrl: null, noPhotoOk: false, overlay: null, syncing: false, online: true, summary: null, sign: null,
     kept: ls.get(K.pics, { have: {}, missing: {} }), picUrl: {}, picBusy: false, photoName: null,
-    taps: ls.get(K.taps, {}), ticks: ls.get(K.ticks, {}), waits: ls.get(K.waits, {}), heard: ls.get(K.heard, []), called: ls.get(K.called, {}), call: null, noHelperBy: null, helpPick: null, checkOpen: false
+    taps: ls.get(K.taps, {}), ticks: ls.get(K.ticks, {}), waits: ls.get(K.waits, {}), heard: ls.get(K.heard, []), called: ls.get(K.called, {}), call: null, noHelperBy: null, helpPick: null, checkOpen: false,
+    rd: ls.get(K.rd, null), rdKind: null, rdOther: null, ringMsg: null
   };
   const w = k => (WORDS[k] && (WORDS[k][S.lang] || WORDS[k].en)) || k;
   const esc = t => String(t === null || t === undefined ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -286,7 +301,7 @@
     try {
       const q = E.flQueue(S.queue);
       for (const r of q.send) {
-        if (r.photo_local && !r.photo_file) {
+        if (r.photo_local && !r.photo_file && !isRd(r)) {
           const blob = await photos.get(r.photo_local);
           if (blob) {
             const a = await sendPhoto(blob, r.key);
@@ -303,8 +318,28 @@
         if (o.ok) { r.sent = true; } else { r.refused = o.why; }
         saveQueue();
       }
-      const send = E.flQueue(S.queue).send.filter(r => !r.photo_local && r.kind !== 'store');   /* a row whose photo is not sent yet waits for the next round */
-      if (send.length < E.flQueue(S.queue).send.filter(r => r.kind !== 'store').length) { S.again = true; }
+      /* 91 (18DEC 5): the R&D and Service rows go to sop_rd_sync, a note's photo first through the photo door (its Key: the note's id) */
+      for (const r of E.flQueue(S.queue).send.filter(isRd)) {
+        if (r.photo_local && !r.photo_file) {
+          const blob = await photos.get(r.photo_local);
+          if (blob) {
+            const a = await sendPhoto(blob, r.id);
+            if (a.status === 401) { return signInAgain(); }
+            if (!a.j.ok) { r.refused = 'photo_' + a.j.why; saveQueue(); continue; }
+            r.photo_file = a.j.path; await photos.del(r.photo_local); delete r.photo_local; saveQueue();
+          }
+        }
+      }
+      const rdSend = E.flQueue(S.queue).send.filter(r => isRd(r) && !r.photo_local);
+      if (rdSend.length) {
+        const o = await rpc('sop_rd_sync', { p_token: S.token, p_rows: rdSend.map(clean) });
+        if (!o.ok && o.why === 'sign_in') { return signInAgain(); }
+        const rr = {}; (o.results || []).forEach(x => { rr[x.id] = x; });
+        rdSend.forEach(function (r) { const x = rr[r.id]; if (x && x.ok) { r.sent = true; } else if (x) { r.refused = x.why; } });
+        saveQueue();
+      }
+      const send = E.flQueue(S.queue).send.filter(r => !r.photo_local && r.kind !== 'store' && !isRd(r));   /* a row whose photo is not sent yet waits for the next round */
+      if (send.length < E.flQueue(S.queue).send.filter(r => r.kind !== 'store' && !isRd(r)).length) { S.again = true; }
       if (send.length) {
         const out = await rpc('sop_floor_sync', { p_token: S.token, p_rows: send.map(clean) });
         if (!out.ok && out.why === 'sign_in') { return signInAgain(); }
@@ -318,16 +353,87 @@
       if (!j.ok && j.why === 'sign_in') { return signInAgain(); }
       /* 88: the store part (before the step of 88 the call is not there: no store cards, nothing waits) */
       if (j.ok) { try { const st = await rpc('sop_store_jobs', { p_token: S.token }); if (st && st.ok) { S.store = st; ls.set(K.store, st); } } catch (e) { console.log('[floor] store: ' + e.message); } }
+      /* 91: the R&D and Service jobs, read once the person has opened the tile (then on every sync), so a phone that never uses it asks
+         nothing more */
+      if (j.ok && (S.rd || S.screen === 'rd' || S.queue.some(isRd))) { await rdFetch(); }
+      if (j.ok) { setTimeout(ringKeep, 0); }
       if (j.ok) { S.jobs = j; ls.set(K.jobs, j); S.person = j.person; ls.set(K.person, j.person); S.queue = S.queue.filter(r => !r.sent); saveQueue(); setTimeout(fetchPics, 0); }
       S.online = true;
     } catch (e) {
       S.online = false; console.log('[floor] sync: ' + e.message);
     } finally { S.syncing = false; draw(); if (S.again && S.online && S.token) { S.again = false; sync(); } }
   }
+  const isRd = r => /^rd_/.test(String((r && r.kind) || ''));
+  async function rdFetch() {   /* 91: the open jobs and my open job (public.sop_rd_floor) */
+    if (!S.token) { return; }
+    try { const rd = await rpc('sop_rd_floor', { p_token: S.token }); if (rd && rd.ok) { S.rd = rd; ls.set(K.rd, rd); } else if (rd && rd.why === 'sign_in') { return signInAgain(); } }
+    catch (e) { console.log('[floor] rd: ' + e.message); }
+  }
   const clean = function (r) { const o = Object.assign({}, r); delete o.n; delete o.refused; delete o.photo_local; delete o.stop; return o; };
   function signInAgain() { S.syncing = false; S.token = null; ls.del(K.token); S.pick = S.person; S.screen = 'pin'; S.pin = ''; draw(); }
   function queue(row) { if (S.viewing) { console.log('[floor] viewing: nothing is recorded'); return { id: null }; }   /* 86 (8 d): look only */
     const id = row.id ? { id: row.id, n: nextId().n } : nextId(); const r = Object.assign({ recorded_at: nowIso(), at: nowIso() }, row, id); S.queue.push(r); saveQueue(); sync(); return r; }
+
+  /* ---- 91: ringing a shut phone (web push; handover\FLOOR_PEOPLE.md part 12 A). Only for this phone's own sign-in (S.token), never a
+     guest's; the database rings only while the sign-in that saved the phone is on ---- */
+  const pushThere = () => typeof window !== 'undefined' && 'PushManager' in window && 'serviceWorker' in navigator && typeof Notification !== 'undefined' && /^https?:$/.test(location.protocol);
+  const perm = () => (typeof Notification !== 'undefined' ? Notification.permission : 'denied');
+  const workerReady = () => Promise.race([navigator.serviceWorker.ready, new Promise((ok, no) => setTimeout(() => no(new Error('no worker')), 4000))]);
+  async function ringSave() {   /* steps 1 b to 1 d: the key, this phone's subscription (made again when its key differs), saved for this sign-in */
+    const k = await rpc('floor_push_key', {});
+    const key = k && k.ok ? E.flRingKey(k.key) : null;
+    if (!key) { return 'not_ready'; }
+    const reg = await workerReady();
+    let sub = await reg.pushManager.getSubscription();
+    if (sub) {
+      const had = sub.options && sub.options.applicationServerKey ? Array.from(new Uint8Array(sub.options.applicationServerKey)) : null;
+      if (!E.flRingSameKey(had, key)) { await sub.unsubscribe(); sub = null; }
+    }
+    if (!sub) { sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: new Uint8Array(key) }); }
+    const o = await rpc('floor_push_save', { p_token: S.token, p_sub: sub.toJSON(), p_lang: S.lang, p_device: 'Floor App ' + CONFIG.floor_build + ' ' + dev });
+    if (!o || !o.ok) { return (o && o.why) || 'service'; }
+    ls.set(K.ringSaved, { token: S.token, lang: S.lang, at: nowIso() });
+    return 'on';
+  }
+  async function ringOn() {   /* step 1: always from a tap (an iPhone refuses without one) */
+    S.ringMsg = null;
+    if (!pushThere()) { S.ringMsg = 'service'; return draw(); }
+    try {
+      const p = await Notification.requestPermission();
+      if (p !== 'granted') { S.ringMsg = 'denied'; ls.set(K.ringAsk, S.token); return draw(); }
+      const why = await ringSave();
+      if (why === 'token') { return signInAgain(); }
+      if (why === 'on') { ls.set(K.ring, 'on'); }
+      S.ringMsg = why;
+    } catch (e) { console.log('[floor] ring: ' + e.message); S.ringMsg = 'net'; }
+    ls.set(K.ringAsk, S.token); draw();
+  }
+  async function ringKeep() {   /* step 2: quietly at a sign-in, an open, a new language or each hour */
+    if (!pushThere() || S.viewing) { return; }
+    if (!E.flRingKeep({ ring: ls.get(K.ring, null), permission: perm(), token: S.token, lang: S.lang, saved: ls.get(K.ringSaved, null) }, nowIso())) { return; }
+    try { const why = await ringSave(); if (why !== 'on') { console.log('[floor] ring kept: ' + why); } } catch (e) { console.log('[floor] ring kept: ' + e.message); }
+  }
+  async function ringDrop() {   /* step 3: first thing at every sign out; the browser keeps its subscription for the next person */
+    if (!pushThere()) { return null; }
+    try {
+      const reg = await workerReady(), sub = await reg.pushManager.getSubscription();
+      if (sub) { await rpc('floor_push_drop', { p_endpoint: sub.endpoint }); }
+      ls.del(K.ringSaved); return sub;
+    } catch (e) { console.log('[floor] ring drop: ' + e.message); return null; }
+  }
+  async function ringOff() {   /* step 4 */
+    const sub = await ringDrop();
+    try { if (sub) { await sub.unsubscribe(); } } catch (e) { console.log('[floor] ring off: ' + e.message); }
+    ls.set(K.ring, 'off'); S.ringMsg = 'off'; draw();
+  }
+  async function ringTest() {   /* step 5 */
+    try {
+      const o = await rpc('floor_push_test', { p_token: S.token });
+      if (o && !o.ok && o.why === 'token') { return signInAgain(); }
+      S.ringMsg = o && o.ok ? 'test' : ((o && o.why) || 'service');
+    } catch (e) { S.ringMsg = 'net'; }
+    draw();
+  }
 
   /* ---- screens ---- */
   const app = document.getElementById('app');
@@ -417,7 +523,7 @@
   /* office(): the login the browser holds, else the form; a floor name signed in on this phone is signed out first (8 d) */
   async function officeOpen() {
     S.officeErr = null;
-    if (S.token) { try { await rpc('floor_sign_out', { p_token: S.token }); } catch (e) { /* the token ends in 7 days */ } S.token = null; ls.del(K.token); }
+    if (S.token) { await ringDrop(); try { await rpc('floor_sign_out', { p_token: S.token }); } catch (e) { /* the token ends in 7 days */ } S.token = null; ls.del(K.token); }
     let sess = null;
     try { const c = await supa(); const g = await c.auth.getSession(); sess = g && g.data && g.data.session; } catch (e) { S.officeErr = e.message; }
     if (!sess) { S.screen = 'office'; return draw(); }
@@ -487,8 +593,14 @@
     if (inbox.length) { ring(inbox.length ? E.flHelpInbox(v.help, S.person && S.person.id, E.flRoles(S.person)) : []); }
     /* 84f (FROM_UI_CHAT_15DEC 2 a): an SOP person (edit or approve) gets one tile on top: record a new SOP on the floor (/sop/record/) */
     const recTile = E.flCanEdit(S.person) ? '<a class="card rec" href="../record/"><span class="pic">🎥</span><span><div class="serial">' + esc(w('newsop')) + '</div></span><span class="state">●</span></a>' : '';
+    /* 91 (part 12 A step 1): once after a sign-in, from a tap; (18DEC 5 a) the tile R&D / Service beside the work, with my open job */
+    const ringCard = E.flRingCard({ push: pushThere(), permission: perm(), ring: ls.get(K.ring, null), asked: ls.get(K.ringAsk, null), token: S.token, viewing: !!S.viewing })
+      ? '<div class="tilecard ringcard"><span class="pic">🔔</span><span><div class="serial">' + esc(w('ring')) + '</div></span><span class="state"><button class="icon-btn go" data-act="ring-on">✓</button><button class="icon-btn" data-act="ring-no">✕</button></span></div>' : '';
+    const rdSt = S.viewing || !S.token ? null : E.flRdState(S.rd, S.queue);
+    const rdTile = S.viewing || !S.token ? '' : '<button class="tilecard rdtile" data-act="rd"><span class="pic">' + (rdSt && rdSt.kind === 'Service' ? '🛠' : '🔬') + '</span><span><div class="serial">' +
+      esc(rdSt ? rdSt.name : w('rd')) + '</div>' + (rdSt ? '<div class="sec">' + esc(w(rdSt.kind)) + '</div>' : '') + '</span><span class="state">' + (rdSt ? (rdSt.status === 'Paused' ? '⏸' : '▶') : '') + '</span></button>';
     /* 82b (0t12): the cards stack from the bottom up: the first of the list (the running section, then the holds and calls) lowest */
-    const body = (cards.length || sup || store || inbox.length) ? '<div class="grow"></div>' + recTile + (sup + '\u0001' + store + '\u0001' + cards.map(function (c) {
+    const body = (cards.length || sup || store || inbox.length) ? '<div class="grow"></div>' + ringCard + recTile + rdTile + (sup + '\u0001' + store + '\u0001' + cards.map(function (c) {
       const wo = woOf(c.wo_id), s = secOf(wo, c.section);
       const sw = c.state === 'ready' && !S.viewing ? E.flStoreWait(S.store, c.wo_id, c.section) : null;   /* 88: the section's parts not given yet (the switch On) */
       const icon = sw ? '⏳' : c.state === 'running' ? '▶' : c.state === 'hold' ? '⏳' : c.state === 'paused' ? '⏸' : c.state === 'stopped' ? '🛑' : '✓';
@@ -497,7 +609,7 @@
         '<span class="state">' + icon + (c.state !== 'ready' ? '<div class="count">' + c.done + ' / ' + c.of + '</div>' : '') + '</span></button>';
     }).join('\u0001')).split('\u0001').filter(Boolean).reverse().join('') + inbox.join('') :
       /* 84 (item 15): no cards: the words for "No work now" and 🙋, in place of ⏳ */
-      '<div class="grow"></div>' + recTile + '<div class="nowork">' + esc(w('nowork')) + '</div><div class="bottom"><button class="main helpmain" data-act="help">🙋 ' + esc(w('help')) + '</button></div>';
+      '<div class="grow"></div>' + ringCard + recTile + rdTile + '<div class="nowork">' + esc(w('nowork')) + '</div><div class="bottom"><button class="main helpmain" data-act="help">🙋 ' + esc(w('help')) + '</button></div>';
     return top(false, null, !(cards.length || sup || store || inbox.length)) + body;   /* 85b (item 23): no work: the big 🙋 alone */
   }
   /* 84 (item 20): sound and vibration while the app is open, once per new request */
@@ -837,9 +949,45 @@
       ((S.doneFails || []).length ? '<div class="fails">' + S.doneFails.map(x => '<div>✗ ' + esc(x.step_no) + ' ' + esc(codeText(x.code)) + '</div>').join('') + '</div>' : '') +
       '<div class="grow"></div><div class="bottom"><button class="main go" data-act="home">🏠 ' + esc(w('next')) + '</button></div></div>';
   }
+  /* ---- 91 (FROM_UI_CHAT_18DEC part 5): R&D and Service; no minutes and no clock on the phone ---- */
+  function rdRunOf(st) {
+    const m = ((S.rd && S.rd.mine) || []).find(x => x.run_id === st.run_id) || {};
+    const q0 = S.queue.find(r => r.id === st.run_id), still = S.queue.filter(r => r.kind === 'rd_still' && r.run_id === st.run_id && !r.refused).map(r => r.at).sort().pop();
+    return { status: st.status, started_at: m.started_at || (q0 && q0.at), still_at: still || m.still_at };
+  }
+  function drawRd() {
+    const st = E.flRdState(S.rd, S.queue), F = S.rd || { jobs: [], long: [] }, me = S.person && S.person.id;
+    const nm = id => (((S.jobs && S.jobs.people) || []).find(p => p.id === id) || {}).name || '';
+    const icon = k => (k === 'Service' ? '🛠' : '🔬');
+    let h = top(true, 'home');
+    if (st) {
+      h += '<div class="card rdhead"><span class="pic">' + icon(st.kind) + '</span><span><div class="serial">' + esc(st.name) + '</div><div class="sec">' + esc(w(st.kind)) +
+        (st.helpers.length ? ' · 👥 ' + st.helpers.map(id => esc(nm(id))).join(' · ') : '') + '</div></span><span class="state">' + (st.status === 'Paused' ? '⏸' : '▶') + '</span></div>';
+      if (E.flRdLong(rdRunOf(st), nowIso())) {
+        h += '<div class="card stillcard"><span class="pic">⏰</span><span><div class="serial">' + esc(w('still')) + '</div></span><span class="state"><button class="icon-btn go" data-act="rd-still">✓</button></span></div>';
+      }
+      return h + '<div class="grow"></div><div class="bottom rdbtns">' + (st.status === 'Paused' ? lab('rd-resume', '▶', 'resume', 'go') : lab('rd-pause', '⏸', 'pause')) +
+        lab('rd-note', '📝', 'note') + lab('rd-helpers', '👥', 'helpers') + lab('rd-stop', '⏹', 'stop', 'stopbtn') + '</div>';
+    }
+    const why = E.flRdCanStart(null, view().runs, (S.jobs && S.jobs.crew) || [], me);
+    const long = (F.long || []).map(x => '<div class="card rdlong"><span class="pic">⏰</span><span><div class="serial">' + esc(x.name) + '</div><div class="sec">' + esc(nm(x.lead)) + ' · ' + esc(w('rdlong')) +
+      '</div></span><span class="state"><input class="rdwhyin" data-run="' + esc(x.run_id) + '" maxlength="80" placeholder="' + esc(w('why')) + '"><button class="icon-btn" data-act="rd-stop-other" data-run="' + esc(x.run_id) + '">⏹</button></span></div>').join('');
+    h += '<div class="grow"></div>' + long + (why ? '<div class="rdwhy">' + esc(w(why === 'section' ? 'rdsection' : 'rdbusy')) + '</div>' : '');
+    if (!S.rdKind) {
+      return h + '<div class="bottom rdkinds"><button class="main rdkind" data-act="rd-kind" data-k="R&amp;D">🔬 ' + esc(w('R&D')) + '</button><button class="main rdkind" data-act="rd-kind" data-k="Service">🛠 ' + esc(w('Service')) + '</button></div>';
+    }
+    const dis = why ? ' disabled' : '';
+    return h + (F.jobs || []).filter(j => j.kind === S.rdKind).map(j => '<button class="card rdjob" data-act="rd-start" data-id="' + esc(j.job_id) + '"' + dis + '><span class="pic">' + icon(j.kind) + '</span><span><div class="serial">' + esc(j.name) + '</div>' +
+      (j.note ? '<div class="sec">' + esc(j.note) + '</div>' : '') + '</span><span class="state">▶</span></button>').join('') +
+      '<div class="rdother"><input id="rd-other" maxlength="120" placeholder="' + esc(w('other')) + '" value="' + esc(S.rdOther || '') + '"><button class="icon-btn go" data-act="rd-start-other"' + dis + '>▶</button></div>';
+  }
   function drawSettings() {
     /* 85b (item 21): Sign out and the build line; the language is the tile in the top bar of every screen (84b) */
-    return top(true) + '<button class="out-btn" data-act="signout">' + esc(w('out')) + '</button>' +
+    /* 91 (part 12 A steps 1, 4, 5): 🔔 ring this phone, 🔕 stop, Test ring, and the line of the last answer */
+    const on = ls.get(K.ring, null) === 'on' && perm() === 'granted';
+    const ring = pushThere() && !S.viewing ? '<div class="ringrow">' + (on ? lab('ring-off', '🔕', 'ringstop', 'ringbtn') + lab('ring-test', '🔔', 'testring', 'ringbtn') : lab('ring-on', '🔔', 'ring', 'ringbtn on')) + '</div>' +
+      (S.ringMsg ? '<div class="ringmsg" id="ring-msg">' + esc(E.flRingWhy(S.ringMsg, S.lang)) + '</div>' : '') : '';
+    return top(true) + '<button class="out-btn" data-act="signout">' + esc(w('out')) + '</button>' + ring +
       '<div class="builds">Floor App ' + esc(CONFIG.floor_build) + ' · SOP Builder ' + esc(CONFIG.builder_build) + ' · ' + esc(dev) + '</div><div class="grow"></div>';
   }
   function drawOverlay() {
@@ -847,6 +995,15 @@
     const wo = woOf(S.wo);
     let inner = '';
     if (S.overlay === 'lang') { inner = langPick(); }
+    if (S.overlay === 'rdnote') {   /* 91: a note, text and a photo (18DEC 5 c) */
+      inner = '<div class="rdnote"><textarea id="rd-note-text" maxlength="500">' + esc(S.rdNoteText || '') + '</textarea><label class="shot camin">' + (S.shotUrl ? '<img src="' + S.shotUrl + '" alt="">' : '📷') +
+        '<input id="cam" type="file" accept="image/*" capture="environment" hidden></label><button class="main go" data-act="rd-note-save">✓ ' + esc(w('save')) + '</button></div>';
+    }
+    if (S.overlay === 'rdhelpers') {   /* 91 (18DEC 5 f): helpers join and leave (no phone) */
+      const st = E.flRdState(S.rd, S.queue);
+      const hp = ((S.jobs && S.jobs.people) || []).filter(p => p.id !== (S.person && S.person.id) && (p.floor_roles || [p.floor_role]).indexOf('Helper') >= 0);
+      inner = '<div class="tiles rdhelpers">' + hp.map(p => '<button class="tile' + (st && st.helpers.indexOf(p.id) >= 0 ? ' on' : '') + '" data-act="rd-helper" data-id="' + esc(p.id) + '">' + esc(p.name) + '</button>').join('') + '</div>';
+    }
     if (S.overlay === 'refused') {   /* the red cloud: each refused row, its step and its reason as an icon; ✕ lets it go (finding 2) */
       inner = '<div class="list refused">' + E.flQueue(S.queue).refused.map(function (r) {
         const w0 = woOf(r.wo_id || (view().runs.find(x => x.run_id === r.run_id) || {}).wo_id);
@@ -967,6 +1124,7 @@
     else if (S.screen === 'defect') { h = drawDefect(); }
     else if (S.screen === 'finish') { h = drawFinish(); }
     else if (S.screen === 'settings') { h = drawSettings(); }
+    else if (S.screen === 'rd') { h = drawRd(); }
     else if (S.screen === 'sign' && S.sign) { h = drawSign(); }
     else if (S.screen === 'call' && S.call) { h = drawCall(); }
     else { h = drawJobs(); }
@@ -1154,6 +1312,47 @@
       return;
     }
     if (a === 'home') { S.summary = null; return go('jobs'); }
+    /* 91: ringing */
+    if (a === 'ring-on') { return ringOn(); }
+    if (a === 'ring-no') { ls.set(K.ringAsk, S.token); return draw(); }
+    if (a === 'ring-off') { return ringOff(); }
+    if (a === 'ring-test') { return ringTest(); }
+    /* 91: R&D and Service */
+    if (a === 'rd') { S.rdKind = null; S.rdOther = ''; go('rd'); await rdFetch(); return draw(); }
+    if (a === 'rd-kind') { S.rdKind = el.dataset.k; return draw(); }
+    if (a === 'rd-start' || a === 'rd-start-other') {
+      const job = a === 'rd-start' ? ((S.rd && S.rd.jobs) || []).find(j => j.job_id === el.dataset.id) : null;
+      const other = a === 'rd-start-other' ? String((document.getElementById('rd-other') || {}).value || S.rdOther || '').trim() : null;
+      if ((a === 'rd-start' && !job) || (other !== null && E.flRdOtherCheck(other))) { return; }
+      if (E.flRdCanStart(E.flRdState(S.rd, S.queue), view().runs, (S.jobs && S.jobs.crew) || [], S.person && S.person.id)) { return draw(); }
+      queue({ kind: 'rd_start', rd_kind: job ? job.kind : S.rdKind, job_id: job ? job.job_id : null, other_note: other, name: job ? job.name : other, helpers: [] });
+      S.rdOther = ''; return draw();
+    }
+    if (a === 'rd-pause' || a === 'rd-resume' || a === 'rd-stop' || a === 'rd-still') {
+      const st = E.flRdState(S.rd, S.queue);
+      if (st) { queue({ kind: a.replace('-', '_'), run_id: st.run_id }); }
+      if (a === 'rd-stop') { S.rdKind = null; }
+      return draw();
+    }
+    if (a === 'rd-note') { S.overlay = 'rdnote'; S.rdNoteText = ''; S.shot = null; S.shotUrl = null; return draw(); }
+    if (a === 'rd-note-save') {
+      const st = E.flRdState(S.rd, S.queue), text = String(((document.getElementById('rd-note-text') || {}).value) || S.rdNoteText || '').trim();
+      if (!st || (!text && !S.shot)) { return; }
+      const id = nextId(), row = { id: id.id, kind: 'rd_note', run_id: st.run_id, text: text || null };
+      if (S.shot) { await photos.put(id.id, S.shot); row.photo_local = id.id; }
+      queue(row); S.shot = null; S.shotUrl = null; S.overlay = null; S.rdNoteText = ''; return draw();
+    }
+    if (a === 'rd-helpers') { S.overlay = 'rdhelpers'; return draw(); }
+    if (a === 'rd-helper') {
+      const st = E.flRdState(S.rd, S.queue);
+      if (!st) { return; }
+      queue({ kind: st.helpers.indexOf(el.dataset.id) >= 0 ? 'rd_leave' : 'rd_join', run_id: st.run_id, person_id: el.dataset.id }); return draw();
+    }
+    if (a === 'rd-stop-other') {   /* 18DEC 5 g: a Supervisor stops another person's job open 12 hours, with a reason */
+      const inp = app.querySelector('input.rdwhyin[data-run="' + el.dataset.run + '"]'), why = String((inp && inp.value) || '').trim();
+      if (why.length < 2) { if (inp) { inp.focus(); } return; }
+      queue({ kind: 'rd_stop', run_id: el.dataset.run, why: why }); return draw();
+    }
     if (a === 'settings') { return go('settings'); }
     /* 84 (items 17 to 21): 🙋 */
     if (a === 'help') {
@@ -1210,8 +1409,9 @@
     if (a === 'check-more') { S.checkOpen = !S.checkOpen; return draw(); }
     if (a === 'warn-more') { S.warnOpen = !S.warnOpen; return draw(); }
     if (a === 'lang-open') { S.overlay = 'lang'; return draw(); }
-    if (a === 'lang') { S.lang = el.dataset.k; ls.set(K.lang, S.lang); if (S.overlay === 'lang') { S.overlay = null; } return draw(); }
+    if (a === 'lang') { S.lang = el.dataset.k; ls.set(K.lang, S.lang); if (S.overlay === 'lang') { S.overlay = null; } setTimeout(ringKeep, 0); return draw(); }
     if (a === 'signout') {
+      await ringDrop();   /* 91 (part 12 A step 3): first, so the phone stops ringing for this person */
       try { await rpc('floor_sign_out', { p_token: S.token }); } catch (e) { /* offline: the token ends in 7 days */ }
       S.token = null; ls.del(K.token); S.screen = 'signin'; loadPeople(); return draw();
     }
@@ -1339,6 +1539,10 @@
     pressT = setTimeout(function () { pressT = null; S.editKey = key; S.overlay = 'edit'; draw(); }, 600);
   });
   ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => app.addEventListener(n, pressEnd));
+  app.addEventListener('input', function (e) {   /* 91: the note and the Other text survive a redraw (a photo, a sync) */
+    if (e.target.id === 'rd-note-text') { S.rdNoteText = e.target.value; }
+    if (e.target.id === 'rd-other') { S.rdOther = e.target.value; }
+  });
   app.addEventListener('click', function (e) {
     const el = e.target.closest('[data-act]');
     if (!el || el.disabled) { return; }
@@ -1377,6 +1581,11 @@
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
     navigator.serviceWorker.register('../sw_sop.js', { scope: '../' }).catch(function (e) { console.log('[floor] worker: ' + e.message); });
   }
-  window.FLOOR = { state: S, sync: sync, view: view, fetchPics: fetchPics, viewRefresh: viewRefresh };
+  /* 91 (part 12 A step 6): a tap on a ringing notification: My jobs, read again (the call's card is there) */
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.addEventListener('message', function (e) { if (e.data && e.data.floorRing && S.token) { S.overlay = null; go('jobs'); sync(); } });
+  }
+  if (/^#(hold|help|machine|store|test)=/.test(location.hash)) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* file:// */ } }
+  window.FLOOR = { state: S, sync: sync, view: view, fetchPics: fetchPics, viewRefresh: viewRefresh, ringKeep: ringKeep };
   begin();
 })();

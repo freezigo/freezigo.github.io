@@ -11,6 +11,7 @@
      rpSections, rpPeople, rpSerials, rpYield, rpPlan (D, F, now)   the six tables: { cols, rows, total, line } (People and Plan: null
                                    without See time)
      rpBook(D, F, now, meta)       the Excel workbook's sheets (Filters first), for engine/xlsx.js xlsxBook
+     rpRd(D, F, now)               build 91: the R&D and Service time per day, kind, job and person (minutes with See time) and its notes
    Plan = the work order's locked plan; Actual = the floor rows. Minutes are whole numbers, half up; a total is the sum of the shown rows.
    Classic script (global ENGINE_REPORTS); module in Node. */
 const ENGINE_REPORTS = (function () {
@@ -376,6 +377,49 @@ const ENGINE_REPORTS = (function () {
       people: { cols: CALL_PEOPLE_COLS, rows: people, total: Object.assign({ calls: sum('calls'), came: sum('came'), other: sum('other'), not_came: sum('not_came'), waiting: sum('waiting') }, stat(allEnded)),
         line: 'Minutes from the call to its end; average and longest of the ended calls only' } };
   }
+  /* build 91 (FROM_UI_CHAT_18DEC 5 h): the report R&D and Service from public.sop_report_rd: one row per day, kind, job and person; the
+     minutes (See time only) are the person's time on the job while it ran, a pause stopping everyone (as a section); an open job counted to
+     now; then the notes. Other jobs read "Other: <note>". null before the step of 91 (no data). */
+  function rpRd(D, F, now) {
+    if (!D) { return null; }
+    F = F || {};
+    const see = !!D.see_time;
+    const N = t(now || D.now);
+    const jobs = {}; (D.jobs || []).forEach(j => { jobs[j.job_id] = j; });
+    const label = r => (r.job_id && jobs[r.job_id] ? jobs[r.job_id].name : 'Other: ' + (r.other_note || ''));
+    const inDays = d => (!F.from || d >= F.from) && (!F.to || d <= F.to);
+    const groups = {}, order = [];
+    for (const r of (D.runs || []).filter(x => inDays(x.day || ''))) {
+      const a = t(r.started_at), b = has(r.finished_at) ? t(r.finished_at) : N;
+      const pz = (D.pauses || []).filter(p => p.run_id === r.run_id).map(p => [t(p.paused_at), has(p.resumed_at) ? t(p.resumed_at) : b]);
+      for (const p of (D.people || []).filter(x => x.run_id === r.run_id && (!F.person || x.person === F.person))) {
+        const key = [r.day, r.kind, label(r), p.person].join('\u0001');
+        if (!groups[key]) { groups[key] = { day: r.day, kind: r.kind, job: label(r), person: p.person, ms: 0, open: false }; order.push(key); }
+        const g = groups[key];
+        if (!has(r.finished_at)) { g.open = true; }
+        if (see) {
+          const lo = Math.max(a, t(p.joined_at)), hi = Math.min(b, has(p.left_at) ? t(p.left_at) : b);
+          if (hi > lo) { g.ms += (hi - lo) - union(pz, lo, hi); }
+        }
+      }
+    }
+    const rows = order.map(k => groups[k]).sort((x, y) => (x.day < y.day ? -1 : x.day > y.day ? 1 : x.kind < y.kind ? -1 : x.kind > y.kind ? 1 : x.job < y.job ? -1 : x.job > y.job ? 1 : x.person < y.person ? -1 : x.person > y.person ? 1 : 0))
+      .map(g => { const o = { day: g.day, kind: g.kind, job: g.job, person: g.person }; if (see) { o.minutes = r0(g.ms / MS); } if (g.open) { o.open = true; } return o; });
+    const cols = [{ key: 'day', name: 'Day', type: 'date' }, { key: 'kind', name: 'Kind', type: 'text' }, { key: 'job', name: 'Job', type: 'text' }, { key: 'person', name: 'Person', type: 'text' }]
+      .concat(see ? [{ key: 'minutes', name: 'Minutes', type: 'number', total: true }] : []);
+    const nJobs = new Set(rows.map(x => x.kind + '\u0001' + x.job)).size, nPeople = new Set(rows.map(x => x.person)).size;
+    const many = (n, one, more) => n + ' ' + (n === 1 ? one : more);
+    const runOf = {}; (D.runs || []).forEach(r => { runOf[r.run_id] = r; });
+    const notes = (D.notes || []).filter(x => runOf[x.run_id] && inDays(x.day || '') && (!F.person || x.person === F.person)).map(function (x) {
+      const r = runOf[x.run_id];
+      return { day: x.day, kind: r.kind, job: label(r), person: x.person, note: [x.text, x.photo_file ? 'photo' : ''].filter(Boolean).join(' · ') };
+    });
+    return { cols: cols, rows: rows, total: see ? { minutes: rows.reduce((n, x) => n + x.minutes, 0) } : {},
+      line: many(rows.length, 'row', 'rows') + ' · ' + many(nJobs, 'job', 'jobs') + ' · ' + many(nPeople, 'person', 'people'),
+      notes: { cols: [{ key: 'day', name: 'Day', type: 'date' }, { key: 'kind', name: 'Kind', type: 'text' }, { key: 'job', name: 'Job', type: 'text' }, { key: 'person', name: 'Person', type: 'text' },
+        { key: 'note', name: 'Note', type: 'text' }], rows: notes, total: {}, line: many(notes.length, 'note', 'notes') } };
+  }
+
   function rpBook(D, F, now, meta) {
     F = F || {}; meta = meta || {};
     const see = !!D.see_time;
@@ -399,9 +443,11 @@ const ENGINE_REPORTS = (function () {
     }
     const Cc = D.calls ? rpCalls(D.calls, F, now) : null;   /* 84d (12DEC 5 m): the hold wait, See time only */
     if (Cc && see) { out.push(sheet('Hold wait', 'tHoldWait', Cc), sheet('Hold wait per person', 'tHoldWaitPeople', Cc.people)); }
+    const Rd = D.rd ? rpRd(D.rd, F, now) : null;   /* 91 (18DEC 5 h): the R&D and Service time and its notes */
+    if (Rd) { out.push(sheet('R&D and Service', 'tRd', Rd), sheet('R&D notes', 'tRdNotes', Rd.notes)); }
     return out;
   }
 
-  return { rpRunTimes, rpFirstPass, rpFilter, rpSections, rpPeople, rpSerials, rpYield, rpPlan, rpBook, rpHelp, rpCalls };
+  return { rpRunTimes, rpFirstPass, rpFilter, rpSections, rpPeople, rpSerials, rpYield, rpPlan, rpBook, rpHelp, rpCalls, rpRd };
 })();
 if (typeof module !== 'undefined') module.exports = ENGINE_REPORTS;

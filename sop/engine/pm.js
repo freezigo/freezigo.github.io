@@ -157,6 +157,16 @@ const ENGINE_PM = (function () {
     return '';
   }
 
-  return { pmCallTone, pmCallRows, pmCallTimes, pmShortSop, pmSerialFormat, pmNextSerials, pmCheckSerials, pmTiles, pmCounts, pmTable, pmStoreLine };
+  /* build 91 (FROM_UI_CHAT_18DEC 5 b): a new R&D or Service job on the Work orders page: '' or the plain reason (the database checks again) */
+  function pmRdJobCheck(job, jobs) {
+    const j = job || {};
+    if (j.kind !== 'R&D' && j.kind !== 'Service') { return 'Pick R&D or Service.'; }
+    const name = String(j.name || '').trim();
+    if (name.length < 2 || name.length > 80) { return 'Write the job name: 2 to 80 letters.'; }
+    if (String(j.note || '').length > 300) { return 'The note is at most 300 letters.'; }
+    const same = (jobs || []).find(x => x.status === 'Open' && x.kind === j.kind && String(x.name || '').trim().toLowerCase() === name.toLowerCase());
+    return same ? 'An open job has this name already: ' + same.job_id + '.' : '';
+  }
+  return { pmRdJobCheck, pmCallTone, pmCallRows, pmCallTimes, pmShortSop, pmSerialFormat, pmNextSerials, pmCheckSerials, pmTiles, pmCounts, pmTable, pmStoreLine };
 })();
 if (typeof module !== 'undefined') module.exports = ENGINE_PM;

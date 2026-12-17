@@ -82,3 +82,11 @@ details.pm-more[open] { display: block; }
 .stock-card .stock-row .ent a.pm-go { text-decoration: none; display: inline-block; }
 .stock-card .stock-row input { width: 150px; }
 .stock-card .entered { font-size: 13px; }
+/* build 91 (FROM_UI_CHAT_18DEC 5 b): the R&D and Service tab; the note and its example always under each input (the form keeps its place
+   when an input loses the focus) */
+.rd-f { margin: 8px 0; }
+.rd-f label { display: block; font-weight: bold; margin-bottom: 3px; }
+.rd-f input, .rd-f select { background: var(--raised); color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 4px 7px; font-size: 14px; }
+.rd-f .note { color: var(--muted); font-size: 12px; margin-top: 3px; }
+#rd-jobs td, #rd-jobs th { padding: 4px 8px; }
+#rd-open { margin: 4px 0 8px 18px; }

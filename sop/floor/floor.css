@@ -344,3 +344,35 @@ button { font: inherit; color: inherit; border: 0; border-radius: 14px; cursor: 
 /* build 88b: the Home button (the ERP main page) */
 .top .homebtn { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; min-width: 44px; height: 44px; margin-right: 6px; border-radius: 10px; background: rgba(255,255,255,.08); color: inherit; text-decoration: none; font-size: 20px; line-height: 1; }
 .top .homebtn small { font-size: 10px; margin-top: 2px; }
+/* build 91 (handover\FLOOR_PEOPLE.md part 12 A; FROM_UI_CHAT_18DEC part 5): ringing and the R&D and Service time */
+.ringrow { display: flex; gap: 10px; margin: 14px 0 6px; }
+.ringrow .ringbtn { flex: 1; min-height: 72px; }
+.ringrow .ringbtn.on { background: var(--blue); }
+.ringmsg { font-size: 18px; color: var(--text); background: var(--line); border-radius: 10px; padding: 10px 12px; margin: 6px 0; }
+.tilecard { display: flex; align-items: center; gap: 12px; background: var(--card); border-left: 10px solid var(--grey); border-radius: 14px; padding: 12px; margin-bottom: 10px; width: 100%; color: inherit; text-align: left; font: inherit; }
+.tilecard .pic { width: 64px; height: 64px; border-radius: 10px; background: var(--line); display: flex; align-items: center; justify-content: center; font-size: 34px; flex: none; }
+.tilecard .serial { font-size: 24px; font-weight: 800; letter-spacing: .5px; }
+.tilecard .sec { font-size: 18px; color: var(--dim); margin-top: 2px; }
+.tilecard .state { font-size: 28px; margin-left: auto; text-align: right; }
+.tilecard.ringcard { border-color: var(--blue); }
+.tilecard.ringcard .state button { margin-left: 6px; }
+.tilecard.rdtile { border-color: #8a5cd6; }
+.card.rdhead { border-color: #8a5cd6; margin-top: 10px; }
+.card.stillcard { border-color: var(--amber); }
+.card.rdjob { border-color: #8a5cd6; }
+.card.rdjob[disabled] { opacity: .45; }
+.card.rdlong { border-color: var(--amber); }
+.card.rdlong .rdwhyin { width: 110px; font-size: 16px; padding: 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--text); margin-right: 6px; }
+.rdwhy { color: var(--amber); font-size: 20px; font-weight: 700; text-align: center; margin: 8px 0; }
+.bottom.rdbtns, .bottom.rdkinds { display: grid; gap: 10px; }
+.bottom.rdbtns { grid-template-columns: repeat(4, 1fr); }
+.bottom.rdbtns .icon-btn { min-height: 84px; }
+.bottom.rdbtns .stopbtn { background: var(--red); }
+.bottom.rdbtns .go { background: var(--green); }
+.bottom.rdkinds { grid-template-columns: 1fr 1fr; }
+.bottom.rdkinds .rdkind { min-height: 96px; font-size: 24px; background: #6d46b8; color: #fff; }
+.rdother { display: flex; gap: 8px; margin-top: 8px; }
+.rdother input { flex: 1; font-size: 20px; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--text); }
+.rdnote { display: grid; gap: 10px; }
+.rdnote textarea { min-height: 120px; font-family: inherit; font-size: 20px; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--text); }
+.rdhelpers .tile.on { outline: 3px solid var(--green); }

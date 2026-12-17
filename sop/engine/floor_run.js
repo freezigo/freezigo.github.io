@@ -891,7 +891,102 @@ const ENGINE_FLOOR_RUN = (function () {
     if (office) { return true; }
     return (roles || []).some(r => r !== 'Lead' && r !== 'Helper');
   }
-  return { flHomeShown, flAlsoLine, flFirstCalled, flDoorAsk, flDoorWhy, flSectionMachines, flMaintPeople, flMaintState, flStoreWait, flStoreCards, flStoreItems, flViewScope, flViewBar, flViewAllowed, flSecName, flWarnText, flNeedsDraft, flSignRole, flCheckLine, flToolName, flRepeatOf, flTapView, flWait, flWaitLeft, flGoodBad, flListItems, flSerialWrite, flSetupAnswer, flHelpers, flUnitWord,
+  /* ---- build 91 (handover\FLOOR_PEOPLE.md part 12 A; spec/example_push_rd_91.md): ringing a shut phone (web push) ---- */
+  const RING_WORDS = {
+    token: { en: 'Sign in again.', gu: 'ફરી સાઇન ઇન કરો.', hi: 'फिर से साइन इन करें।' },
+    service: { en: 'This phone cannot ring here. Use Chrome; on an iPhone, the Floor App from the Home Screen.', gu: 'આ ફોન અહીં વાગી શકતો નથી. Chrome વાપરો; iPhone પર હોમ સ્ક્રીનથી Floor App.', hi: 'यह फ़ोन यहाँ नहीं बज सकता। Chrome चलाएँ; iPhone पर होम स्क्रीन से Floor App।' },
+    keys: { en: 'Turn ringing off and on again.', gu: 'રિંગ બંધ કરીને ફરી ચાલુ કરો.', hi: 'रिंग बंद करके फिर चालू करें।' },
+    no_phone: { en: 'Turn ringing on first.', gu: 'પહેલાં રિંગ ચાલુ કરો.', hi: 'पहले रिंग चालू करें।' },
+    not_ready: { en: 'Ringing is not ready on the server. Tell Samrat.', gu: 'સર્વર પર રિંગ તૈયાર નથી. સમ્રાટને કહો.', hi: 'सर्वर पर रिंग तैयार नहीं है। सम्राट को बताएँ।' },
+    denied: { en: 'Notifications are blocked. Allow them for freezigo.github.io in Chrome, Site settings.', gu: 'નોટિફિકેશન બંધ છે. Chrome, Site settings માં freezigo.github.io માટે ચાલુ કરો.', hi: 'नोटिफ़िकेशन बंद हैं। Chrome, Site settings में freezigo.github.io के लिए चालू करें।' },
+    wait: { en: 'Wait a little, then Test ring again.', gu: 'થોડી રાહ જુઓ, પછી ફરી ટેસ્ટ રિંગ.', hi: 'थोड़ा रुकें, फिर से टेस्ट रिंग।' },
+    net: { en: 'No network.', gu: 'નેટવર્ક નથી.', hi: 'नेटवर्क नहीं है।' },
+    on: { en: 'This phone rings for your calls.', gu: 'આ ફોન તમારા કોલ માટે વાગશે.', hi: 'यह फ़ोन आपकी कॉल पर बजेगा।' },
+    off: { en: 'This phone does not ring.', gu: 'આ ફોન વાગશે નહીં.', hi: 'यह फ़ोन नहीं बजेगा।' },
+    test: { en: 'Test ring sent.', gu: 'ટેસ્ટ રિંગ મોકલી.', hi: 'टेस्ट रिंग भेजी।' }
+  };
+  /* the line for a ringing answer in the phone's language (English when there is no other); a code the page does not know is said as it is */
+  function flRingWhy(why, lang) {
+    const o = RING_WORDS[why];
+    if (!o) { return 'Not done: ' + why + '.'; }
+    return o[lang] || o.en;
+  }
+  /* the card "Ring this phone?" once after a sign-in (a tap turns it on: an iPhone refuses without one) */
+  function flRingCard(st) {
+    if (!st || !st.push || !st.token || st.viewing) { return false; }
+    if (st.permission !== 'default' || st.ring === 'off') { return false; }
+    return st.asked !== st.token;
+  }
+  /* the quiet save again (part 12 A step 2): ringing on and allowed, and a new sign-in, a new language or an hour since the last save */
+  function flRingKeep(st, now) {
+    if (!st || st.ring !== 'on' || st.permission !== 'granted' || !st.token) { return false; }
+    const v = st.saved;
+    if (!v || v.token !== st.token || v.lang !== st.lang) { return true; }
+    return new Date(now).getTime() - new Date(v.at).getTime() >= 3600000;
+  }
+  /* the server's key (base64url, no padding) as bytes for applicationServerKey; null when it is not base64url */
+  function flRingKey(b64) {
+    if (typeof b64 !== 'string' || !b64 || !/^[A-Za-z0-9_-]+$/.test(b64)) { return null; }
+    const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+    const out = [];
+    let buf = 0, bits = 0;
+    for (const ch of b64) {
+      buf = (buf << 6) | A.indexOf(ch); bits += 6;
+      if (bits >= 8) { bits -= 8; out.push((buf >> bits) & 255); }
+    }
+    return out;
+  }
+  function flRingSameKey(a, b) {
+    if (!a || !b || a.length !== b.length) { return false; }
+    for (let i = 0; i < a.length; i++) { if (a[i] !== b[i]) { return false; } }
+    return true;
+  }
+
+  /* ---- build 91 (FROM_UI_CHAT_18DEC part 5): the R&D and Service time on the phone ---- */
+  /* Other: the note typed in place of a job of the list, 2 to 120 letters */
+  function flRdOtherCheck(text) {
+    const t = String(text || '').trim();
+    if (t.length < 2) { return 'short'; }
+    return t.length > 120 ? 'long' : '';
+  }
+  /* my open job: the database's (sop_rd_floor "mine") with the phone's rows not sent yet on top, in the order made; a refused row counts
+     for nothing; null when none is open */
+  function flRdState(F, queue) {
+    const m = F && F.mine && F.mine[0];
+    let st = m ? { run_id: m.run_id, kind: m.kind, job_id: m.job_id || null, other_note: m.other_note || null, name: m.name, status: m.status, helpers: (m.helpers || []).slice() } : null;
+    for (const r of queue || []) {
+      if (!r || r.refused || String(r.kind || '').indexOf('rd_') !== 0) { continue; }
+      if (r.kind === 'rd_start') {
+        const job = r.job_id ? ((F && F.jobs) || []).find(j => j.job_id === r.job_id) : null;
+        st = { run_id: r.id, kind: r.rd_kind, job_id: r.job_id || null, other_note: r.other_note || null, name: r.name || (job && job.name) || r.other_note || '', status: 'Running', helpers: (r.helpers || []).slice() };
+        continue;
+      }
+      if (!st || r.run_id !== st.run_id) { continue; }
+      if (r.kind === 'rd_pause') { st.status = 'Paused'; }
+      else if (r.kind === 'rd_resume') { st.status = 'Running'; }
+      else if (r.kind === 'rd_stop') { st = null; }
+      else if (r.kind === 'rd_join' && st.helpers.indexOf(r.person_id) < 0) { st.helpers.push(r.person_id); }
+      else if (r.kind === 'rd_leave') { st.helpers = st.helpers.filter(h => h !== r.person_id); }
+    }
+    return st;
+  }
+  /* may this person start an R&D or Service job now: '' or 'busy' (one open already) or 'section' (on a running section: pause or leave
+     it first; 18DEC 5 e) */
+  function flRdCanStart(state, runs, crew, personId) {
+    if (state) { return 'busy'; }
+    const live = (runs || []).filter(r => r.status === 'Running' || r.status === 'On hold');
+    if (live.some(r => r.lead === personId)) { return 'section'; }
+    const ids = live.map(r => r.run_id);
+    return (crew || []).some(c => c.person_id === personId && !c.left_at && ids.indexOf(c.run_id) >= 0) ? 'section' : '';
+  }
+  /* a job still open 12 hours after its start, or after the last "Still working?" yes (18DEC 5 g) */
+  function flRdLong(run, now) {
+    if (!run || (run.status !== 'Running' && run.status !== 'Paused')) { return false; }
+    const from = new Date(run.still_at || run.started_at).getTime();
+    return new Date(now).getTime() - from >= 12 * 3600000;
+  }
+  return { flRingWhy, flRingCard, flRingKeep, flRingKey, flRingSameKey, flRdOtherCheck, flRdState, flRdCanStart, flRdLong,
+    flHomeShown, flAlsoLine, flFirstCalled, flDoorAsk, flDoorWhy, flSectionMachines, flMaintPeople, flMaintState, flStoreWait, flStoreCards, flStoreItems, flViewScope, flViewBar, flViewAllowed, flSecName, flWarnText, flNeedsDraft, flSignRole, flCheckLine, flToolName, flRepeatOf, flTapView, flWait, flWaitLeft, flGoodBad, flListItems, flSerialWrite, flSetupAnswer, flHelpers, flUnitWord,
     flAutoHelp, flHelpRoute, flHelpState, flHelpInbox, flHelpOpen, flEscalate, HELP_REASONS,
     flFailView, flIfFail, flDoneFails, flCanEdit, flValues, flParts, flCheckText, flRestartNext, flRunSteps, flNeeds, flCards, flSteps, flView, flNext, flSkip, flAsks, flRepeat, flRepairs, flSetups, flJudge, flWarnIcons, flDefects, flSummary, flSuper, flCanSign, flQcNone, flPicCaption, flCallList, flCalls, flRoles, flCrewList, flNewMark, flInstallCase,
     flLine, flDefectName, flDoneView, flTimeShown, flQueue, flCanUndo, flWhyIcon, flPhotoFiles, flPhotoNames, flStepPhoto, flDefectPhoto, flPhotoAsk, flPhotoKeep, flStepPictures, flDrawings, flHoldPhotoNames, PAUSE_REASONS };
