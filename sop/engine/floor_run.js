@@ -277,8 +277,9 @@ const ENGINE_FLOOR_RUN = (function () {
     const call = x => ({ kind: 'call', call_id: x.call_id, why: x.why || 'bell', wo_id: x.wo_id, serial: serial(x.wo_id), section: x.section, person_id: x.person_id, run_id: x.run_id, at: x.at });
     const lim = calls.filter(x => x.why === 'repair_limit').sort(by('at')).map(call);
     /* 84c (12DEC 5 k): a hold with a person called reaches only that person */
-    const hl = holds.filter(x => !x.called || !me || x.called === me).sort(by('operator_at')).map(x => ({ kind: 'hold', rec_id: x.rec_id, run_id: x.run_id, wo_id: x.wo_id,
-      serial: serial(x.wo_id), section: x.section, key: x.key, lead: x.lead, at: x.operator_at, called: x.called || null, crew: x.crew || [], ask: !!x.ask, serial_photo: x.serial_photo || null }));   /* 84d (12DEC 5 k): the serial's photo */
+    const hl = holds.filter(x => !x.called || !me || x.called === me || x.next === true).sort(by('operator_at')).map(x => Object.assign({ kind: 'hold', rec_id: x.rec_id, run_id: x.run_id, wo_id: x.wo_id,
+      serial: serial(x.wo_id), section: x.section, key: x.key, lead: x.lead, at: x.operator_at, called: x.called || null, crew: x.crew || [], ask: !!x.ask, serial_photo: x.serial_photo || null },   /* 84d (12DEC 5 k): the serial's photo */
+      x.next === true && x.called !== me ? { next: true } : {}));   /* 90 (16DEC 3 b): a hold not signed in time moved to me */
     const bell = calls.filter(x => x.why !== 'repair_limit').sort(by('at')).map(call);
     return lim.concat(hl, bell);
   }
@@ -747,7 +748,7 @@ const ENGINE_FLOOR_RUN = (function () {
   function flHelpInbox(reqs, me, roles) {
     const R = roles || [], sup = R.indexOf('Supervisor') >= 0 || R.indexOf('QC') >= 0;
     const mine = q => q.passed_to === me || (q.to_role === 'All' && sup) || (q.to_role === 'Supervisor' && sup) ||
-      ((q.to_role === 'Store' || q.to_role === 'Maintenance') && R.indexOf(q.to_role) >= 0 && !(q.to_role === 'Maintenance' && q.called && q.called !== me && q.passed_to !== me));   /* 89: a called Maintenance call to him only */
+      ((q.to_role === 'Store' || q.to_role === 'Maintenance') && R.indexOf(q.to_role) >= 0 && !(q.to_role === 'Maintenance' && q.called && q.called !== me && q.passed_to !== me && q.next !== true));   /* 89: a called Maintenance call to him only; 90: or moved to me (next) */
     return (reqs || []).filter(q => !q.done_at && q.person_id !== me && mine(q))
       .sort((a, b) => ((a.reason === 'safety' ? 0 : 1) - (b.reason === 'safety' ? 0 : 1)) || (ms(a.at) - ms(b.at))).map(q => q.help_id);
   }
@@ -871,7 +872,20 @@ const ENGINE_FLOOR_RUN = (function () {
     if (!q || q.reason !== 'machine' || q.to_role !== 'Maintenance') { return null; }
     return q.done_at ? 'fixed' : q.seen_at ? 'onway' : 'called';
   }
-  return { flDoorAsk, flDoorWhy, flSectionMachines, flMaintPeople, flMaintState, flStoreWait, flStoreCards, flStoreItems, flViewScope, flViewBar, flViewAllowed, flSecName, flWarnText, flNeedsDraft, flSignRole, flCheckLine, flToolName, flRepeatOf, flTapView, flWait, flWaitLeft, flGoodBad, flListItems, flSerialWrite, flSetupAnswer, flHelpers, flUnitWord,
+  /* ---- build 90, calls that move up the line (FROM_UI_CHAT_16DEC section 3; tests/golden89.js; spec/example_escalate_90.md) ---- */
+  /* flAlsoLine(also, lang) → 3 b: the caller sees "Also called: <names>", never minutes (Gujarati and Hindi: drafts, Divyal checks) */
+  const ALSO = { en: 'Also called: ', gu: 'આમને પણ બોલાવ્યા: ', hi: 'इन्हें भी बुलाया: ' };
+  function flAlsoLine(also, lang) {
+    const l = Array.isArray(also) ? also.filter(x => x && String(x).trim()) : [];
+    return l.length ? (ALSO[lang] || ALSO.en) + l.join(', ') : '';
+  }
+  /* flFirstCalled(row, me, people) → on the card of a person the call moved to: the name of the one called first; else '' */
+  function flFirstCalled(row, me, people) {
+    if (!row || !row.called || row.called === me || row.next !== true) { return ''; }
+    const p = (people || []).find(x => x.id === row.called);
+    return p ? String(p.name || '') : '';
+  }
+  return { flAlsoLine, flFirstCalled, flDoorAsk, flDoorWhy, flSectionMachines, flMaintPeople, flMaintState, flStoreWait, flStoreCards, flStoreItems, flViewScope, flViewBar, flViewAllowed, flSecName, flWarnText, flNeedsDraft, flSignRole, flCheckLine, flToolName, flRepeatOf, flTapView, flWait, flWaitLeft, flGoodBad, flListItems, flSerialWrite, flSetupAnswer, flHelpers, flUnitWord,
     flAutoHelp, flHelpRoute, flHelpState, flHelpInbox, flHelpOpen, flEscalate, HELP_REASONS,
     flFailView, flIfFail, flDoneFails, flCanEdit, flValues, flParts, flCheckText, flRestartNext, flRunSteps, flNeeds, flCards, flSteps, flView, flNext, flSkip, flAsks, flRepeat, flRepairs, flSetups, flJudge, flWarnIcons, flDefects, flSummary, flSuper, flCanSign, flQcNone, flPicCaption, flCallList, flCalls, flRoles, flCrewList, flNewMark, flInstallCase,
     flLine, flDefectName, flDoneView, flTimeShown, flQueue, flCanUndo, flWhyIcon, flPhotoFiles, flPhotoNames, flStepPhoto, flDefectPhoto, flPhotoAsk, flPhotoKeep, flStepPictures, flDrawings, flHoldPhotoNames, PAUSE_REASONS };

@@ -46,6 +46,8 @@
     S.board = await rpc('sop_pm_board');
     /* 88 (FROM_UI_CHAT_14DEC 2 and 3): the store's part; before the step of 88 there is none (no line, no switch) */
     try { S.store = await rpc('sop_store_board'); } catch (e) { S.store = null; }
+    /* 90 (FROM_UI_CHAT_16DEC 3 c, d): calls that move up the line; before the step of 90 there is none (no panel, no times) */
+    try { S.calls = await rpc('sop_call_board'); } catch (e) { S.calls = null; }
     topbar();
   }
 
@@ -71,11 +73,19 @@
       rowsT.map(r => '<tr>' + cell(r.section + ' ' + r.name) + (see ? cell(r.est_min === null ? 'needed' : r.est_min) + cell(r.actual_min) : '') + cell(r.status) + cell(r.lead) + cell(r.people) +
         (see ? cell(r.labour_min) : '') + '</tr>').join('') + '</table></div>';
   }
+  /* 90 (16DEC 3 d): a call not answered in its first time in amber, in its second in red; minutes only with See time */
+  function callsHtml() {
+    const rows = E.pmCallRows(S.calls);
+    if (!rows.length) { return ''; }
+    return '<div class="pm-calls" id="pm-calls"><b>Calls not answered</b>' + rows.map(r => '<div class="pm-call ' + esc(r.tone) + '"><span class="dot"></span><b>' + esc(r.serial) + '</b> · ' +
+      esc((r.section !== null ? r.section + ' · ' : '') + r.what) + ' · ' + esc(r.caller) + ' → ' + esc(r.called) + (r.also ? ' · also ' + esc(r.also) : '') +
+      (r.min !== undefined ? ' <span class="muted">' + esc(r.min) + ' min</span>' : '') + '</div>').join('') + '</div>';
+  }
   function boardHtml() {
     const tiles = E.pmTiles(S.board);
     const n = E.pmCounts(tiles);
     const open = S.open && (S.board.orders || []).find(o => o.wo_id === S.open);
-    return '<div class="pm-counts"><span id="pm-counts">' + esc(n.line) + '</span><button id="pm-reload" title="Read again (every 30 s by itself)">↻</button></div>' +
+    return '<div class="pm-counts"><span id="pm-counts">' + esc(n.line) + '</span><button id="pm-reload" title="Read again (every 30 s by itself)">↻</button></div>' + callsHtml() +
       (tiles.length ? '<div class="pm-tiles" id="pm-tiles">' + tiles.map(tileHtml).join('') + '</div>' : '<p class="muted">No work order on the floor. ' +
         (S.board.can_release ? 'Release one on the Work orders tab.' : '') + '</p>') + (open ? detailHtml(open) : '');
   }
@@ -97,7 +107,7 @@
     const sw = st ? '<p class="pm-switch" id="pm-store-switch">The floor waits for the store: <b>' + (st.wait_on ? 'On' : 'Off') + '</b>' +
       (st.can_switch ? ' <button id="pm-store-flip">' + (st.wait_on ? 'Switch Off' : 'Switch On') + '</button>' : '') +
       '<br><span class="muted">On: a section whose tank parts are not given yet shows "waiting for the store" on the phone. Example: Off while the ERP does not send "issued" yet.</span></p>' : '';
-    let h = sw + (can ? '<p><button class="pm-go" id="pm-new">+ New work order</button></p>' : '') + (S.form ? formHtml() : '') +
+    let h = sw + timesHtml() + (can ? '<p><button class="pm-go" id="pm-new">+ New work order</button></p>' : '') + (S.form ? formHtml() : '') +
       (S.msg ? '<div class="pm-done-line" id="pm-msg">' + esc(S.msg) + '</div>' : '') + '<div class="pm-list" id="pm-list">';
     for (const g of groups) {
       const list = by[g] || [];
@@ -120,6 +130,20 @@
     }
     if (!(S.board.orders || []).length && !closed.length) { h += '<p class="muted">No work order yet.</p>'; }
     return h + '</div>';
+  }
+  /* 90 (16DEC 3 c): the two times of each call kind; Raj, Samrat or Vishal change them (a History row), others read them */
+  const KIND_WORD = { hold: 'A hold to sign (Supervisor or QC)', help: '🙋 Help', machine: '⚙️ Machine down (Maintenance)', store: '📦 Parts from the store' };
+  function timesHtml() {
+    const c = S.calls;
+    if (!c || !Array.isArray(c.times)) { return ''; }
+    const ed = !!c.can_set;
+    return '<details class="pm-times" id="pm-times"><summary>Calls that move up the line</summary>' +
+      '<div class="note">Not answered in the first time: the call also goes to the next person with that role. Not answered in the second: to Samrat as well. ' +
+      'The phone says "Also called: name", never minutes. Example: 10 and 20 minutes.</div><table class="grid"><tr><th>Call</th><th>First time, min</th><th>Second time, min</th>' + (ed ? '<th></th>' : '') + '</tr>' +
+      c.times.map(t => '<tr><td>' + esc(KIND_WORD[t.kind] || t.kind) + '</td>' + (ed
+        ? '<td><input type="number" min="1" max="240" style="width:70px" data-t1="' + esc(t.kind) + '" value="' + esc(t.first_min) + '"></td><td><input type="number" min="2" max="480" style="width:70px" data-t2="' + esc(t.kind) + '" value="' + esc(t.second_min) + '"></td><td><button class="pm-plain" data-tsave="' + esc(t.kind) + '">Save</button></td>'
+        : '<td>' + esc(t.first_min) + '</td><td>' + esc(t.second_min) + '</td>') + '</tr>').join('') + '</table>' +
+      (ed ? '<div class="note">The first time is 1 to 240 minutes; the second more than the first, at most 480. Each change is a History row.</div>' : '<div class="note">Raj, Samrat or Vishal change these.</div>') + '</details>';
   }
   function formHtml() {
     const f = S.form;
@@ -353,6 +377,12 @@
     if (t.id === 'pm-store-flip' && S.store) {   /* 88: Raj, Samrat or Vishal; the database checks it again and writes the History row */
       const to = !S.store.wait_on;
       return act(async () => { await rpc('sop_store_switch_set', { p_wait: to }); S.msg = 'The floor waits for the store: ' + (to ? 'On' : 'Off') + '.'; await loadBoard(); draw(); });
+    }
+    if (t.dataset.tsave && S.calls) {   /* 90: the database checks the person and the numbers again and writes the History row */
+      const k = t.dataset.tsave, a = document.querySelector('[data-t1="' + k + '"]').value, b = document.querySelector('[data-t2="' + k + '"]').value;
+      const why = E.pmCallTimes(a, b);
+      if (why) { return alertLine('Not changed: ' + why); }
+      return act(async () => { await rpc('sop_call_times_set', { p_kind: k, p_first: Number(a), p_second: Number(b) }); S.msg = 'Calls that move up the line, ' + (KIND_WORD[k] || k) + ': ' + a + ' and ' + b + ' minutes.'; await loadBoard(); draw(); });
     }
     if (t.dataset.tab) { S.tab = t.dataset.tab; if (S.tab === 'reports' && !S.rep) { return act(async () => { await REPORTS.load(); draw(); }); } return draw(); }
     if (t.closest('#rp')) { return REPORTS.click(t); }

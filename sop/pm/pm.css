@@ -63,3 +63,14 @@ details.pm-more { display: inline-block; }
 details.pm-more summary { cursor: pointer; list-style: none; padding: 0 8px; font-weight: 700; }
 details.pm-more summary::-webkit-details-marker { display: none; }
 details.pm-more[open] { display: block; }
+
+/* build 90 (16DEC 3 d): calls not answered: amber after the first time, red after the second */
+.pm-calls { margin: 8px 0 12px; padding: 8px 12px; border-radius: 8px; background: var(--card, #1d2330); }
+.pm-call { padding: 4px 0; }
+.pm-call .dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 8px; vertical-align: middle; }
+.pm-call.amber .dot { background: #f5b041; }
+.pm-call.red .dot { background: #e74c3c; }
+.pm-call.red { color: #ff8a80; }
+.pm-times { margin: 8px 0; }
+
+.pm-times .note { font-size: 13px; color: var(--dim, #9aa4b2); margin: 4px 0; }

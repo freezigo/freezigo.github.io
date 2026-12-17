@@ -134,6 +134,29 @@ const ENGINE_PM = (function () {
     return 'Parts given: ' + secs(given) + (wait.length ? ' · waiting: ' + secs(wait) : '');
   }
 
-  return { pmShortSop, pmSerialFormat, pmNextSerials, pmCheckSerials, pmTiles, pmCounts, pmTable, pmStoreLine };
+  /* build 90 (FROM_UI_CHAT_16DEC 3 c, d; tests/golden89.js): calls that move up the line on the Work orders page (public.sop_call_board) */
+  function pmCallTone(level) { return level === 2 ? 'red' : level === 1 ? 'amber' : ''; }
+  const CALL_WHAT = { hold: 'Hold to sign', machine: 'Machine down', store: 'Parts not given' };
+  function pmCallRows(board) {
+    if (!board || !Array.isArray(board.calls)) { return []; }
+    return board.calls.filter(c => c && (c.level === 1 || c.level === 2)).map(function (c, i) {
+      const r = { tone: pmCallTone(c.level), what: c.kind === 'help' ? 'Help' + (c.reason ? ': ' + c.reason : '') : (CALL_WHAT[c.kind] || String(c.kind || '')),
+        serial: c.serial || '', section: c.section === undefined ? null : c.section, caller: c.caller || '', called: c.called || '',
+        also: Array.isArray(c.also) ? c.also.join(', ') : '' };
+      if (typeof c.min === 'number') { r.min = c.min; }   /* only the board of a person with See time gives minutes */
+      return { r: r, i: i, lv: c.level };
+    }).sort((a, b) => (b.lv - a.lv) || (a.i - b.i)).map(x => x.r);
+  }
+  /* pmCallTimes(first, second) → '' when right, else the reason (the same rule as public.sop_call_times_set) */
+  function pmCallTimes(first, second) {
+    const a = Number(first), b = Number(second);
+    if (!Number.isInteger(a) || !Number.isInteger(b) || String(first).trim() === '' || String(second).trim() === '') { return 'Type whole minutes.'; }
+    if (a < 1 || a > 240) { return 'The first time is 1 to 240 minutes.'; }
+    if (b > 480) { return 'The second time is at most 480 minutes.'; }
+    if (b <= a) { return 'The second time must be more than the first.'; }
+    return '';
+  }
+
+  return { pmCallTone, pmCallRows, pmCallTimes, pmShortSop, pmSerialFormat, pmNextSerials, pmCheckSerials, pmTiles, pmCounts, pmTable, pmStoreLine };
 })();
 if (typeof module !== 'undefined') module.exports = ENGINE_PM;

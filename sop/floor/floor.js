@@ -60,7 +60,7 @@
     callqc: { en: 'Call QC', gu: 'QCને બોલાવો', hi: 'QC को बुलाएँ' },   /* 84b (12DEC 4 g) */
     noqc: { en: 'No QC person: the supervisor signs', gu: 'QC વ્યક્તિ નથી: સુપરવાઇઝર સહી કરે', hi: 'QC व्यक्ति नहीं: सुपरवाइज़र साइन करें' },   /* 84e (14DEC 3): drafts, Divyal checks */
     callsup: { en: 'Call supervisor', gu: 'સુપરવાઇઝરને બોલાવો', hi: 'सुपरवाइज़र को बुलाएँ' },
-    callother: { en: 'Call another', gu: 'બીજાને બોલાવો', hi: 'दूसरे को बुलाएँ' }, callsyou: { en: 'calls you', gu: 'તમને બોલાવે છે', hi: 'आपको बुला रहे हैं' },   /* 84c (12DEC 5 j, k) */ nowork: { en: 'No work now', gu: 'હમણાં કામ નથી', hi: 'अभी काम नहीं' },
+    callother: { en: 'Call another', gu: 'બીજાને બોલાવો', hi: 'दूसरे को बुलाएँ' }, callsyou: { en: 'calls you', gu: 'તમને બોલાવે છે', hi: 'आपको बुला रहे हैं' }, firstcalled: { en: 'Called first', gu: 'પહેલા બોલાવ્યા', hi: 'पहले बुलाया' },   /* 90 (16DEC 3 b): drafts, Divyal checks */   /* 84c (12DEC 5 j, k) */ nowork: { en: 'No work now', gu: 'હમણાં કામ નથી', hi: 'अभी काम नहीं' },
     unclear: { en: 'Not clear', gu: 'સમજાતું નથી', hi: 'समझ नहीं आया' }, tool: { en: 'Tool', gu: 'સાધન', hi: 'औज़ार' }, material: { en: 'Material', gu: 'મટીરીયલ', hi: 'मटीरियल' },
     machine: { en: 'Machine', gu: 'મશીન', hi: 'मशीन' }, safety: { en: 'Safety', gu: 'સલામતી', hi: 'सुरक्षा' }, other: { en: 'Other', gu: 'બીજું', hi: 'अन्य' },
     saved: { en: 'Saved here', gu: 'અહીં સાચવ્યું', hi: 'यहाँ रखा' }, sent: { en: 'Sent', gu: 'મોકલ્યું', hi: 'भेजा' }, seen: { en: 'Seen', gu: 'જોયું', hi: 'देखा' },
@@ -361,11 +361,11 @@
       const ms = E.flMaintState(h);   /* 89 (16DEC 2 b, c): 📨 called, 🚶 on his way, with his name; Call another */
       if (ms && ms !== 'fixed') {
         return '<div class="hreq maint ' + ms + '"><span class="ic">' + reasonIcon(h.reason) + '</span><span class="st">' + (ms === 'onway' ? '🚶' : '📨') + '<small>' + esc(w(ms === 'onway' ? 'onway' : 'called')) + '</small></span>' +
-          '<span class="who">' + esc(nameOf(h.called)) + '</span><button class="icon-btn callother" data-act="maint-change" data-id="' + esc(h.help_id) + '">🔁<small>' + esc(w('callother')) + '</small></button></div>';
+          '<span class="who">' + esc(nameOf(h.called)) + '</span><button class="icon-btn callother" data-act="maint-change" data-id="' + esc(h.help_id) + '">🔁<small>' + esc(w('callother')) + '</small></button></div>' + alsoHtml(h.also);
       }
       const st = E.flHelpState(h);
       return '<div class="hreq ' + st + (h.reason === 'safety' ? ' safety' : '') + '"><span class="ic">' + reasonIcon(h.reason) + '</span><span class="st">' + STATE_ICON[st] + '<small>' + esc(w(st)) + '</small></span>' +
-        (st === 'done' ? '<span class="solve"><small>' + esc(w('solved')) + '</small><button class="no" data-act="help-solved" data-id="' + esc(h.help_id) + '" data-k="0">✗</button><button class="yes" data-act="help-solved" data-id="' + esc(h.help_id) + '" data-k="1">✓</button></span>' : '') + '</div>';
+        (st === 'done' ? '<span class="solve"><small>' + esc(w('solved')) + '</small><button class="no" data-act="help-solved" data-id="' + esc(h.help_id) + '" data-k="0">✗</button><button class="yes" data-act="help-solved" data-id="' + esc(h.help_id) + '" data-k="1">✓</button></span>' : '') + '</div>' + alsoHtml(h.also);
     }).join('') + '</div>';
   }
   function drawSignIn() {
@@ -459,7 +459,8 @@
       const wo = woOf(x.wo_id), s = wo ? secOf(wo, x.section) : { section: x.section, name: '' };
       const icon = x.kind === 'hold' ? '✍' : x.why === 'repair_limit' ? '🛑' : '🔔';
       const sub = x.kind === 'hold' ? esc(stepNo(wo, x.key)) : x.why === 'bell' ? esc(nameOf(x.person_id)) : '';
-      const who = x.kind === 'hold' && x.called ? ' · 🙋 ' + esc(nameOf(x.lead)) : '';   /* 84c (12DEC 5 k): who calls */
+      const fc = x.kind === 'hold' ? E.flFirstCalled(x, S.person && S.person.id, (S.jobs && S.jobs.people) || []) : '';
+      const who = (x.kind === 'hold' && x.called ? ' · 🙋 ' + esc(nameOf(x.lead)) : '') + (fc ? ' · ➕ ' + esc(fc) : '');   /* 84c (12DEC 5 k): who calls; 90: who was called first */
       return '<button class="card ' + (x.kind === 'hold' ? 'hold' : x.why === 'repair_limit' ? 'stopped' : 'call') + '" data-act="super" data-kind="' + x.kind + '" data-id="' + esc(x.rec_id || x.call_id) + '">' +
         '<span class="pic">' + icon + '</span><span><div class="serial">' + esc(x.serial || '') + '</div><div class="sec">' + (x.section || '') + ' · ' + esc(secName(s)) + who + '</div></span>' +
         '<span class="state">' + sub + '</span></button>';
@@ -671,9 +672,12 @@
     return S.called[c.run.run_id + '|' + step.key] || (rec && rec.called) || null;
   }
   /* the waiting card: the called person's name big; with nobody called (an older hold), the names who can sign, as in 84b */
+  /* 90 (16DEC 3 b): the caller's "Also called: <names>" under the call, never minutes */
+  const alsoHtml = also => { const t = E.flAlsoLine(also, S.lang); return t ? '<div class="also">➕ ' + esc(t) + '</div>' : ''; };
   function calledHtml(c, step, hold) {
     const id = calledOf(c, step);
-    if (id) { return '<div class="called">🙋 <b>' + esc(nameOf(id)) + '</b></div>'; }
+    const rec = (c.recs || []).filter(r => r.key === step.key && !r.undone_at).pop();
+    if (id) { return '<div class="called">🙋 <b>' + esc(nameOf(id)) + '</b></div>' + alsoHtml(rec && rec.also); }
     return '<div class="signers">' + (hold ? '' : '⏳ ') + esc(signers(c.run, hold ? step : undefined).join(' · ')) + '</div>';
   }
   /* 84c (12DEC 5 i): the lead picks ONE person of the role (big name tiles, as F1); 🔁 call another shows the list without him */
@@ -886,6 +890,7 @@
       inner = '<div class="inboxcard maintcard"><div class="big">⚙️ ' + esc(w('machine')) + '</div>' + mach.map(m => '<div class="line">🛠️ ' + esc(m) + '</div>').join('') +
         '<div>' + (h.section ? h.section + (s1 ? ' · ' + esc(secName(s1)) : '') : '') + '</div><div class="serial">' + esc(wo1 ? wo1.serial : '') + '</div>' +
         '<div>🙋 ' + esc(nameOf(h.person_id)) + ' ' + esc(w('callsyou')) + '</div>' +
+        (E.flFirstCalled(h, S.person && S.person.id, (S.jobs && S.jobs.people) || []) ? '<div class="also">➕ ' + esc(w('firstcalled')) + ': ' + esc(E.flFirstCalled(h, S.person && S.person.id, (S.jobs && S.jobs.people) || [])) + '</div>' : '') +
         '<div class="bottom">' + (h.seen_at ? '' : '<button class="main onway" data-act="maint-onway">🚶 ' + esc(w('onway')) + '</button>') + '<button class="main go" data-act="help-done">✓ ' + esc(w('fixed')) + '</button></div></div>';
     } else if (S.overlay === 'inbox') {   /* 84 (item 20): seen at the tap; then ✓ done, or pass to another person who can take it */
       const v = view(), h = v.help.find(x => x.help_id === S.inboxId);
@@ -914,7 +919,8 @@
     }
     if (S.overlay === 'storewait' && S.storeWait) {   /* 88: the section waits for its parts: who gives them, and 🙋 */
       const g = S.storeWait;
-      inner = '<div class="storecard"><div class="big">⏳ ' + esc(w('storewait')) + '</div>' + (g.store.length ? '<div>' + esc(g.store.join(', ')) + '</div>' : '') +
+      const ga = S.storeWaitAt || {}, gw = ((S.store && S.store.waits) || []).find(x => x.wo_id === ga.wo && Number(x.section) === ga.sec);   /* 90: also called */
+      inner = '<div class="storecard"><div class="big">⏳ ' + esc(w('storewait')) + '</div>' + (g.store.length ? '<div>' + esc(g.store.join(', ')) + '</div>' : '') + alsoHtml(gw && gw.also) +
         '<div class="bottom"><button class="main helpmain" data-act="help">🙋 ' + esc(w('help')) + '</button></div></div>';
     }
     if (S.overlay === 'steps') {
@@ -1189,7 +1195,7 @@
     if (a === 'store-wait') {
       const sw = E.flStoreWait(S.store, el.dataset.wo, Number(el.dataset.sec));
       if (!sw) { el.dataset.act = 'card'; return act('card', el); }
-      S.storeWait = sw; S.overlay = 'storewait'; return draw();
+      S.storeWait = sw; S.storeWaitAt = { wo: el.dataset.wo, sec: Number(el.dataset.sec) }; S.overlay = 'storewait'; return draw();
     }
     if (a === 'inbox') {
       S.inboxId = el.dataset.id; const h = view().help.find(x => x.help_id === S.inboxId);

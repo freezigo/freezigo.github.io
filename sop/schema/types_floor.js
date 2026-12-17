@@ -20,6 +20,8 @@
    1.8 (build 83; FROM_UI_CHAT_11DEC.md part 5, Vishal 11 Dec 2026 12:38 to 12:45 IST): step_records asked_at and asked_by (🙋 the lead asks
    a Supervisor or QC person to let a NOT OK go ahead; the sign keeps the code: sign_result OK = passed by the supervisor), added at the end
    by the step 20261211130000_sop_floor_83.
+   1.14 (build 90; FROM_UI_CHAT_16DEC.md section 3, Vishal's "start" 16 Dec 2026 02:20 IST): the table call_times (the two times of each
+   call kind, 10 and 20 minutes; calls that move up the line), made by the step 20261218010000_sop_escalate_90.
    1.11 (build 84f; FROM_UI_CHAT_15DEC.md section 5, Vishal 15 Dec 2026 00:04 IST): the tables recordings and recording_steps (a new SOP
    recorded on the floor: one photo and 3 to 7 words per action, five marks), made by the step 20261215010000_sop_record_84f.
    1.12 (build 88; FROM_UI_CHAT_14DEC sections 2 and 3): the tables store_issues, store_handovers and store_switch (the store's part of a
@@ -280,6 +282,14 @@ const TYPES_FLOOR = (function () {
     f('changed_at', 'datetime', false, 'When.', '')
   ] };
 
-  return { version: '1.13', tables: tables };
+  tables.call_times = { key: ['kind'], since: '1.14', fields: [
+    f('kind', 'text', true, 'The call: hold (a hold to sign), help (🙋), machine (⚙️ Machine down) or store (the parts of a section).', 'hold'),
+    f('first_min', 'int', true, 'Not answered in these minutes: the call also goes to the next person with that role (1 to 240).', '10'),
+    f('second_min', 'int', true, 'Not answered in these minutes: to Samrat as well (more than first_min, at most 480).', '20'),
+    f('changed_by', 'text', false, 'Raj, Samrat or Vishal.', 'Vishal'),
+    f('changed_at', 'datetime', false, 'When.', '')
+  ] };
+
+  return { version: '1.14', tables: tables };
 })();
 if (typeof module !== 'undefined') module.exports = TYPES_FLOOR;
