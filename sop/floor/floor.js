@@ -340,7 +340,9 @@
      screen (5.4: the name gives way, never the tiles) */
   function top(back, backAct, noHelp) {
     if (S.viewing) { noHelp = true; }   /* 86: no 🙋 while viewing (it would write) */
-    return '<div class="top">' + (back ? '<button class="icon-btn" data-act="' + (backAct || 'home') + '">‹</button>' : '') + '<span class="me">' + esc(S.person ? S.person.name : '') + '</span>' +
+    /* 88b (FROM_UI_CHAT_18DEC 4 a; Vishal 18 Dec 2026 01:35 IST): the Home button (the ERP main page) for everyone but leads and helpers */
+    const home = E.flHomeShown(E.flRoles(S.person), !!S.office) ? '<a class="homebtn" id="btn-erp-home" href="' + esc((CONFIG.online && CONFIG.online.home_url) || 'https://freezigo.github.io/') + '">🏠<small>ERP</small></a>' : '';
+    return '<div class="top">' + (back ? '<button class="icon-btn" data-act="' + (backAct || 'home') + '">‹</button>' : '') + home + '<span class="me">' + esc(S.person ? S.person.name : '') + '</span>' +
       langTiles() + cloud() + (noHelp ? '' : lab('help', '🙋', 'help', 'helpbtn')) + (back ? '' : '<button class="icon-btn" data-act="settings">⚙</button>') + '</div>' +
       (S.token && S.jobs ? myHelp(view()) : '');   /* 84 (item 19): my open requests and their state under the top bar of every screen */
   }

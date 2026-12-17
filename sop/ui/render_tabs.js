@@ -115,9 +115,20 @@ const RENDER_TABS = (function () {
     return '<h2>1 Safety and PPE <span class="muted">(read only on the floor)</span></h2>' + lockLine(view) +
       RENDER_LISTS.listGrid('safety_items', safetyCols(view.safety_items), safetyRows(view.safety_items), open(view));
   }
+  /* 88b (FROM_UI_CHAT_18DEC 2 a and c): the item list's line: where it came from, how many, Copy now (the ERP's) and Load from a file */
+  function itemsLine(view) {
+    const e = view.erp, n = e && Array.isArray(e.items) ? e.items.length : 0;
+    const when = e && e.copied_at ? ', copied ' + ENGINE_ONLINE.indiaDate(e.copied_at) : '';
+    const said = n ? 'Item list: ' + n + ' items' + (e.from === 'file' ? ' from the file ' + (e.file || '') : ' from ERPNext' + when) + (e.bom ? ', ' + e.bom.length + ' BOM rows' : ', no BOM')
+      : 'No item list: Copy now, or load the list from a file (a CSV with item_code, item_name, unit, active).';
+    return '<p class="items-line" id="items-line"><span class="muted">' + esc(said) + '</span> ' +
+      (document.body.classList.contains('online') ? '<button type="button" id="btn-items-copy">Copy now</button> ' : '') +
+      '<button type="button" id="btn-items-file">Use a file</button> <span id="items-said" class="muted"></span></p>';
+  }
   function materialsTab(view) {
-    return '<h2>2 Materials, tools and machines <span class="muted">(read only on the floor)</span></h2>' + lockLine(view) + '<h3>Materials (M-1)</h3>' +
-      RENDER_LISTS.listGrid('materials', [['Sr', 'sr'], ['Status', 'status'], ['Material', 'material'], ['Qty', 'qty'], ['Note', 'note'], ['Used at', 'used_at'], ['From the store', 'store_kind'], ['Given for', 'issue_section']], view.materials, open(view)) +
+    const rows = (view.materials || []).map(r => Object.assign({}, r, { item_code: r.item_code ? r.item_code + (ENGINE_STOCK.itemOf(view.erp && view.erp.items, r.item_code) && ENGINE_STOCK.itemOf(view.erp.items, r.item_code).active === false ? ' (switched off)' : '') : r.item_code }));
+    return '<h2>2 Materials, tools and machines <span class="muted">(read only on the floor)</span></h2>' + lockLine(view) + '<h3>Materials (M-1)</h3>' + itemsLine(view) +
+      RENDER_LISTS.listGrid('materials', [['Sr', 'sr'], ['Status', 'status'], ['Material', 'material'], ['Qty', 'qty'], ['Note', 'note'], ['Used at', 'used_at'], ['From the store', 'store_kind'], ['Given for', 'issue_section'], ['Item code', 'item_code']], rows, open(view)) +
       '<h3>Tools and machines (T-1)</h3>' + RENDER_LISTS.listGrid('tools', [['No.', 'no'], ['Type', 'type'], ['Name', 'name'], ['Used at', 'used_at']], view.tools, open(view));
   }
   /* glossaryGaps(view, gaps, open): build 78d3 (spec/example_gu_78d3.md part 4; F4): the words of this SOP the Glossary lacks, folded behind one
@@ -299,7 +310,7 @@ const RENDER_TABS = (function () {
   function toCheck(view) {
     const L = (view.release && view.release.to_check) || [];
     if (!L.length) { return ''; }
-    return '<details class="to-check" id="to-check"><summary>To check (does not stop the release): ' + L.length + '</summary><ul>' + L.map(x => '<li data-what="' + esc(x.what) + '">' + esc(x.text) + '</li>').join('') + '</ul></details>';
+    return '<details class="to-check" id="to-check"><summary>To check (does not stop the release): ' + L.length + '</summary><ul>' + L.map(x => '<li data-what="' + esc(x.what) + '">' + esc(x.text) + (x.items && x.items.length ? '<ul class="bom-items">' + x.items.map(i => '<li>' + esc(i) + '</li>').join('') + '</ul>' : '') + '</li>').join('') + '</ul></details>';
   }
   /* textsTab(list, lockText): the Texts to check tab (example_renumber.md part 7, build 40): each text in a box of its own, with what
      it names, Save and Done; list = ENGINE_CHART.textsToCheck(...); lockText = the lock line of a Released revision, else null */

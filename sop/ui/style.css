@@ -784,3 +784,10 @@ form.lv-short .f[data-level="2"], form.lv-short:not(.is-reading) .f[data-level="
 /* build 85c (CHECKS_BY_UI_CHAT_15DEC item 5): the draft workbook rows folded on the Revisions tab */
 details.rh-before { margin-top: 12px; }
 details.rh-before > summary { cursor: pointer; color: var(--muted, #8a93a0); }
+/* build 88b: the Home button (the ERP main page), the item list line and picker, the BOM check's items */
+#topbar .home-btn, .home-btn { display: inline-block; padding: 3px 10px; margin-right: 8px; border: 1px solid #3a7bd5; border-radius: 6px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.items-line { margin: 4px 0 8px; font-size: 13px; }
+.item-hits { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; max-height: 220px; overflow: auto; }
+.item-hits .item-hit { text-align: left; }
+.item-hits .item-hit.off { opacity: .6; }
+.to-check .bom-items { margin: 2px 0 4px 18px; font-size: 13px; }

@@ -885,7 +885,13 @@ const ENGINE_FLOOR_RUN = (function () {
     const p = (people || []).find(x => x.id === row.called);
     return p ? String(p.name || '') : '';
   }
-  return { flAlsoLine, flFirstCalled, flDoorAsk, flDoorWhy, flSectionMachines, flMaintPeople, flMaintState, flStoreWait, flStoreCards, flStoreItems, flViewScope, flViewBar, flViewAllowed, flSecName, flWarnText, flNeedsDraft, flSignRole, flCheckLine, flToolName, flRepeatOf, flTapView, flWait, flWaitLeft, flGoodBad, flListItems, flSerialWrite, flSetupAnswer, flHelpers, flUnitWord,
+  /* flHomeShown(roles, office) → the Home button on the Floor App (build 88b, FROM_UI_CHAT_18DEC 4 a; Vishal 18 Dec 2026 01:35 IST "except leads
+     and helpers other person do have erp logins"): an office sign-in, or a person with any role but Lead and Helper (guess 484, 80%) */
+  function flHomeShown(roles, office) {
+    if (office) { return true; }
+    return (roles || []).some(r => r !== 'Lead' && r !== 'Helper');
+  }
+  return { flHomeShown, flAlsoLine, flFirstCalled, flDoorAsk, flDoorWhy, flSectionMachines, flMaintPeople, flMaintState, flStoreWait, flStoreCards, flStoreItems, flViewScope, flViewBar, flViewAllowed, flSecName, flWarnText, flNeedsDraft, flSignRole, flCheckLine, flToolName, flRepeatOf, flTapView, flWait, flWaitLeft, flGoodBad, flListItems, flSerialWrite, flSetupAnswer, flHelpers, flUnitWord,
     flAutoHelp, flHelpRoute, flHelpState, flHelpInbox, flHelpOpen, flEscalate, HELP_REASONS,
     flFailView, flIfFail, flDoneFails, flCanEdit, flValues, flParts, flCheckText, flRestartNext, flRunSteps, flNeeds, flCards, flSteps, flView, flNext, flSkip, flAsks, flRepeat, flRepairs, flSetups, flJudge, flWarnIcons, flDefects, flSummary, flSuper, flCanSign, flQcNone, flPicCaption, flCallList, flCalls, flRoles, flCrewList, flNewMark, flInstallCase,
     flLine, flDefectName, flDoneView, flTimeShown, flQueue, flCanUndo, flWhyIcon, flPhotoFiles, flPhotoNames, flStepPhoto, flDefectPhoto, flPhotoAsk, flPhotoKeep, flStepPictures, flDrawings, flHoldPhotoNames, PAUSE_REASONS };

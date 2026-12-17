@@ -57,12 +57,13 @@ const APP_LISTS = (function () {
       (row.issue_section === null || row.issue_section === undefined || row.issue_section === '') ? ENGINE_LISTS.matGuess(row, (state.tables.steps || []).filter(s => s.sop_id === row.sop_id && s.rev === row.rev)) : null;
     slot.innerHTML = RENDER_LISTS.rowForm(table, guess ? Object.assign({}, row, guess) : row, next, row ? null : preset, !!guess);
     const form = $('rw-form');
+    if (table === 'materials' && typeof APP_ITEMS !== 'undefined') { APP_ITEMS.wirePicker(); }   /* 88b: the item code picker */
     $('btn-rw-cancel').onclick = () => { slot.innerHTML = ''; };
     $('btn-rw-save').onclick = () => guard('ui saveRow', function () {
       const typed = RENDER_LISTS.readRow(form, table);
       const what = table === 'glossary' ? (row ? 'Save the Glossary term ' + row.term : 'Add a Glossary term')
         : (row ? 'Save ' : 'Add ') + (WORD[table] ? WORD[table] + ' ' : '') + (row ? row[spec.id] : (table === 'gauges' ? 'a gauge' : next));
-      return change(what, ctx => ENGINE_CHART.saveRow({ tables: state.tables, sop_id: sopId(), table: table, key: row ? row[spec.id] : null, changes: typed, ctx: ctx }), TAB[table],
+      return change(what, ctx => ENGINE_CHART.saveRow({ tables: state.tables, sop_id: sopId(), table: table, key: row ? row[spec.id] : null, changes: typed, ctx: ctx, items: state.erp ? state.erp.items : null }), TAB[table],
         refs => RENDER_EDIT.showRefusals(form, refs));
     });
     slot.scrollIntoView({ block: 'nearest' });

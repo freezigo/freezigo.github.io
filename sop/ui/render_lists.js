@@ -31,6 +31,10 @@ const RENDER_LISTS = (function () {
   const fixedRow = (label, html) => '<div class="f"><label>' + esc(label) + '</label><div class="v fixed">' + html + '</div></div>';
   const typedRow = (table, prefix, d, v, options) => '<div class="f"><label for="' + prefix + d.name + '">' + esc(L().LABEL[d.name] || d.name) + '</label><div class="v">' +
     input(table, prefix, d, v, options) + noteOf(table, d) + '<div class="refusal" data-for="' + d.name + '"></div></div></div>';
+  const itemRow = v => '<div class="f"><label for="rw-item-find">Item code</label><div class="v"><input id="rw-item_code" name="item_code" value="' + esc(val(v)) + '" size="18" readonly> ' +
+    '<button type="button" id="btn-item-clear">Use no item</button> <input id="rw-item-find" size="30" placeholder="Type a word of the name or the code, as nitrile">' +
+    '<div id="rw-item-hits" class="item-hits"></div><div class="note">The ERPNext item of this material: type a word, then pick it from the list. Empty for scrap or water. <span class="ex">Example: RM-NIT-0003 · Nitrile sheet 25 mm · Meter.</span></div>' +
+    '<div class="refusal" data-for="item_code"></div></div></div>';
   const buttons = (save, cancel, what) => '<div class="f"><label></label><div class="v"><button id="' + save + '" type="button">Save</button> <button id="' + cancel + '" type="button">Cancel</button>' +
     '<div class="note">' + esc(what) + '</div><div class="refusal" data-for="form"></div></div></div>';
 
@@ -75,6 +79,8 @@ const RENDER_LISTS = (function () {
     for (const n of spec.typed) {
       const d = defs.find(f => f.name === n);
       if (n === 'gauge_id' && row) { continue; }
+      /* 88b (FROM_UI_CHAT_18DEC 2 a): the item code is picked from the item list, never typed (app_items.js wires the search) */
+      if (table === 'materials' && n === 'item_code') { h += itemRow(row ? row.item_code : null); continue; }
       /* build 78d3: a new row may come with values filled (Add to Glossary: the term and Used in) */
       h += typedRow(table, 'rw-', d, row ? row[n] : (preset && preset[n] !== undefined ? preset[n] : null), d.type === 'set' ? SETS[d.set] : null);
     }

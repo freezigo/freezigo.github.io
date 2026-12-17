@@ -198,7 +198,8 @@ const APP = (function () {
   async function showSop(sopId, tab) {
     needData('showSop');
     console.log('[ui → engine] sopView ' + sopId);
-    const view = ENGINE.sopView({ tables: state.tables, files: state.files, sop_id: sopId });
+    const view = ENGINE.sopView({ tables: state.tables, files: state.files, sop_id: sopId, erp: state.erp || null });
+    view.erp = state.erp || null;   /* 88b: the item list and the BOM (the ERP's copy, or a file) */
     console.log('[engine → ui] sopView: ' + view.sections.length + ' sections, ' + view.vn.rows.length + ' Values Needed rows');
     /* build 50: what the name at the top may do here; lock_text = the line of the rights, else the Released line, else null */
     view.rights = rightsOf(sopId);
@@ -663,6 +664,9 @@ const APP = (function () {
       state.tables = await STORE.readAll();
       state.files = await STORE.listFiles(CONFIG.photos_dir);
       state.pictureUrls = {};
+      /* 88b (FROM_UI_CHAT_18DEC 2 a and c): the ERP's item and BOM copies; none (no ERP): a file loaded on this PC, else no list */
+      state.erp = await ONLINE.erpLists().catch(e => { console.log('[online] item list: ' + e.message); return null; });
+      if (!state.erp || !state.erp.items) { state.erp = APP_ITEMS.fromFile() || state.erp; }
       drawTopBar();
       await showHome();
     });

@@ -26,6 +26,8 @@
    recorded on the floor: one photo and 3 to 7 words per action, five marks), made by the step 20261215010000_sop_record_84f.
    1.12 (build 88; FROM_UI_CHAT_14DEC sections 2 and 3): the tables store_issues, store_handovers and store_switch (the store's part of a
    work order: the parts given per section, the finished tank sent to the store and the store's answer, the switch of the wait).
+   1.15 (build 88b; FROM_UI_CHAT_18DEC 4 b): store_issues and store_handovers entry_state, entry_by_name, entry_at, entry_ref (the stock
+   entry Raj, Samrat or Vishal put in ERP: a store issue or a receipt makes none by itself).
    Every floor row carries recorded_at (device clock when made) and
    synced_at (server clock when stored; null while offline).
    Classic script in the browser (global TYPES_FLOOR); module in Node. */
@@ -261,7 +263,12 @@ const TYPES_FLOOR = (function () {
     f('issued_by_name', 'text', true, 'Who gave them.', 'Alpesh'),
     f('issued_at', 'datetime', true, 'When they were given (phone time).', '2026-12-16T09:10:00+05:30'),
     f('source', 'text', true, 'SOP (the Store role on the phone) or ERP (the Transfer to Production).', 'SOP'),
-    f('row_id', 'text', false, 'The phone row id.', 'A1B2-000123')
+    f('row_id', 'text', false, 'The phone row id.', 'A1B2-000123'),
+    /* 1.15 (build 88b, FROM_UI_CHAT_18DEC 4 b): no stock entry by itself: Raj, Samrat or Vishal put it in ERP stock */
+    f('entry_state', 'text', false, 'Waiting (for Raj, Samrat or Vishal to put it in ERP stock), Entered, or Not needed (a test work order).', 'Waiting'),
+    f('entry_by_name', 'text', false, 'Who put it in ERP stock.', 'Vishal'),
+    f('entry_at', 'datetime', false, 'When it was put in ERP stock.', '2026-12-18T10:05:00+05:30'),
+    f('entry_ref', 'text', false, 'The ERPNext voucher.', 'TRF-WEB-1234')
   ].concat(STAMP) };
   tables.store_handovers = { key: ['wo_id'], since: '1.12', fields: [
     f('wo_id', 'text', true, 'Work order (Done).', 'WO-0001'),
@@ -273,7 +280,12 @@ const TYPES_FLOOR = (function () {
     f('answer_at', 'datetime', false, 'When the store answered.', ''),
     f('why', 'text', false, 'Why not accepted.', 'Damaged'),
     f('source', 'text', true, 'SOP or ERP.', 'SOP'),
-    f('log', 'json', true, 'Every earlier send and answer.', '[]')
+    f('log', 'json', true, 'Every earlier send and answer.', '[]'),
+    /* 1.15 (build 88b, FROM_UI_CHAT_18DEC 4 b): no stock entry by itself: Raj, Samrat or Vishal put it in ERP stock */
+    f('entry_state', 'text', false, 'Waiting (for Raj, Samrat or Vishal to put it in ERP stock), Entered, or Not needed (a test work order).', 'Waiting'),
+    f('entry_by_name', 'text', false, 'Who put it in ERP stock.', 'Vishal'),
+    f('entry_at', 'datetime', false, 'When it was put in ERP stock.', '2026-12-18T10:05:00+05:30'),
+    f('entry_ref', 'text', false, 'The ERPNext voucher.', 'TRF-WEB-1234')
   ].concat(STAMP) };
   tables.store_switch = { key: ['id'], since: '1.12', fields: [
     f('id', 'int', true, 'Always 1.', '1'),
@@ -290,6 +302,6 @@ const TYPES_FLOOR = (function () {
     f('changed_at', 'datetime', false, 'When.', '')
   ] };
 
-  return { version: '1.14', tables: tables };
+  return { version: '1.15', tables: tables };
 })();
 if (typeof module !== 'undefined') module.exports = TYPES_FLOOR;

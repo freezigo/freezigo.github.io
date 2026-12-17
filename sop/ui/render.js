@@ -53,9 +53,11 @@ const RENDER = (function () {
       ' <span class="app">' + esc(cfg.app_name) + '</span> <span class="build">Build ' + esc(cfg.builder_build) + '</span></span>';
   }
   /* crumbs(online, cfg): "Freezigo › SOPs" (online) or "SOPs", then #crumb-rest (the SOP open: APP fills it, crumbRest) */
+  /* homeBtn(cfg): the Home button at the left of the top bar (build 88b, Vishal 18 Dec 2026 01:27 IST): the ERP's main page, same tab */
+  function homeBtn(cfg) { return '<a class="home-btn" id="btn-erp-home" href="' + esc((cfg && cfg.online && cfg.online.home_url) || 'https://freezigo.github.io/') + '" title="The ERP main page">🏠 ERP</a> '; }
   function crumbs(online, cfg) {
     const erp = online ? '<a class="erp-back" href="' + esc((cfg.online && cfg.online.erp_url) || '../') + '">Freezigo</a> › ' : '';
-    return '<span class="crumbs" id="crumbs">' + erp + '<a href="#" id="btn-home">SOPs</a><span id="crumb-rest"></span></span>';
+    return homeBtn(cfg) + '<span class="crumbs" id="crumbs">' + erp + '<a href="#" id="btn-home">SOPs</a><span id="crumb-rest"></span></span>';
   }
   /* crumbRest(line): " › BMC-L1-TANK-01" (the main SOP), " › BMC-L1-TANK-01 › Samrat 13.11.26" (a copy: the main SOP a link) */
   function crumbRest(line) {
@@ -67,7 +69,7 @@ const RENDER = (function () {
   /* topBarOnline(cfg, me, editing): the page inside the Freezigo app (build 52): where you are (Freezigo › SOPs), the name of the login
      and View only on the right (build 71: "Editing online" is behind + details of the SOP line) */
   function topBarOnline(cfg, me, editing) {
-    if (!me) { return '<a class="erp-back" href="' + esc((cfg.online && cfg.online.erp_url) || '../') + '">← Freezigo</a> <span class="bar-right"><span class="app">' + esc(cfg.app_name) + '</span> <span class="build">Build ' + esc(cfg.builder_build) + '</span></span>'; }
+    if (!me) { return homeBtn(cfg) + '<a class="erp-back" href="' + esc((cfg.online && cfg.online.erp_url) || '../') + '">← Freezigo</a> <span class="bar-right"><span class="app">' + esc(cfg.app_name) + '</span> <span class="build">Build ' + esc(cfg.builder_build) + '</span></span>'; }
     /* build 80: Work orders (the Production Manager's page, app/pm/) for every SOP person (guess 225) */
     const pm = me.sop === false ? '' : '<a class="pm-link" id="btn-pm" href="pm/">Work orders</a> ';
     /* build 82: Live edits (app/live/) for the four who make them (the role edit or approve) */

@@ -101,6 +101,26 @@ const ONLINE = (function () {
     return { tables: tables, files: files };
   }
 
+  /* erpLists() → { items, bom, copied_at, from: 'ERP' } (build 88b, FROM_UI_CHAT_18DEC 2 a; FLOOR_PEOPLE.md part 11 d): the ERP's daily copies
+     public.erp_item_copy and public.erp_bom_copy, read by the SOP people; a database without them (no ERP): items null */
+  async function erpLists() {
+    const items = await selectAll('erp_item_copy', true), bom = await selectAll('erp_bom_copy', true);
+    if (!items.length) { return { items: null, bom: bom.length ? bom : null, copied_at: null, from: 'ERP' }; }
+    const at = items.map(i => i.copied_at).filter(Boolean).sort().pop() || null;
+    return { items: items.map(i => ({ item_code: i.item_code, item_name: i.item_name, unit: i.unit, active: i.active !== false })), bom: bom, copied_at: at, from: 'ERP' };
+  }
+  /* copyNow() → the ERP's answer: the item and BOM copy made now (POST /functions/v1/erp, op sop.copy; at most once in 2 minutes; people
+     who see BOMs or the store; the ERP refuses anyone else) */
+  async function copyNow() {
+    const sess = await session();
+    if (!sess) { fail('copyNow', 'not logged in'); }
+    const r = await fetch(O().url.replace(/\/$/, '') + '/functions/v1/erp', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + sess.access_token, apikey: O().key },
+      body: JSON.stringify({ op: 'sop.copy', site: 'live', args: { now: true } }) });
+    let j = null; try { j = await r.json(); } catch (e) { j = null; }
+    if (!r.ok || (j && j.ok === false)) { fail('copyNow', (j && (j.error || j.why || j.message)) || ('the ERP answered ' + r.status)); }
+    return j;
+  }
+
   /* ---- Put this PC's data online (admin) ---- */
   async function sha256(text) {
     const b = await crypto.subtle.digest('SHA-256', typeof text === 'string' ? new TextEncoder().encode(text) : text);
@@ -288,6 +308,6 @@ const ONLINE = (function () {
   /* build 80: the client itself, for the Work orders page (app/pm/pm.js: its four calls and its reads) */
   function clientOf() { return get(); }
   return { useClient, clientOf, session, onSignedOut, me, loadTables, loadAll, dbContract, listOnline, putOnline, tableHash, master, maxNo, save,
-    masterRow, putFile, switchTo, sameAsFolder, putNewFiles, saveAsFolder };
+    masterRow, putFile, switchTo, sameAsFolder, putNewFiles, saveAsFolder, erpLists, copyNow };
 })();
 if (typeof module !== 'undefined') module.exports = ONLINE;

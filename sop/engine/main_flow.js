@@ -468,7 +468,7 @@ const ENGINE_CHART = (function () {
     if (c.locked && !shared(input.table)) { return lockedRefusal(c); }
     const inCopy = sharedInCopy(c, input.table);
     if (inCopy) { return inCopy; }
-    const r = LI.saveListRow({ table: input.table, rows: t[input.table], key: input.key, changes: input.changes, sop_id: c.sop.sop_id, rev: c.rev.rev, ctx: input.ctx });
+    const r = LI.saveListRow({ table: input.table, rows: t[input.table], key: input.key, changes: input.changes, sop_id: c.sop.sop_id, rev: c.rev.rev, ctx: input.ctx, items: input.items });
     return r.refusals ? r : listDone(t, c, input.table, r.rows, r.history, input.ctx, r.row);
   }
   /* removeRow({ tables, sop_id, table, key, ctx }): a gauge stays while a step of an open revision (not Superseded) names it */

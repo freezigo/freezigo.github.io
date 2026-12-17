@@ -27,7 +27,7 @@ const ENGINE_LISTS = (function () {
   const LABEL = { title: 'Title', product: 'Product', level: 'Level', who_does_it: 'Who does it', input_from: 'Input from', output_to: 'Output to',
     output_serial_tracked: 'Output serial tracked', purpose: 'Purpose', scope: 'Scope', process_flow: 'Process flow', reference_drawings: 'Reference drawings',
     how_to_use: 'How to use', setup_rule: 'Set-up rule', hold_points: 'Hold points', est_min_total: 'Est min total', revision_note: 'Revision note',
-    store_kind: 'From the store', issue_section: 'Given for section', status: 'Status', item: 'Item', who: 'Who', used_at: 'Used at', tag: 'Tag', material: 'Material', qty: 'Qty', note: 'Note', type: 'Type', name: 'Name',
+    store_kind: 'From the store', issue_section: 'Given for section', item_code: 'Item code', status: 'Status', item: 'Item', who: 'Who', used_at: 'Used at', tag: 'Tag', material: 'Material', qty: 'Qty', note: 'Note', type: 'Type', name: 'Name',
     step_text: 'Step', what: 'What to measure', how: 'How', decide: 'Decide', example: 'Example', gauge_id: 'Gauge ID', measures: 'Measures', range: 'Range',
     calibration: 'Calibration', cal_due: 'Cal due', term: 'Term', meaning: 'Meaning', bom_name: 'BOM name', store_label: 'Store label', gujarati: 'Gujarati',
     hindi: 'Hindi', used_in: 'Used in', name_gu: 'Gujarati name' };
@@ -94,7 +94,7 @@ const ENGINE_LISTS = (function () {
      shown: the words of a row in History; perRev: the rows belong to one revision of one SOP (gauges are shared) */
   const LISTS = {
     safety_items: { id: 'no', label: 'P-1', typed: ['status', 'item', 'who', 'used_at', 'tag'], shown: ['item', 'status'], perRev: true },
-    materials: { id: 'sr', label: 'M-1', typed: ['status', 'material', 'qty', 'note', 'used_at', 'store_kind', 'issue_section'], shown: ['material', 'status'], perRev: true },
+    materials: { id: 'sr', label: 'M-1', typed: ['status', 'material', 'qty', 'note', 'used_at', 'store_kind', 'issue_section', 'item_code'], shown: ['material', 'status'], perRev: true },
     tools: { id: 'no', label: 'T-1', typed: ['type', 'name', 'used_at'], shown: ['name', 'type'], perRev: true },
     worked_examples: { id: 'we_id', label: null, typed: ['step_text', 'what', 'how', 'decide', 'example'], shown: ['what'], perRev: true },
     gauges: { id: 'gauge_id', label: null, typed: ['gauge_id', 'name', 'measures', 'range', 'calibration', 'cal_due'], shown: ['name'], perRev: false },
@@ -181,6 +181,14 @@ const ENGINE_LISTS = (function () {
       if (!empty(v) && !/^\d+$/.test(String(v).trim())) { refusals.push(ref('issue_section', 'Given for section is a section number, as 3 or 11.')); }
       else if (!empty(v) && next.store_kind !== 'Tank part') { refusals.push(ref('issue_section', 'Given for section is only for a Tank part.')); }
       else { next.issue_section = empty(v) ? null : Number(String(v).trim()); }
+    }
+    /* 1.18 (build 88b, FROM_UI_CHAT_18DEC 2 a): the item code is picked from the item list (input.items), written as the list has it */
+    if (input.table === 'materials' && 'item_code' in changes && !empty(next.item_code) && !refusals.some(r => r.field === 'item_code')) {
+      const k = String(next.item_code).trim().toUpperCase();
+      const it = Array.isArray(input.items) ? input.items.find(i => String(i.item_code || '').trim().toUpperCase() === k) : null;
+      if (!Array.isArray(input.items)) { refusals.push(ref('item_code', 'No item list here: Copy now, or load the list from a file, then pick the code.')); }
+      else if (!it) { refusals.push(ref('item_code', 'Item code ' + k + ' is not on the item list: pick it from the list.')); }
+      else { next.item_code = String(it.item_code).trim(); }
     }
     if (refusals.length) { return { refusals: refusals }; }
     const changed = old ? spec.typed.filter(f => E.asText(old[f]) !== E.asText(next[f])) : spec.typed;

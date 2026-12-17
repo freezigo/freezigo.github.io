@@ -74,3 +74,11 @@ details.pm-more[open] { display: block; }
 .pm-times { margin: 8px 0; }
 
 .pm-times .note { font-size: 13px; color: var(--dim, #9aa4b2); margin: 4px 0; }
+/* build 88b: the Home button; the stock entries to put in ERP */
+.home-btn { display: inline-block; padding: 3px 10px; margin-right: 8px; border: 1px solid #3a7bd5; border-radius: 6px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.stock-card .stock-row { border-top: 1px solid rgba(128,128,128,.3); padding: 6px 0; }
+.stock-card .stock-row ul { margin: 2px 0 4px 18px; font-size: 13px; }
+.stock-card .stock-row .ent { margin-top: 8px; }
+.stock-card .stock-row .ent a.pm-go { text-decoration: none; display: inline-block; }
+.stock-card .stock-row input { width: 150px; }
+.stock-card .entered { font-size: 13px; }

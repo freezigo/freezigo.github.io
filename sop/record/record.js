@@ -96,7 +96,7 @@
   function drawStart() {
     const open = S.recs.filter(r => !r.sent);
     const ready = S.name.trim() && S.product;
-    return '<div class="top">' + back('exit') + '<span class="me">' + esc(S.me ? S.me.name : '') + '</span>' + langTile() + '</div>' +
+    return '<div class="top">' + back('exit') + '<a class="homebtn" id="btn-erp-home" href="' + esc((CONFIG.online && CONFIG.online.home_url) || 'https://freezigo.github.io/') + '">🏠<small>ERP</small></a>' + '<span class="me">' + esc(S.me ? S.me.name : '') + '</span>' + langTile() + '</div>' +
       '<h1 style="margin:4px 0 0">' + esc(w('newsop')) + '</h1>' +
       '<label class="big" for="rec-name">What is made?</label><input class="big" id="rec-name" maxlength="60" autocomplete="off" value="' + esc(S.name) + '" placeholder="Example: SS tank">' +
       '<div class="note">The part or the job, in 2 or 3 words. <span class="ex">Example: SS tank</span></div>' +

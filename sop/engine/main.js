@@ -9,6 +9,7 @@ const ENGINE = (function () {
   const T = (typeof ENGINE_TEXT !== 'undefined') ? ENGINE_TEXT : require('./text.js');
   const L = (typeof ENGINE_LINKS !== 'undefined') ? ENGINE_LINKS : require('./links.js');
   const R = (typeof ENGINE_RELEASE !== 'undefined') ? ENGINE_RELEASE : require('./release.js');
+  const STK = (typeof ENGINE_STOCK !== 'undefined') ? ENGINE_STOCK : require('./stock.js');
   const MN = (typeof ENGINE_MENUS !== 'undefined') ? ENGINE_MENUS : require('./menus.js');
   const E = (typeof ENGINE_EDIT !== 'undefined') ? ENGINE_EDIT : require('./edit.js');
   const K = (typeof ENGINE_KEYS !== 'undefined') ? ENGINE_KEYS : require('./keys.js');
@@ -163,6 +164,8 @@ const ENGINE = (function () {
     /* build 74b (spec/example_to_release_74b.md): the To release list; a copy's values needed are its good version's (vnOf) */
     if (rel) { rel.lines = R.releaseLines(Object.assign({}, t, { values_needed: vnAll }), sop.sop_id, sop.current_rev, input.files || [], rel.accepted); }
     if (rel) { rel.to_check = R.releaseToCheck(t, sop.sop_id, sop.current_rev).lines; }   /* 84b (6.4 item 25): lines to check, never blocking */
+    /* 88b (FROM_UI_CHAT_18DEC 2 b and c): the one BOM check line (never blocking); input.erp = { items, bom } (null: no list, the line says so) */
+    if (rel && input.erp !== undefined) { const b = STK.bomCheck(t.materials || [], input.erp && input.erp.bom, input.erp && input.erp.items, sop.sop_id, sop.current_rev); if (b) { rel.to_check = rel.to_check.concat([b]); } }
     const goodId = CP.isCopy(sop) ? sop.copy_of : sop.sop_id;
     /* build 74: per section, the rows that stop the release and the rows with no Gujarati line (the counts on the section buttons) */
     const flags = R.stepFlags(steps, input.files || []), vnById = byId(vnAll);

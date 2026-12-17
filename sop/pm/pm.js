@@ -9,6 +9,7 @@
 (function () {
   'use strict';
   const E = ENGINE_PM;
+  const E2 = ENGINE_STOCK;   /* 88b */
   const $ = id => document.getElementById(id);
   const esc = s => String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const S = { me: null, board: null, tab: 'board', open: null, form: null, sops: [], msg: '', timer: null, rep: null };
@@ -22,7 +23,7 @@
   function topbar() {
     const me = S.me;
     const role = !me ? '' : (S.board && S.board.can_release ? 'Production Manager' : 'reads only');
-    $('topbar').innerHTML = '<span class="crumbs"><a class="erp-back" href="' + esc(ERP()) + '">Freezigo</a> › <a href="../">SOPs</a> › <span>Work orders</span></span>' +
+    $('topbar').innerHTML = '<a class="home-btn" id="btn-erp-home" href="' + esc((CONFIG.online && CONFIG.online.home_url) || 'https://freezigo.github.io/') + '" title="The ERP main page">🏠 ERP</a> <span class="crumbs"><a class="erp-back" href="' + esc(ERP()) + '">Freezigo</a> › <a href="../">SOPs</a> › <span>Work orders</span></span>' +
       '<span class="bar-right">' + (me ? '<span class="who">' + esc(me.name) + '</span> <span class="muted" id="pm-role">· ' + esc(role) + '</span> ' : '') +
       '<span class="app">' + esc(CONFIG.app_name) + '</span> <span class="build">Build ' + esc(CONFIG.builder_build) + '</span></span>';
   }
@@ -48,6 +49,9 @@
     try { S.store = await rpc('sop_store_board'); } catch (e) { S.store = null; }
     /* 90 (FROM_UI_CHAT_16DEC 3 c, d): calls that move up the line; before the step of 90 there is none (no panel, no times) */
     try { S.calls = await rpc('sop_call_board'); } catch (e) { S.calls = null; }
+    /* 88b (FROM_UI_CHAT_18DEC 4 b): the stock entries to put in ERP, Raj, Samrat or Vishal only (the database answers ok false to anyone else);
+       before the step of 88b there is none */
+    try { S.stock = await rpc('sop_stock_entries'); } catch (e) { S.stock = null; }
     topbar();
   }
 
@@ -97,6 +101,27 @@
     const t = E.pmTiles({ see_time: false, orders: [o] })[0];
     return t.state === 'running' ? 'Running' : t.state === 'paused' ? 'Paused' : t.state === 'hold' ? 'On hold' : 'Between sections';
   }
+  /* 88b (FROM_UI_CHAT_18DEC 4 b; Vishal 18 Dec 2026 01:27 and 01:35 IST): a store issue or a receipt makes no stock entry by itself; each
+     waits here for Raj, Samrat or Vishal to put it in ERP stock (the ERP's page; until the ERP names it, its main page), or to say it is
+     "Entered by hand" with the ERPNext voucher. The floor waits for none of it. */
+  function stockHtml() {
+    const s = S.stock;
+    if (!s || !s.ok) { return ''; }
+    const rows = E2.pmStockRows(s.waiting), home = (CONFIG.online && CONFIG.online.home_url) || 'https://freezigo.github.io/';
+    const key = r => r.kind + '|' + r.wo_id + '|' + (r.section || '');
+    const row = r => '<div class="stock-row" data-stock="' + esc(key(r)) + '"><b>' + esc(r.serial || r.wo_id) + '</b> <span class="muted">' + esc(r.wo_id) + '</span> · ' + esc(r.what) +
+      ' · ' + esc(r.who || '') + ' · ' + esc(when(r.at)) + (r.parts.length ? '<ul>' + r.parts.map(p => '<li>' + esc(p) + '</li>').join('') + '</ul>' : '') +
+      '<div class="ent"><a class="pm-go" href="' + esc(home) + '" target="_self">Put in ERP stock</a> <span class="muted">or</span> <input data-ref="' + esc(key(r)) + '" placeholder="TRF-WEB-1234"> ' +
+      '<button data-entered="' + esc(key(r)) + '">Entered by hand</button></div></div>';
+    const done = (s.entered || []).slice(0, 5).map(x => '<li>' + esc(x.serial || x.wo_id) + (x.section ? ' section ' + esc(x.section) : ' tank') + ': ' + esc(x.entry_ref || '') + ' · ' + esc(x.entry_by_name || '') + ' · ' + esc(when(x.entry_at)) + '</li>').join('');
+    return '<div class="card stock-card" id="pm-stock"><h3>Stock entries to put in ERP: ' + rows.length + '</h3>' +
+      '<p class="muted">The store\'s Given and the tanks taken in change no ERPNext stock. One of Raj, Samrat or Vishal puts each in ERP stock. The floor does not wait for it.</p>' +
+      rows.map(row).join('') + (done ? '<details class="entered"><summary>Entered lately</summary><ul>' + done + '</ul></details>' : '') + '</div>';
+  }
+  function when(iso) {
+    if (!iso) { return ''; }
+    try { return new Intl.DateTimeFormat('en-GB', { timeZone: CONFIG.timezone || 'Asia/Kolkata', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(iso)); } catch (e) { return String(iso); }
+  }
   function listHtml() {
     const can = !!S.board.can_release;
     const groups = ['Not started', 'Running', 'Paused', 'On hold', 'Between sections', 'Done'];
@@ -107,7 +132,7 @@
     const sw = st ? '<p class="pm-switch" id="pm-store-switch">The floor waits for the store: <b>' + (st.wait_on ? 'On' : 'Off') + '</b>' +
       (st.can_switch ? ' <button id="pm-store-flip">' + (st.wait_on ? 'Switch Off' : 'Switch On') + '</button>' : '') +
       '<br><span class="muted">On: a section whose tank parts are not given yet shows "waiting for the store" on the phone. Example: Off while the ERP does not send "issued" yet.</span></p>' : '';
-    let h = sw + timesHtml() + (can ? '<p><button class="pm-go" id="pm-new">+ New work order</button></p>' : '') + (S.form ? formHtml() : '') +
+    let h = stockHtml() + sw + timesHtml() + (can ? '<p><button class="pm-go" id="pm-new">+ New work order</button></p>' : '') + (S.form ? formHtml() : '') +
       (S.msg ? '<div class="pm-done-line" id="pm-msg">' + esc(S.msg) + '</div>' : '') + '<div class="pm-list" id="pm-list">';
     for (const g of groups) {
       const list = by[g] || [];
@@ -377,6 +402,12 @@
     if (t.id === 'pm-store-flip' && S.store) {   /* 88: Raj, Samrat or Vishal; the database checks it again and writes the History row */
       const to = !S.store.wait_on;
       return act(async () => { await rpc('sop_store_switch_set', { p_wait: to }); S.msg = 'The floor waits for the store: ' + (to ? 'On' : 'Off') + '.'; await loadBoard(); draw(); });
+    }
+    if (t.dataset.entered && S.stock) {   /* 88b: Entered by hand; the database checks the person and the voucher again and writes the History row */
+      const k = t.dataset.entered.split('|'), inp = document.querySelector('[data-ref="' + t.dataset.entered + '"]'), ref = inp ? inp.value : '';
+      const why = E2.pmEnteredCheck(ref);
+      if (why) { return alertLine('Not entered: ' + why); }
+      return act(async () => { await rpc('sop_stock_entered', { p_kind: k[0], p_wo: k[1], p_section: k[2] ? Number(k[2]) : null, p_ref: ref.trim() }); S.msg = 'Entered: ' + k[1] + ' ' + ref.trim() + '.'; await loadBoard(); draw(); });
     }
     if (t.dataset.tsave && S.calls) {   /* 90: the database checks the person and the numbers again and writes the History row */
       const k = t.dataset.tsave, a = document.querySelector('[data-t1="' + k + '"]').value, b = document.querySelector('[data-t2="' + k + '"]').value;
