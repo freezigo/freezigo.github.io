@@ -30,14 +30,19 @@
    Build 91 (spec/example_push_rd_91.md): the phone rings for its person's calls with the app shut (handover\FLOOR_PEOPLE.md part 12 A: 🔔
    in Settings and once after a sign-in, from a tap; saved again quietly at a sign-in, a new language or each hour; dropped at Sign out;
    Test ring), and the R&D and Service time (FROM_UI_CHAT_18DEC part 5: the tile 🔬, a job from the list or Other with a note, ▶ ⏸ ⏹ 📝 and
-   helpers; no minutes; "Still working?" after 12 hours) (tests/golden91.js, tests/push_rd91_check.js). */
+   helpers; no minutes; "Still working?" after 12 hours) (tests/golden91.js, tests/push_rd91_check.js).
+   Build 92 (spec/example_office_92.md; FROM_UI_CHAT_18DEC part 6; the ERP's door of handover\FLOOR_PEOPLE.md part 14 C, ERP w312): a person
+   with an ERP login signs in with it (Office sign-in), no PIN, and picks one of his floor roles ("Work as"); the phone then holds a floor
+   token from floor_office_sign_in and works as for a PIN sign-in, showing the screens of the role picked; the top bar's role button moves
+   to another role (a new token, the old one signed out) or to View (86, for floor_view); the name tiles show only people with no ERP
+   login (engine flSignInTiles, flOfficeNext, flWorkAsPerson, flWorkAsShown; tests/golden92.js, tests/office92_check.js). */
 (function () {
   'use strict';
   const E = ENGINE_FLOOR_RUN;
   const O = CONFIG.online;
   const K = { token: 'fz.floor.token', person: 'fz.floor.person', lang: 'fz.floor.lang', dev: 'fz.floor.device', n: 'fz.floor.n', queue: 'fz.floor.queue',
     jobs: 'fz.floor.jobs', people: 'fz.floor.people', pics: 'fz.floor.pics', taps: 'fz.floor.taps', ticks: 'fz.floor.ticks', waits: 'fz.floor.waits', heard: 'fz.floor.heard', called: 'fz.floor.called', office: 'fz.floor.office', store: 'fz.floor.store',
-    ring: 'fz.floor.ring', ringAsk: 'fz.floor.ringask', ringSaved: 'fz.floor.ringsaved', rd: 'fz.floor.rd' };
+    ring: 'fz.floor.ring', ringAsk: 'fz.floor.ringask', ringSaved: 'fz.floor.ringsaved', rd: 'fz.floor.rd', via: 'fz.floor.via', role: 'fz.floor.role' };
   const WORDS = {
     start: { en: 'Start', gu: 'શરૂ કરો', hi: 'शुरू करें' }, finish: { en: 'Finish', gu: 'પૂરું કરો', hi: 'पूरा करें' },
     hold: { en: 'Hold started', gu: 'હોલ્ડ શરૂ', hi: 'होल्ड शुरू' }, serial: { en: 'Serial', gu: 'સીરીયલ', hi: 'सीरियल' },
@@ -83,7 +88,9 @@
     still: { en: 'Still working?', gu: 'હજી કામ ચાલુ છે?', hi: 'अभी भी काम चल रहा है?' }, save: { en: 'Save', gu: 'સાચવો', hi: 'सहेजें' },
     rdbusy: { en: 'A job is open: stop it first', gu: 'એક કામ ચાલુ છે: પહેલાં બંધ કરો', hi: 'एक काम चालू है: पहले बंद करें' },
     rdsection: { en: 'Pause or leave the section first', gu: 'પહેલાં વિભાગ રોકો અથવા છોડો', hi: 'पहले सेक्शन रोकें या छोड़ें' },
-    rdlong: { en: 'Open 12 hours', gu: '12 કલાકથી ચાલુ', hi: '12 घंटे से चालू' }, why: { en: 'Why', gu: 'કેમ', hi: 'क्यों' }
+    rdlong: { en: 'Open 12 hours', gu: '12 કલાકથી ચાલુ', hi: '12 घंटे से चालू' }, why: { en: 'Why', gu: 'કેમ', hi: 'क्यों' },
+    /* 92: Work as with the ERP login; drafts, Divyal checks (guesses doc) */
+    view: { en: 'View', gu: 'જુઓ', hi: 'देखें' }, Store: { en: 'Store', gu: 'સ્ટોર', hi: 'स्टोर' }, Maintenance: { en: 'Maintenance', gu: 'મેઇન્ટેનન્સ', hi: 'मेंटेनेंस' }
   };
   /* 84 (item 16): one word under each refusal icon of the red cloud (drafts) */
   const WHY_WORD = { hold: 'waiting', run_paused: 'pause', run_stopped: 'refused', stopped: 'refused', needs: 'waiting', role: 'refused', not_yours: 'refused', taken: 'refused',
@@ -134,7 +141,8 @@
     flash: null, defect: null, shot: null, shotUrl: null, noPhotoOk: false, overlay: null, syncing: false, online: true, summary: null, sign: null,
     kept: ls.get(K.pics, { have: {}, missing: {} }), picUrl: {}, picBusy: false, photoName: null,
     taps: ls.get(K.taps, {}), ticks: ls.get(K.ticks, {}), waits: ls.get(K.waits, {}), heard: ls.get(K.heard, []), called: ls.get(K.called, {}), call: null, noHelperBy: null, helpPick: null, checkOpen: false,
-    rd: ls.get(K.rd, null), rdKind: null, rdOther: null, ringMsg: null
+    rd: ls.get(K.rd, null), rdKind: null, rdOther: null, ringMsg: null,
+    via: ls.get(K.via, null), role: ls.get(K.role, null), officeMe: null   /* 92: 'ERP login' and the role picked; null for a PIN sign-in */
   };
   const w = k => (WORDS[k] && (WORDS[k][S.lang] || WORDS[k].en)) || k;
   const esc = t => String(t === null || t === undefined ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -357,7 +365,7 @@
          nothing more */
       if (j.ok && (S.rd || S.screen === 'rd' || S.queue.some(isRd))) { await rdFetch(); }
       if (j.ok) { setTimeout(ringKeep, 0); }
-      if (j.ok) { S.jobs = j; ls.set(K.jobs, j); S.person = j.person; ls.set(K.person, j.person); S.queue = S.queue.filter(r => !r.sent); saveQueue(); setTimeout(fetchPics, 0); }
+      if (j.ok) { S.jobs = j; ls.set(K.jobs, j); S.person = asMe(j.person); ls.set(K.person, S.person); S.queue = S.queue.filter(r => !r.sent); saveQueue(); setTimeout(fetchPics, 0); }
       S.online = true;
     } catch (e) {
       S.online = false; console.log('[floor] sync: ' + e.message);
@@ -370,7 +378,14 @@
     catch (e) { console.log('[floor] rd: ' + e.message); }
   }
   const clean = function (r) { const o = Object.assign({}, r); delete o.n; delete o.refused; delete o.photo_local; delete o.stop; return o; };
-  function signInAgain() { S.syncing = false; S.token = null; ls.del(K.token); S.pick = S.person; S.screen = 'pin'; S.pin = ''; draw(); }
+  function signInAgain() {
+    S.syncing = false; S.token = null; ls.del(K.token);
+    if (S.via === 'ERP login') { workAsClear(); return officeOpen(); }   /* 92: an ERP login's token ended (link changed, login off, 7 days): Work as again */
+    S.pick = S.person; S.screen = 'pin'; S.pin = ''; draw();
+  }
+  /* 92: the phone's person while working as one role (the role picked is the phone's choice of screens) */
+  const asMe = p => (S.via === 'ERP login' && S.role ? E.flWorkAsPerson(p, S.role) : p);
+  function workAsClear() { S.via = null; S.role = null; ls.del(K.via); ls.del(K.role); }
   function queue(row) { if (S.viewing) { console.log('[floor] viewing: nothing is recorded'); return { id: null }; }   /* 86 (8 d): look only */
     const id = row.id ? { id: row.id, n: nextId().n } : nextId(); const r = Object.assign({ recorded_at: nowIso(), at: nowIso() }, row, id); S.queue.push(r); saveQueue(); sync(); return r; }
 
@@ -448,8 +463,11 @@
     if (S.viewing) { noHelp = true; }   /* 86: no 🙋 while viewing (it would write) */
     /* 88b (FROM_UI_CHAT_18DEC 4 a; Vishal 18 Dec 2026 01:35 IST): the Home button (the ERP main page) for everyone but leads and helpers */
     const home = E.flHomeShown(E.flRoles(S.person), !!S.office) ? '<a class="homebtn" id="btn-erp-home" href="' + esc((CONFIG.online && CONFIG.online.home_url) || 'https://freezigo.github.io/') + '">🏠<small>ERP</small></a>' : '';
+    /* 92: the role picked, a tap moves to another role or to View (only when there is one to move to) */
+    const wa = E.flWorkAsShown({ via: S.via, roles: S.officeMe && S.officeMe.roles, view: S.officeMe && S.officeMe.view, viewing: !!S.viewing })
+      ? '<button class="icon-btn lab workas-btn" data-act="workas-open"><span class="ic">' + (ROLE_ICON[S.role] || '👷') + '</span><small>' + esc(w(S.role)) + '</small></button>' : '';
     return '<div class="top">' + (back ? '<button class="icon-btn" data-act="' + (backAct || 'home') + '">‹</button>' : '') + home + '<span class="me">' + esc(S.person ? S.person.name : '') + '</span>' +
-      langTiles() + cloud() + (noHelp ? '' : lab('help', '🙋', 'help', 'helpbtn')) + (back ? '' : '<button class="icon-btn" data-act="settings">⚙</button>') + '</div>' +
+      wa + langTiles() + cloud() + (noHelp ? '' : lab('help', '🙋', 'help', 'helpbtn')) + (back ? '' : '<button class="icon-btn" data-act="settings">⚙</button>') + '</div>' +
       (S.token && S.jobs ? myHelp(view()) : '');   /* 84 (item 19): my open requests and their state under the top bar of every screen */
   }
   /* 84 (item 19): my open requests, each with its state: ☁ saved here, 📨 sent, 👀 seen, ✓ done ("solved?" ✓ ✗) */
@@ -479,7 +497,7 @@
   function drawSignIn() {
     const last = ls.get(K.person, null);
     /* build 82b (NEXT JOB 0t12, the thumb zone): the names fill from the bottom, the person last signed in on this phone last (nearest the thumb) */
-    const list = (S.people || []).slice().sort((a, b) => (last && a.id === last.id ? 1 : last && b.id === last.id ? -1 : b.name.localeCompare(a.name)));
+    const list = E.flSignInTiles(S.people).slice().sort((a, b) => (last && a.id === last.id ? 1 : last && b.id === last.id ? -1 : b.name.localeCompare(a.name)));
     return '<div class="top"><span class="me"></span>' + langTiles() + '</div><div class="grow"></div><div class="tiles">' + list.map(p => '<button class="tile' + (last && p.id === last.id ? ' last' : '') + '" data-act="pick" data-id="' + esc(p.id) + '">' + esc(p.name) + '</button>').join('') + '</div>' +
       '<button class="office-link" data-act="office">' + esc(w('office')) + '</button>';   /* 86 (8 a): small, under the name tiles */
   }
@@ -492,7 +510,15 @@
       (S.officeErr ? '<div class="office-err">' + esc(S.officeErr) + '</div>' : '') + '</form>' +
       '<div class="bottom"><button class="main go" data-act="office-go">' + esc(w('signin')) + '</button></div>';
   }
-  const ROLE_ICON = { Lead: '👷', Helper: '🤝', Supervisor: '🧑‍💼', QC: '✅' };
+  const ROLE_ICON = { Lead: '👷', Helper: '🤝', Supervisor: '🧑‍💼', QC: '✅', Store: '📦', Maintenance: '⚙️' };
+  /* 92 (6 a, b): Work as: one big tile per floor role given to this ERP login, and 👁 View for one who holds floor_view; no roles: one line */
+  function drawWorkAs() {
+    const o = S.officeMe || {}, live = !!S.token;
+    const tiles = (o.roles || []).map(r => '<button class="viewrole workrole' + (live && S.role === r ? ' on' : '') + '" data-act="workas" data-k="' + esc(r) + '"><span class="ic">' + (ROLE_ICON[r] || '👷') + '</span><small>' + esc(w(r)) + '</small></button>').join('') +
+      (o.view ? '<button class="viewrole workview" data-act="workas-view"><span class="ic">👁</span><small>' + esc(w('view')) + '</small></button>' : '');
+    return '<div class="top"><button class="icon-btn" data-act="' + (live ? 'home' : 'office-out') + '">‹</button><span class="me">' + esc(o.name || '') + '</span>' + langTiles() + '</div>' +
+      (S.officeErr ? '<div class="office-err">' + esc(S.officeErr) + '</div>' : '') + '<div class="grow"></div>' + (tiles ? '<div class="viewroles workas">' + tiles + '</div>' : '');
+  }
   function drawSwitch() {
     const o = S.office || {}, v = o.viewer || {};
     const rec = v.sop_edit ? '<a class="card rec" href="../record/"><span class="pic">🎥</span><span><div class="serial">' + esc(w('newsop')) + '</div></span><span class="state">●</span></a>' : '';   /* 8 h */
@@ -524,12 +550,42 @@
   async function officeOpen() {
     S.officeErr = null;
     if (S.token) { await ringDrop(); try { await rpc('floor_sign_out', { p_token: S.token }); } catch (e) { /* the token ends in 7 days */ } S.token = null; ls.del(K.token); }
+    workAsClear();
     let sess = null;
     try { const c = await supa(); const g = await c.auth.getSession(); sess = g && g.data && g.data.session; } catch (e) { S.officeErr = e.message; }
     if (!sess) { S.screen = 'office'; return draw(); }
     return officeSwitch();
   }
+  /* 92: after the office sign-in, the ERP's door says who this login is on the floor (floor_office_me); no door (an older database, or the
+     call failed): the switch of 86 */
+  async function officeMe() {
+    try { const c = await supa(); const r = await c.rpc('floor_office_me'); return r && !r.error ? r.data : null; } catch (e) { return null; }
+  }
+  function keepMe(me, nx) { S.officeMe = { name: me && me.person ? me.person.name : '', roles: nx.roles || [], view: !!nx.view }; }
   async function officeSwitch() {
+    const me = await officeMe(), nx = E.flOfficeNext(me);
+    if (nx.screen === 'switch') { return officeViewSwitch(); }
+    if (nx.screen === 'office') { S.officeMe = null; S.officeErr = nx.why ? E.flOfficeWhy(nx.why, S.lang) : null; S.screen = 'office'; return draw(); }
+    keepMe(me, nx); S.office = { viewer: null }; ls.set(K.office, true); S.officeErr = nx.why ? E.flOfficeWhy(nx.why, S.lang) : null;
+    if (nx.auto) { return workAs(nx.auto); }
+    S.viewing = null; S.jobs = null; S.person = null; S.screen = 'workas'; draw();
+  }
+  /* 92 (6 a, b; part 14 C): work as one role: floor_office_sign_in gives a floor token; the old one (another role) is signed out */
+  async function workAs(role) {
+    if (S.token && S.via === 'ERP login' && S.role === role) { S.screen = 'jobs'; return draw(); }
+    let r = null;
+    try { const c = await supa(); const x = await c.rpc('floor_office_sign_in', { p_role: role, p_device: 'Floor App ' + CONFIG.floor_build + ' ' + dev }); if (x.error) { throw new Error(x.error.message || String(x.error)); } r = x.data; }
+    catch (e) { S.officeErr = E.flOfficeWhy('net', S.lang); return draw(); }
+    if (!r || !r.ok) { S.officeErr = E.flOfficeWhy((r && r.why) || 'net', S.lang); if (r && r.why === 'sign_in') { S.screen = 'office'; } return draw(); }
+    const old = S.token;
+    if (old) { await ringDrop(); rpc('floor_sign_out', { p_token: old }).catch(() => null); }
+    S.token = r.token; S.via = 'ERP login'; S.role = r.role || role; S.viewing = null; S.office = S.office || { viewer: null };
+    S.person = E.flWorkAsPerson(r.person, S.role);
+    ls.set(K.token, S.token); ls.set(K.via, S.via); ls.set(K.role, S.role); ls.set(K.person, S.person); ls.set(K.office, true);
+    S.officeErr = null; S.wo = null; S.run = null; S.overlay = null; S.summary = null; S.screen = 'jobs'; draw();
+    return sync();
+  }
+  async function officeViewSwitch() {
     try {
       const d = await officeView({});
       S.office = { viewer: d.viewer, roles: d.roles, people: d.people }; ls.set(K.office, true); S.officeErr = null;
@@ -1115,6 +1171,7 @@
   function draw() {
     let h;
     const live = !!(S.token || S.viewing);   /* 86: a viewed screen draws as the phone's own */
+    if (S.screen === 'workas' && S.officeMe && !S.viewing) { app.innerHTML = drawWorkAs(); app.dataset.screen = 'workas'; return; }   /* 92 */
     if (!live && S.screen === 'office') { app.innerHTML = drawOffice(); app.dataset.screen = 'office'; return; }
     if (!live && S.screen === 'switch' && S.office) { app.innerHTML = drawSwitch(); app.dataset.screen = 'switch'; return; }
     if (!live && (S.install === 'install' || S.install === 'chrome' || S.install === 'ios')) { app.innerHTML = drawInstall(); app.dataset.screen = 'install'; return; }
@@ -1226,7 +1283,13 @@
       catch (e) { S.officeErr = e.message; return draw(); }
       return officeSwitch();
     }
-    if (a === 'office-out') { S.office = null; S.viewing = null; S.jobs = null; S.person = null; S.officeErr = null; ls.del(K.office); S.screen = 'signin'; loadPeople(); return draw(); }
+    if (a === 'workas') { return workAs(el.dataset.k); }   /* 92 */
+    if (a === 'workas-open') { S.overlay = null; S.screen = 'workas'; draw(); if (!S.officeMe) { const me = await officeMe(); const nx = E.flOfficeNext(me); if (nx.screen === 'workas') { keepMe(me, nx); } } return draw(); }
+    if (a === 'workas-view') {   /* 92: View (86) holds no floor token */
+      if (S.token) { await ringDrop(); rpc('floor_sign_out', { p_token: S.token }).catch(() => null); S.token = null; ls.del(K.token); }
+      workAsClear(); S.person = null; S.jobs = null; return officeViewSwitch();
+    }
+    if (a === 'office-out') { S.officeMe = null; S.office = null; S.viewing = null; S.jobs = null; S.person = null; S.officeErr = null; ls.del(K.office); S.screen = 'signin'; loadPeople(); return draw(); }
     if (a === 'view-role') { return viewAs({ role: el.dataset.k }); }
     if (a === 'view-person') { return viewAs({ person: el.dataset.id }); }
     if (a === 'view-back') { S.viewing = null; S.jobs = null; S.person = null; S.wo = null; S.run = null; S.overlay = null; S.screen = 'switch'; return draw(); }
@@ -1306,7 +1369,7 @@
       if (S.pin.length === 4) {
         let r;
         try { r = await rpc('floor_sign_in', { p_person: S.pick.id, p_pin: S.pin, p_device: 'Floor App ' + CONFIG.floor_build + ' ' + dev }); } catch (e) { r = { ok: false, why: 'net' }; }
-        if (r.ok) { S.token = r.token; S.person = r.person; ls.set(K.token, r.token); ls.set(K.person, r.person); S.screen = 'jobs'; S.pin = ''; draw(); return sync(); }
+        if (r.ok) { workAsClear(); S.token = r.token; S.person = r.person; ls.set(K.token, r.token); ls.set(K.person, r.person); S.screen = 'jobs'; S.pin = ''; draw(); return sync(); }
         S.pinBad = true; S.pin = ''; draw(); setTimeout(function () { S.pinBad = false; draw(); }, 1000);
       }
       return;
@@ -1413,7 +1476,8 @@
     if (a === 'signout') {
       await ringDrop();   /* 91 (part 12 A step 3): first, so the phone stops ringing for this person */
       try { await rpc('floor_sign_out', { p_token: S.token }); } catch (e) { /* offline: the token ends in 7 days */ }
-      S.token = null; ls.del(K.token); S.screen = 'signin'; loadPeople(); return draw();
+      if (S.via === 'ERP login') { S.office = null; S.officeMe = null; ls.del(K.office); }   /* 92: the ERP login stays in the browser; Office sign-in again goes to Work as */
+      workAsClear(); S.token = null; ls.del(K.token); S.screen = 'signin'; loadPeople(); return draw();
     }
     if (a === 'card') {
       S.wo = el.dataset.wo; S.section = Number(el.dataset.sec); S.run = el.dataset.run || null; S.entry = ''; S.slip = false; S.noHelperBy = null;
@@ -1565,8 +1629,11 @@
       draw();
       try {
         const c = await rpc('floor_session_check', { p_token: S.token });
+        if (!c.ok && S.via === 'ERP login') { S.token = null; ls.del(K.token); workAsClear(); return officeOpen(); }   /* 92: Work as again */
         if (!c.ok) { S.pick = S.person; S.token = null; ls.del(K.token); S.screen = 'pin'; await loadPeople(); return draw(); }
-        S.person = c.person; ls.set(K.person, c.person);
+        if (c.via === 'ERP login') { S.via = 'ERP login'; S.role = c.role || S.role; ls.set(K.via, S.via); ls.set(K.role, S.role); S.office = S.office || { viewer: null }; }
+        S.person = asMe(c.person); ls.set(K.person, S.person);
+        if (S.via === 'ERP login') { officeMe().then(function (me) { const nx = E.flOfficeNext(me); if (nx.screen === 'workas') { keepMe(me, nx); draw(); } }); }
       } catch (e) { S.online = false; }
       return sync();
     }

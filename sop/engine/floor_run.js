@@ -985,7 +985,49 @@ const ENGINE_FLOOR_RUN = (function () {
     const from = new Date(run.still_at || run.started_at).getTime();
     return new Date(now).getTime() - from >= 12 * 3600000;
   }
-  return { flRingWhy, flRingCard, flRingKeep, flRingKey, flRingSameKey, flRdOtherCheck, flRdState, flRdCanStart, flRdLong,
+
+  /* ---- build 92 (FROM_UI_CHAT_18DEC part 6; handover\FLOOR_PEOPLE.md part 14 C, ERP w312; spec/example_office_92.md): the floor sign-in
+     with the ERP login (tests/golden92.js) ---- */
+  /* the name tiles: only people with no ERP login (6 d: erp_login true = no tile; before the door every tile) */
+  function flSignInTiles(people) { return (people || []).filter(p => p && p.erp_login !== true); }
+  /* after the office sign-in, from floor_office_me's answer (null: no door yet or the call failed: the switch of 86) */
+  function flOfficeNext(me) {
+    if (!me) { return { screen: 'switch' }; }
+    if (me.ok) {
+      const roles = flRoles(me.person), view = !!me.view;
+      return { screen: 'workas', roles: roles, view: view, auto: roles.length === 1 && !view ? roles[0] : null, why: null };   /* one choice: no pick (guess 510) */
+    }
+    if (me.why === 'not_linked') { return me.view ? { screen: 'switch' } : { screen: 'workas', roles: [], view: false, auto: null, why: 'not_linked' }; }
+    if (me.why === 'sign_in') { return { screen: 'office', why: null }; }
+    return { screen: 'office', why: me.why || 'net' };
+  }
+  const OFFICE_WORDS = {
+    not_linked: { en: 'No floor roles.', gu: 'કોઈ ફ્લોર રોલ નથી.', hi: 'कोई फ़्लोर रोल नहीं।' },
+    erp_off: { en: 'This login is switched off.', gu: 'આ લોગિન બંધ છે.', hi: 'यह लॉगिन बंद है।' },
+    off: { en: 'Your floor name is switched off.', gu: 'તમારું ફ્લોર નામ બંધ છે.', hi: 'आपका फ़्लोर नाम बंद है।' },
+    role: { en: 'Pick one of your floor roles.', gu: 'તમારો એક ફ્લોર રોલ પસંદ કરો.', hi: 'अपना एक फ़्लोर रोल चुनें।' },
+    ended: { en: 'Sign in again.', gu: 'ફરી સાઇન ઇન કરો.', hi: 'फिर से साइन इन करें।' },
+    net: { en: 'No network.', gu: 'નેટવર્ક નથી.', hi: 'नेटवर्क नहीं है।' }
+  };
+  function flOfficeWhy(why, lang) {
+    const o = OFFICE_WORDS[why];
+    if (!o) { return 'Not done: ' + why + '.'; }
+    return o[lang] || o.en;
+  }
+  /* the person as the phone shows him while he works as one of his roles: the role picked is the phone's choice of screens (part 14 C) */
+  function flWorkAsPerson(person, role) {
+    if (!person) { return null; }
+    if (!role) { return Object.assign({}, person); }
+    const all = Array.isArray(person.all_roles) && person.all_roles.length ? person.all_roles.slice() : flRoles(person);
+    return Object.assign({}, person, { floor_role: role, floor_roles: [role], all_roles: all });
+  }
+  /* the Work as switch in the top bar: an ERP login sign-in with another role, or View, to move to */
+  function flWorkAsShown(st) {
+    if (!st || st.via !== 'ERP login' || st.viewing) { return false; }
+    return (st.roles || []).length > 1 || !!st.view;
+  }
+  return { flSignInTiles, flOfficeNext, flOfficeWhy, flWorkAsPerson, flWorkAsShown,
+    flRingWhy, flRingCard, flRingKeep, flRingKey, flRingSameKey, flRdOtherCheck, flRdState, flRdCanStart, flRdLong,
     flHomeShown, flAlsoLine, flFirstCalled, flDoorAsk, flDoorWhy, flSectionMachines, flMaintPeople, flMaintState, flStoreWait, flStoreCards, flStoreItems, flViewScope, flViewBar, flViewAllowed, flSecName, flWarnText, flNeedsDraft, flSignRole, flCheckLine, flToolName, flRepeatOf, flTapView, flWait, flWaitLeft, flGoodBad, flListItems, flSerialWrite, flSetupAnswer, flHelpers, flUnitWord,
     flAutoHelp, flHelpRoute, flHelpState, flHelpInbox, flHelpOpen, flEscalate, HELP_REASONS,
     flFailView, flIfFail, flDoneFails, flCanEdit, flValues, flParts, flCheckText, flRestartNext, flRunSteps, flNeeds, flCards, flSteps, flView, flNext, flSkip, flAsks, flRepeat, flRepairs, flSetups, flJudge, flWarnIcons, flDefects, flSummary, flSuper, flCanSign, flQcNone, flPicCaption, flCallList, flCalls, flRoles, flCrewList, flNewMark, flInstallCase,

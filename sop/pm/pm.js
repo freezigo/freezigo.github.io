@@ -102,7 +102,7 @@
     return t.state === 'running' ? 'Running' : t.state === 'paused' ? 'Paused' : t.state === 'hold' ? 'On hold' : 'Between sections';
   }
   /* 88b (FROM_UI_CHAT_18DEC 4 b; Vishal 18 Dec 2026 01:27 and 01:35 IST): a store issue or a receipt makes no stock entry by itself; each
-     waits here for Raj, Samrat or Vishal to put it in ERP stock (the ERP's page; until the ERP names it, its main page), or to say it is
+     waits here for Raj, Samrat or Vishal to put it in ERP stock (the ERP's page, Home > Updates, Put in stock, the row opened: build 92), or to say it is
      "Entered by hand" with the ERPNext voucher. The floor waits for none of it. */
   function stockHtml() {
     const s = S.stock;
@@ -111,8 +111,8 @@
     const key = r => r.kind + '|' + r.wo_id + '|' + (r.section || '');
     const row = r => '<div class="stock-row" data-stock="' + esc(key(r)) + '"><b>' + esc(r.serial || r.wo_id) + '</b> <span class="muted">' + esc(r.wo_id) + '</span> · ' + esc(r.what) +
       ' · ' + esc(r.who || '') + ' · ' + esc(when(r.at)) + (r.parts.length ? '<ul>' + r.parts.map(p => '<li>' + esc(p) + '</li>').join('') + '</ul>' : '') +
-      '<div class="ent"><a class="pm-go" href="' + esc(home) + '" target="_self">Put in ERP stock</a>' + (CONFIG.stock_by_hand ? ' <span class="muted">or</span> <input data-ref="' + esc(key(r)) + '" placeholder="TRF-WEB-1234"> ' +
-      '<button data-entered="' + esc(key(r)) + '">Entered by hand</button>' : ' <span class="muted">in the ERP: Home, Updates, Put in stock</span>') + '</div></div>';   /* 91 (erp_sop88b's finding 1): one place to enter */
+      '<div class="ent"><a class="pm-go" href="' + esc(E2.pmPutLink(home, r)) + '" target="_self">Put in ERP stock</a>' + (CONFIG.stock_by_hand ? ' <span class="muted">or</span> <input data-ref="' + esc(key(r)) + '" placeholder="TRF-WEB-1234"> ' +
+      '<button data-entered="' + esc(key(r)) + '">Entered by hand</button>' : ' <span class="muted">in the ERP: Home, Updates, Put in stock</span>') + '</div></div>';   /* 91 (erp_sop88b's finding 1): one place to enter; 92 (FLOOR_PEOPLE.md part 14 A): the link opens the row on the ERP's Put in stock */
     const done = (s.entered || []).slice(0, 5).map(x => '<li>' + esc(x.serial || x.wo_id) + (x.section ? ' section ' + esc(x.section) : ' tank') + ': ' + esc(x.entry_ref || '') + ' · ' + esc(x.entry_by_name || '') + ' · ' + esc(when(x.entry_at)) + '</li>').join('');
     return '<div class="card stock-card" id="pm-stock"><h3>Stock entries to put in ERP: ' + rows.length + '</h3>' +
       '<p class="muted">The store\'s Given and the tanks taken in change no ERPNext stock. One of Raj, Samrat or Vishal puts each in ERP stock. The floor does not wait for it.</p>' +

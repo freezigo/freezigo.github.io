@@ -116,6 +116,15 @@ const ENGINE_STOCK = (function () {
     return '';
   }
 
-  return { itemOf, itemLabel, itemFind, itemsFromText, bomCheck, pmStockRows, pmEnteredCheck };
+  /* pmPutLink(home, row) → the ERP's page for one waiting stock entry (build 92; handover\FLOOR_PEOPLE.md part 14 A, ERP w312): Home > Updates,
+     Put in stock, the row opened in its side panel (put=issue with wo and section; put=receipt with wo); no row: the page */
+  function pmPutLink(home, row) {
+    const base = String(home || 'https://freezigo.github.io/').replace(/\/+$/, '') + '/#/approvals';
+    if (!row || !row.wo_id) { return base; }
+    const kind = row.kind === 'issue' ? 'issue' : 'receipt';
+    return base + '?put=' + kind + '&wo=' + encodeURIComponent(row.wo_id) + (kind === 'issue' && row.section != null ? '&section=' + encodeURIComponent(row.section) : '');
+  }
+
+  return { itemOf, itemLabel, itemFind, itemsFromText, bomCheck, pmStockRows, pmEnteredCheck, pmPutLink };
 })();
 if (typeof module !== 'undefined') module.exports = ENGINE_STOCK;

@@ -376,3 +376,11 @@ button { font: inherit; color: inherit; border: 0; border-radius: 14px; cursor: 
 .rdnote { display: grid; gap: 10px; }
 .rdnote textarea { min-height: 120px; font-family: inherit; font-size: 20px; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--text); }
 .rdhelpers .tile.on { outline: 3px solid var(--green); }
+/* 92: Work as (the ERP login): big role tiles near the thumb, the one in use marked; the role button in the top bar */
+.viewroles.workas { grid-template-columns: repeat(2, 1fr); gap: 12px; margin: 12px 0 18px; }
+.viewroles.workas .viewrole { min-height: 120px; border-radius: 14px; }
+.viewroles.workas .viewrole .ic { font-size: 42px; }
+.viewroles.workas .viewrole small { font-size: 18px; font-weight: 600; }
+.viewrole.workrole.on { outline: 3px solid #2e7d32; }
+.top .workas-btn { min-width: 46px; margin-right: 4px; padding: 2px; }
+.top .workas-btn .ic { font-size: 18px; }
