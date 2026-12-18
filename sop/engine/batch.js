@@ -60,6 +60,33 @@ const ENGINE_BATCH = (function () {
   const PLACED = ['Step added', 'Step split', 'Step moved'];
   const GONE = ['Step retired', 'Steps clubbed'];
   const ADDS = ['Step added', 'Step split'];
+  /* build 78c2 (spec/example_process_78c2.md part 2): a process SOP's steps in a copy's batch. relOf: the released revision of an SOP now;
+     procWhy: why a new step of the copy that follows a process SOP cannot be sent (null: it can); linkOf: the link a Step added carries */
+  function relOf(t, sopId) { return (t.sop_revisions || []).find(r => r.sop_id === sopId && r.status === 'Released') || null; }
+  function procWhy(t, main, s) {
+    if (main.sop_type === 'Process') { return 'A Process SOP cannot go inside a Process SOP: take ' + s.link_sop + '\'s steps out of the copy.'; }
+    if (s.link_mode !== 'Standard') { return null; }   /* guess 521: a Revised copy is the copy's own text */
+    const rel = relOf(t, s.link_sop);
+    if (!rel || rel.rev !== s.link_rev) {
+      return s.link_sop + ' ' + s.link_rev + ' is not the released revision now (' + (rel ? rel.rev : 'none released') + '): take its steps out of the copy and insert ' + s.link_sop + ' again.';
+    }
+    return null;
+  }
+  const linkOf = s => ({ sop: s.link_sop, rev: s.link_rev, key: s.link_key, mode: s.link_mode });
+  /* headOf(ordered, s): the Key of the first step of the use of s (consecutive steps of one section that follow the same process SOP
+     revision); the same shape as engine/process.js uses, without a step twice */
+  function headOf(ordered, s) {
+    const list = ordered.slice().sort(bySeq);
+    let i = list.findIndex(x => x.key === s.key);
+    const seen = {};
+    seen[s.link_key] = true;
+    while (i > 0) {
+      const p = list[i - 1];
+      if (p.section !== s.section || p.link_sop !== s.link_sop || p.link_rev !== s.link_rev || empty(p.link_sop) || seen[p.link_key]) { break; }
+      seen[p.link_key] = true; i--;
+    }
+    return list[i].key;
+  }
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   function whenOf(at) {
     const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(String(at || ''));
@@ -338,13 +365,31 @@ const ENGINE_BATCH = (function () {
             label: from ? 'Split from ' + (cByKey[from] ? cByKey[from].step_no : from) : 'New step · ' + where, old: null, new: T.firstPart(s.action) || null, old_value: null,
             new_value: JSON.stringify(Object.assign({ place: placeText(cSteps, s.key) }, from ? { from: from } : {}, { fields: stepFields(s) })), after: pred ? pred.key : null, section: n, from: from };
           if (gone) { r.state = 'blocked'; r.why = s.key + ' was retired in ' + main.sop_id + ' ' + gone.retired_in + (empty(gone.reason) ? '' : ' (' + gone.reason + ')') + ': retire it in the copy.'; }
-          if (!empty(s.link_sop)) { r.state = 'blocked'; r.why = s.step_no + ' follows a process SOP: a process SOP\'s steps go in a later build.'; r.process = true; }
+          if (!empty(s.link_sop)) {
+            /* build 78c2: the step and its link go; a Standard use only of the revision released now */
+            r.label = 'From ' + s.link_sop + ' ' + s.link_rev + ' · ' + s.link_mode + ' · ' + where;
+            r.new_value = JSON.stringify(Object.assign({ place: placeText(cSteps, s.key) }, from ? { from: from } : {}, { fields: stepFields(s), link: linkOf(s) }));
+            const why = procWhy(t, main, s);
+            if (why) { r.state = 'blocked'; r.why = why; }
+            r.use = 'new|' + headOf(cSteps, s);   /* the steps of one insert tick together */
+          }
           push(r, o);
           continue;
         }
+        /* build 78c2 (part 2): a main SOP's Standard use made a Revised copy in the copy: a Use as row per step, with the use's other rows */
+        const useHead = (m.link_mode === 'Standard' && s.link_mode === 'Revised' && m.link_sop === s.link_sop && m.link_rev === s.link_rev) ? headOf(cSteps, s) : null;
+        if (useHead) {
+          pushField('steps|' + s.key + '|link_mode', { gid: (useHead === s.key ? 'use|' : 'f|steps|') + s.key + (useHead === s.key ? '' : '|link_mode'), kind: 'Field', table: 'steps', id: s.key,
+            field: 'link_mode', place: s.step_no, label: E.LABEL.link_mode || 'Use as', old: 'Standard', new: 'Revised', old_value: 'Standard', new_value: 'Revised', section: n, use: useHead }, o.concat([-1]));
+        } else if (txt(m.link_mode) !== txt(s.link_mode) || txt(m.link_sop) !== txt(s.link_sop)) {
+          push({ gid: 'f|steps|' + s.key + '|link_mode', kind: 'Field', table: 'steps', id: s.key, field: 'link_mode', place: s.step_no, label: E.LABEL.link_mode || 'Use as',
+            old: txt(m.link_mode), new: txt(s.link_mode), old_value: txt(m.link_mode), new_value: txt(s.link_mode), section: n, state: 'blocked',
+            why: s.step_no + ': only a Standard use made a Revised copy goes from a copy (guess 523).' }, o.concat([-1]));
+        }
+        const inUse = (s.link_mode === 'Revised' && m.link_mode === 'Standard') ? headOf(cSteps, s) : null;
         BATCH_STEP.forEach(function (f, i) {
           const a = txt(m[f]), b = txt(s[f]);
-          if (a !== b) { pushField('steps|' + s.key + '|' + f, { gid: 'f|steps|' + s.key + '|' + f, kind: 'Field', table: 'steps', id: s.key, field: f, place: s.step_no, label: E.LABEL[f] || f, old: a, new: b, old_value: a, new_value: b, section: n }, o.concat([i])); }
+          if (a !== b) { pushField('steps|' + s.key + '|' + f, { gid: 'f|steps|' + s.key + '|' + f, kind: 'Field', table: 'steps', id: s.key, field: f, place: s.step_no, label: E.LABEL[f] || f, old: a, new: b, old_value: a, new_value: b, section: n, use: inUse || undefined }, o.concat([i])); }
         });
         if (mMoved(s.key)) {
           /* build 78b: moved in the main SOP since the copy was saved: the copy's own move too (its History) is a row of both; else main only */
@@ -412,8 +457,6 @@ const ENGINE_BATCH = (function () {
         }
       });
     });
-    const proc = rows.filter(r => r.process).length;
-    if (proc) { later.push('Process SOP steps (' + proc + ')'); }
     out.later = later;
     out.main_only = mainOnly;
     /* order, then the groups: a club with the clubbed step's rows, a split with the step it came from, a step placed after a step added,
@@ -428,6 +471,7 @@ const ENGINE_BATCH = (function () {
       if (PLACED.indexOf(r.kind) >= 0) { for (const j of idxOf(x => x.kind === 'Section added' && Number(x.id) === r.section)) { uf.join(i, j); } }
       if (GONE.indexOf(r.kind) >= 0) { for (const j of idxOf(x => GONE.indexOf(x.kind) >= 0 && x !== r && String(r.main_no).indexOf(x.main_no + '.') === 0)) { uf.join(i, j); } }
       if (r.lost_section) { for (const j of idxOf(x => x.lost_section === r.lost_section)) { uf.join(i, j); } }
+      if (r.use) { for (const j of idxOf(x => x.use === r.use)) { uf.join(i, j); } }   /* build 78c2: a use made Revised ticks whole */
       /* build 78c: a step that leaves a retired section goes with it; a picture added with the step fields that name it */
       if (r.kind === 'Step moved' && r.from_section !== undefined) { for (const j of idxOf(x => x.kind === 'Section retired' && x.section === r.from_section)) { uf.join(i, j); } }
       if (r.kind === 'Row added' && r.table === 'pictures') {
@@ -461,7 +505,7 @@ const ENGINE_BATCH = (function () {
       g.state = g.states.indexOf('blocked') >= 0 ? 'blocked' : (g.states.every(s => s === 'waiting') ? 'waiting' : (g.states.indexOf('both') >= 0 ? 'both' : (g.states.indexOf('declined') >= 0 ? 'declined' : 'send')));
       delete g.states;
     }
-    for (const r of rows) { delete r.o; delete r.g; delete r.i; }
+    for (const r of rows) { delete r.o; delete r.g; delete r.i; delete r.use; }
     out.rows = rows;
     out.groups = groups;
     out.count = rows.filter(r => (r.state === 'send' || r.state === 'declined' || r.state === 'both') && groups.find(g => g.gid === r.gid).state !== 'blocked').length;
@@ -511,12 +555,12 @@ const ENGINE_BATCH = (function () {
 
   /* the machine facts of a request of a batch: { after, section, from, into, no } */
   function factsOf(q) {
-    const f = { after: null, section: null, from: null, into: null, no: null, fields: null, place: null, old_section: null, gone_section: null };
+    const f = { after: null, section: null, from: null, into: null, no: null, fields: null, place: null, old_section: null, gone_section: null, link: null };
     if (ADDS.indexOf(q.kind) >= 0) {
       let j = null;
       try { j = JSON.parse(q.new_value); } catch (x) { fail('requestGroups', 'request ' + q.req_id + ' (' + q.kind + ') holds no place'); }
       const p = parsePlace(j.place);
-      Object.assign(f, { after: p.after, section: p.section, from: j.from || null, no: p.step_no, fields: j.fields || {}, place: p });
+      Object.assign(f, { after: p.after, section: p.section, from: j.from || null, no: p.step_no, fields: j.fields || {}, place: p, link: j.link || null });   /* 78c2: link */
     } else if (q.kind === 'Step moved') {
       const p = parsePlace(q.new_value);
       Object.assign(f, { after: p.after, section: p.section, no: p.step_no, place: p });
@@ -555,6 +599,9 @@ const ENGINE_BATCH = (function () {
         /* build 78c: a section retired with its steps' retires and the steps that leave it; a picture added with the step fields that name it */
         if (x.kind === 'Section retired' && GONE.indexOf(q.kind) >= 0 && f.no && String(f.no).indexOf(g.gone_section + '.') === 0) { uf.join(i, j); }
         if (x.kind === 'Section retired' && q.kind === 'Step moved' && f.old_section === g.gone_section) { uf.join(i, j); }
+        /* build 78c2: the Use as rows of one Send tick together, with the other Field rows of their steps */
+        if (q.kind === 'Field' && q.target_table === 'steps' && q.field === 'link_mode' && x.kind === 'Field' && x.target_table === 'steps' &&
+          (x.field === 'link_mode' || String(x.target_id) === String(q.target_id))) { uf.join(i, j); }
         if (q.kind === 'Row added' && q.target_table === 'pictures' && x.kind === 'Field' && x.target_table === 'steps' &&
           String(x.new_value || '').indexOf('(' + q.target_id + ')') >= 0) { uf.join(i, j); }
       });
@@ -584,7 +631,7 @@ const ENGINE_BATCH = (function () {
     };
     const where = p => (p.after ? 'after ' + noOf(p.after) : 'first of section ' + p.section);
     if (ADDS.indexOf(q.kind) >= 0) {
-      return { place: f.no, label: q.kind === 'Step split' ? 'Split from ' + noOf(f.from) : 'New step · ' + where(f.place), old: null,
+      return { place: f.no, label: q.kind === 'Step split' ? 'Split from ' + noOf(f.from) : (f.link ? 'From ' + f.link.sop + ' ' + f.link.rev + ' · ' + f.link.mode + ' · ' : 'New step · ') + where(f.place), old: null,
         new: T.firstPart(f.fields.action) || null, stale: !!byKey[q.target_id] };
     }
     if (q.kind === 'Step moved') {
@@ -688,6 +735,21 @@ const ENGINE_BATCH = (function () {
         if (!secs.some(s => s.section === p.section) && !newSecs.some(s => s.section === p.section)) { return refuse(name + ' goes in section ' + p.section + ', which is not in ' + rev + ': tick its group.'); }
         row = E.draftStep(sop, rev, p.section, null, key);
         for (const k of BATCH_STEP) { if (f.fields[k] !== undefined) { row[k] = E.coerce(k, f.fields[k]); } }
+        if (f.link) {
+          /* build 78c2 (spec/example_process_78c2.md part 4): a process SOP's step; a Standard one as the revision released now has it */
+          const L = f.link;
+          if (sop.sop_type === 'Process') { return refuse(name + ' follows ' + L.sop + ': a Process SOP cannot go inside a Process SOP: decline it.'); }
+          if (L.mode !== 'Standard' && L.mode !== 'Revised') { return refuse(name + ': Use as is not Standard or Revised: decline it.'); }
+          if (L.mode === 'Standard') {
+            const rel = relOf(t, L.sop);
+            if (!rel || rel.rev !== L.rev) { return refuse(L.sop + ' ' + L.rev + ' is not the released revision now (' + (rel ? rel.rev : 'none released') + '): decline it; the copy inserts ' + L.sop + ' again.'); }
+            const ps = (t.steps || []).find(x => x.sop_id === L.sop && x.rev === L.rev && x.key === L.key);
+            if (!ps) { return refuse(name + ': ' + L.sop + ' ' + L.rev + ' has no step ' + L.key + ': decline it.'); }
+            const off = BATCH_STEP.find(k => txt(E.coerce(k, ps[k] === undefined ? null : ps[k])) !== txt(row[k]));
+            if (off) { return refuse(name + ' is not as ' + L.sop + ' ' + L.rev + ' has it (' + (E.LABEL[off] || off) + '): decline it.'); }
+          }
+          Object.assign(row, { link_sop: L.sop, link_rev: L.rev, link_key: L.key, link_mode: L.mode });
+        }
         E.derive(row);
         fresh[key] = true;
       }
@@ -759,7 +821,9 @@ const ENGINE_BATCH = (function () {
         continue;
       }
       const from = factsOf(q).from;
-      const how = q.kind === 'Step split' ? 'split from ' + (from ? numberNow(from) + ' (' + from + ')' : 'a step') + ' in a copy, request ' + q.req_id : 'from a copy, request ' + q.req_id;
+      const lk = factsOf(q).link;
+      const how = (q.kind === 'Step split' ? 'split from ' + (from ? numberNow(from) + ' (' + from + ')' : 'a step') + ' in a copy, request ' + q.req_id : 'from a copy, request ' + q.req_id) +
+        (lk ? ' (' + lk.sop + ' ' + lk.rev + ', ' + lk.mode + ')' : '');   /* 78c2 */
       hist.push(h(q, { row_id: pl.key, field: 'row', new_value: 'added: ' + r.step_no + ' ' + T.firstPart(r.action) + ' (' + (pl.kind === 'sub' ? 'sub-step' : 'step') + ', key ' + pl.key + ': ' + how + ')' }));
     }
     const lastQ = reqs[reqs.length - 1];

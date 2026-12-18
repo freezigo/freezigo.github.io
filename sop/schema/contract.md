@@ -709,3 +709,12 @@ do not change; no file of \data changes (the recordings live online only, as the
   the phone's "waiting for the store" (the store part 2) read these two fields.
 - The fields are added at the end of the table. 1.3 to 1.16 files read as 1.17 (the new fields empty). Every write says 1.17.
 - Online: the step 20261216010000_sop_store_87 adds the two columns and sets sop_meta 1.17; the page of build 87 goes with it.
+
+## Build 93 (the job 78c2): a process SOP's steps in a copy's batch (18 Dec 2026; no table change, contract 1.18 stays)
+- What: a Step added request of a copy's batch may carry, beside place and fields, "link": { sop, rev, key, mode } (the process SOP, its
+  revision, its step and Standard or Revised): the Accept writes link_sop, link_rev, link_key and link_mode from it. A main SOP's Standard use
+  made a Revised copy in a copy goes as Field requests on link_mode (Standard to Revised), one per step, with the use's other Field requests.
+- Why: FROM_UI_CHAT_16DEC.md section 4 (78c2): until now a copy's process SOP insert was not sent ("later build"). spec\example_process_78c2.md.
+- Online: the step 20261218060000_sop_process_93 (private.sop_batch_ok): such a step passes only with that link, a Standard one only as
+  the Released revision of the process SOP has it. sop_meta stays 1.18; a page of 92 works with the step, and the page of 93 needs it for an
+  Accept of a process SOP's steps.

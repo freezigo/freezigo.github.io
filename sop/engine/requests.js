@@ -369,7 +369,7 @@ const ENGINE_REQUESTS = (function () {
     for (const q of reqs) {
       const g = groupsOf.find(x => x.req_ids.indexOf(Number(q.req_id)) >= 0);
       if (g && g.req_ids.some(id => tickedIds.indexOf(id) < 0)) {
-        const head = openOf.find(x => Number(x.req_id) === g.req_ids[0]);
+        const head = openOf.find(x => Number(x.req_id) === (g.req_ids.find(id => tickedIds.indexOf(id) < 0)));   /* 78c2: a row not ticked, never the row itself */
         return refuse(placeOfReq(q) + ' goes with ' + placeOfReq(head) + ': tick the whole group.');
       }
     }

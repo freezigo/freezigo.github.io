@@ -11,6 +11,8 @@ const ENGINE_REQUESTS_MAIN = (function () {
   /* the edits an Accept uses, looked up when called (main.js and main_flow.js load before this file in the page) */
   const MAIN = () => ((typeof ENGINE !== 'undefined') ? ENGINE : require('./main.js'));
   const CHART = () => ((typeof ENGINE_CHART !== 'undefined') ? ENGINE_CHART : require('./main_flow.js'));
+  /* build 78c2: Make it a Revised copy (engine/process.js reviseLinked) for a Use as request of a copy's batch */
+  const PROC = () => ((typeof ENGINE_PROCESS !== 'undefined') ? ENGINE_PROCESS : require('./process.js'));
   function need(input, names, place) {
     if (!input) { throw new Error('engine.' + place + ': no input'); }
     for (const n of names) { if (input[n] === undefined) { throw new Error('engine.' + place + ': input needs ' + names.join(', ') + ' (' + n + ' missing)'); } }
@@ -61,7 +63,27 @@ const ENGINE_REQUESTS_MAIN = (function () {
       next = lastId(r.new_history, next);
       if (st.sections_gone && st.sections_gone.length) { gone.push({ sop_id: sopId, rev: rev, numbers: st.sections_gone }); }
     }
+    /* build 78c2 (spec/example_process_78c2.md part 4): a Use as request (Standard to Revised) first, as Make it a Revised copy does it on the whole
+       use; then the use's other fields as any field */
     for (const g of plan.groups) {
+      if (g.table !== 'steps' || g.changes.link_mode === undefined) { continue; }
+      if (g.changes.link_mode !== 'Revised') { return { refusals: [{ field: 'form', message: g.place + ': Use as goes from Standard to Revised only: decline it.' }] }; }
+      const steps = SEL.stepsOf(work, g.sop_id, g.rev);
+      const row = steps.find(s => s.key === g.id);
+      if (row && row.link_mode === 'Standard') {
+        const rv = PROC().reviseLinked(steps, g.id, { who: ctx.who, now: ctx.now, next_hist_id: next, reason: RQ.reasonOf(g) });
+        if (rv.refusals) { return { refusals: rv.refusals.map(x => ({ field: 'form', message: g.place + ': ' + x.message })) }; }
+        const r = MAIN().applyBatchSteps({ tables: work, sop_id: g.sop_id, rev: g.rev, structure: { steps: rv.steps, history: rv.history, retired: [] },
+          ctx: { who: ctx.who, now: ctx.now, next_hist_id: lastId(rv.history, next), reason: RQ.reasonOf(g) } });
+        if (r.refusals) { return { refusals: r.refusals.map(x => ({ field: 'form', message: g.place + ': ' + x.message })) }; }
+        for (const t2 in r.tables) { work[t2] = r.tables[t2]; changed[t2] = true; }
+        hist = hist.concat(r.new_history || []);
+        next = lastId(r.new_history, next);
+      }
+      delete g.changes.link_mode;
+    }
+    for (const g of plan.groups) {
+      if (!Object.keys(g.changes).length) { continue; }   /* 78c2: a group of a Use as alone */
       const c2 = { who: ctx.who, now: ctx.now, next_hist_id: next, reason: RQ.reasonOf(g) };
       let r;
       if (g.table === 'steps') { r = MAIN().saveStep({ tables: work, sop_id: g.sop_id, rev: g.rev, key: g.id, changes: g.changes, ctx: c2 }); }
