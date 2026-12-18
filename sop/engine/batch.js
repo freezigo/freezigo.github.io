@@ -73,6 +73,13 @@ const ENGINE_BATCH = (function () {
     return null;
   }
   const linkOf = s => ({ sop: s.link_sop, rev: s.link_rev, key: s.link_key, mode: s.link_mode });
+  /* build 94, the job 78c3 (spec/example_notes_78c3.md part 2): a copy's notes. NOTE_KINDS, the note's place in words, the fields a Note added
+     carries, and "the same note" (chart, section and words) */
+  const NOTE_KINDS = ['Note added', 'Note done'];
+  const NOTE_FIELDS = ['chart', 'section', 'pin', 'pin_ref', 'x', 'y', 'text'];
+  const notePlace = n => (n.chart === 'steps' ? 'Note · section ' + n.section + ' steps' : 'Note · section chart');
+  const noteSame = (a, b) => a.chart === b.chart && txt(a.section) === txt(b.section) && String(a.text || '').trim() === String(b.text || '').trim();
+  function noteFields(n) { const o = {}; for (const f of NOTE_FIELDS) { o[f] = n[f] === undefined ? null : n[f]; } return o; }
   /* headOf(ordered, s): the Key of the first step of the use of s (consecutive steps of one section that follow the same process SOP
      revision); the same shape as engine/process.js uses, without a step twice */
   function headOf(ordered, s) {
@@ -457,6 +464,22 @@ const ENGINE_BATCH = (function () {
         }
       });
     });
+    /* build 94 (78c3): the copy's notes: one written in the copy (Open, no note of the main SOP says the same), and one the copy made Done
+       whose note the main SOP has Open. A note deleted in the copy stays with the copy (guess 529); a note whose words changed is new (530) */
+    const mNotes = (t.chart_notes || []).filter(n => n.sop_id === main.sop_id && n.rev === rev);
+    const cNotes = (t.chart_notes || []).filter(n => n.sop_id === cp.sop_id && n.rev === crev).slice().sort((a, b) => a.note_id - b.note_id);
+    cNotes.forEach(function (n, ni) {
+      if (n.status === 'Open' && !mNotes.some(m => noteSame(m, n))) {
+        push({ gid: 'note|' + n.note_id, kind: 'Note added', table: 'chart_notes', id: String(n.note_id), field: 'row', place: notePlace(n), label: 'New note', old: null,
+          new: String(n.text || ''), old_value: null, new_value: JSON.stringify({ fields: noteFields(n) }) }, [3, ni]);
+      } else if (n.status === 'Done') {
+        const m = mNotes.find(x => noteSame(x, n) && x.status === 'Open');
+        if (m) {
+          push({ gid: 'note|' + m.note_id + '|done', kind: 'Note done', table: 'chart_notes', id: String(m.note_id), field: 'status', place: notePlace(m), label: 'Done · ' + cut(String(m.text || '')),
+            old: 'Open', new: 'Done', old_value: 'Open', new_value: 'Done' }, [3, ni]);
+        }
+      }
+    });
     out.later = later;
     out.main_only = mainOnly;
     /* order, then the groups: a club with the clubbed step's rows, a split with the step it came from, a step placed after a step added,
@@ -667,6 +690,18 @@ const ENGINE_BATCH = (function () {
       }
       const w = String(q.old_value || '');
       return { place: place, label: 'Remove', old: w.indexOf(place + ' ') === 0 ? w.slice(place.length + 1) : w, new: null, stale: !now };
+    }
+    /* build 94 (78c3): a note */
+    if (q.kind === 'Note added') {
+      let j = null;
+      try { j = JSON.parse(q.new_value); } catch (x) { fail('requestWords', 'request ' + q.req_id + ' (Note added) holds no fields'); }
+      const f = j.fields || {};
+      const now = (tables.chart_notes || []).filter(n => n.sop_id === sop.sop_id && n.rev === sop.current_rev);
+      return { place: notePlace(f), label: 'New note', old: null, new: f.text === undefined ? null : String(f.text), stale: now.some(n => n.status !== 'Deleted' && noteSame(n, f)) };
+    }
+    if (q.kind === 'Note done') {
+      const n = (tables.chart_notes || []).find(x => x.sop_id === sop.sop_id && x.rev === sop.current_rev && String(x.note_id) === String(q.target_id));
+      return { place: n ? notePlace(n) : 'Note ' + q.target_id, label: n ? 'Done · ' + cut(String(n.text || '')) : 'Done', old: 'Open', new: 'Done', stale: !n || n.status !== 'Open' };   /* the note's words: which note */
     }
     return fail('requestWords', 'request ' + q.req_id + ' is ' + q.kind + ', not a request of a batch');
   }
@@ -881,6 +916,41 @@ const ENGINE_BATCH = (function () {
     return { refusals: null, tables: out, history: hist };
   }
 
+  /* applyNotes(tables, sopId, rev, requests, ctx) → { refusals } or { refusals: null, chart_notes, history, next_note_id }: build 94, the job 78c3
+     (spec/example_notes_78c3.md part 4): what an Accept writes for the notes of a batch, in the order asked: a Note added becomes a new Open
+     note of the main SOP's revision (the next note number, written by the one who accepts, the copy's words and place); a Note done makes the
+     main SOP's note Done (closed by the one who accepts). History as a note edit writes it; ctx = { who, now, next_hist_id, next_note_id, reasons } */
+  function applyNotes(tables, sopId, rev, requests, ctx) {
+    E.checkCtx(ctx, 'applyNotes');
+    const reqs = (requests || []).filter(q => NOTE_KINDS.indexOf(q.kind) >= 0).slice().sort((a, b) => a.req_id - b.req_id);
+    if (reqs.length && !isInt(ctx.next_note_id)) { fail('applyNotes', 'ctx.next_note_id (the next note number) is missing'); }
+    const reasonOf = q => (ctx.reasons && ctx.reasons[q.batch]) || ('Request ' + q.batch + ' by ' + q.asked_by + (empty(q.why) ? '' : ': ' + String(q.why).trim()));
+    let notes = (tables.chart_notes || []).slice(), hid = ctx.next_hist_id, nid = ctx.next_note_id;
+    const hist = [];
+    const h = (q, over) => hist.push(Object.assign({ hist_id: hid++, at: ctx.now, who: ctx.who, sop_id: sopId, rev: rev, table: 'chart_notes', old_value: null, reason: reasonOf(q) }, over));
+    for (const q of reqs) {
+      if (q.kind === 'Note added') {
+        let j = null;
+        try { j = JSON.parse(q.new_value); } catch (x) { fail('applyNotes', 'request ' + q.req_id + ' (Note added) holds no fields'); }
+        const f = j.fields || {};
+        const same = notes.find(n => n.sop_id === sopId && n.rev === rev && n.status !== 'Deleted' && noteSame(n, f));
+        if (same) { return refuse('Note ' + same.note_id + ' of ' + sopId + ' says the same already: decline it.'); }
+        const row = { note_id: nid++, sop_id: sopId, rev: rev };
+        for (const k of NOTE_FIELDS) { row[k] = f[k] === undefined ? null : f[k]; }
+        Object.assign(row, { status: 'Open', written_by: ctx.who, written_at: ctx.now, closed_by: null, closed_at: null });
+        notes.push(row);
+        h(q, { row_id: row.note_id + ' ' + rev, field: 'row', new_value: 'added: ✎ ' + row.note_id + ' ' + row.text + ' (' + notePlace(row) + '; from a copy, request ' + q.req_id + ')' });
+      } else {
+        const at = notes.findIndex(n => n.sop_id === sopId && n.rev === rev && String(n.note_id) === String(q.target_id));
+        if (at < 0) { return refuse('Note ' + q.target_id + ' is not in ' + rev + ' now: decline it.'); }
+        if (notes[at].status !== 'Open') { return refuse('Note ' + q.target_id + ' is ' + notes[at].status + ' now, not Open: decline it.'); }
+        notes[at] = Object.assign({}, notes[at], { status: 'Done', closed_by: ctx.who, closed_at: ctx.now });
+        h(q, { row_id: notes[at].note_id + ' ' + rev, field: 'status', old_value: 'Open', new_value: 'Done' });
+      }
+    }
+    return { refusals: null, chart_notes: notes, history: hist, next_note_id: nid };
+  }
+
   /* retiredNeeds(tables, sopId, rev, numbers) → null or [{ field: 'form', message }]: build 78c (part 5 step 7): after the fields of an Accept,
      no section left in the revision needs a retired section (its Needs sections or Wait after) */
   function retiredNeeds(tables, sopId, rev, numbers) {
@@ -895,7 +965,7 @@ const ENGINE_BATCH = (function () {
     return null;
   }
 
-  return { copyBatch, batchRequests, requestGroups, requestWords, applyStructure, applyLists, retiredNeeds, placeText, parsePlace, fieldValue, isListRequest, listText, listValue, listPlace,
+  return { copyBatch, batchRequests, requestGroups, requestWords, applyStructure, applyLists, applyNotes, retiredNeeds, NOTE_KINDS, placeText, parsePlace, fieldValue, isListRequest, listText, listValue, listPlace,
     listLabel, listRowOf, BATCH_STEP, BATCH_STEP_80C2, BATCH_SECTION, BATCH_SECTION_80C2, STRUCT, LIST_BATCH };
 })();
 if (typeof module !== 'undefined') module.exports = ENGINE_BATCH;

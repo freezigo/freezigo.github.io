@@ -268,7 +268,7 @@ const APP_REQUESTS = (function () {
     const rows = list.rows.filter(r => !r.same && !r.gone && (ui.fcTicked[askKey(r)] === undefined ? true : !!ui.fcTicked[askKey(r)]));
     const why = $('fc-why') ? $('fc-why').value.trim() : null;
     if ($('fc-why') && !why) { RENDER_EDIT.showRefusals(panel, [{ field: 'reason', message: 'Why is empty: one line for the Send.' }]); return; }
-    const ctx = { who: state.editor, now: APP.nowIso(), next_hist_id: await STORE.nextId('history', 'hist_id'), why: why, reason: null };
+    const ctx = { who: state.editor, now: APP.nowIso(), next_hist_id: await STORE.nextId('history', 'hist_id'), next_note_id: await STORE.nextId('chart_notes', 'note_id'), why: why, reason: null };   /* 94: a note accepted at once takes the next number */
     const ids = { req_id: await STORE.nextId('requests', 'req_id'), batch: await STORE.nextId('requests', 'batch') };
     console.log('[ui → engine] sendRequests ' + sop.sop_id + ': ' + rows.length + ' rows, Send ' + ids.batch);
     const r = RM().sendRequests({ tables: state.tables, sop_id: sop.sop_id, asks: rows.map(x => ({ table: x.table, id: x.id, field: x.field, value: x.new })), ids: ids, ctx: ctx, me: me(), online: !!state.online });
@@ -309,7 +309,7 @@ const APP_REQUESTS = (function () {
     const gids = b.groups.filter(g => (g.state === 'send' || g.state === 'declined' || g.state === 'both') && (ui.bTicked[g.gid] === undefined ? g.state !== 'both' : !!ui.bTicked[g.gid])).map(g => g.gid);
     const why = $('fc-why') ? $('fc-why').value.trim() : null;
     if ($('fc-why') && !why) { RENDER_EDIT.showRefusals(panel, [{ field: 'reason', message: 'Why is empty: one line for the Send.' }]); return; }
-    const ctx = { who: state.editor, now: APP.nowIso(), next_hist_id: await STORE.nextId('history', 'hist_id'), why: why, reason: null };
+    const ctx = { who: state.editor, now: APP.nowIso(), next_hist_id: await STORE.nextId('history', 'hist_id'), next_note_id: await STORE.nextId('chart_notes', 'note_id'), why: why, reason: null };   /* 94: a note accepted at once takes the next number */
     const ids = { req_id: await STORE.nextId('requests', 'req_id'), batch: await STORE.nextId('requests', 'batch') };
     console.log('[ui → engine] sendBatch ' + cp + ': ' + gids.length + ' groups, Send ' + ids.batch);
     const r = RM().sendBatch({ tables: state.tables, copy_id: cp, gids: gids, ids: ids, ctx: ctx, me: me(), online: !!state.online });
@@ -370,7 +370,7 @@ const APP_REQUESTS = (function () {
   async function accept(ids, sopIdGiven) {
     const sop = sopIdGiven ? { sop_id: sopIdGiven } : state.view.sop;
     if (!(await nextFirst(sop.sop_id))) { return; }
-    const ctx = { who: state.editor, now: APP.nowIso(), next_hist_id: await STORE.nextId('history', 'hist_id'), reason: null };
+    const ctx = { who: state.editor, now: APP.nowIso(), next_hist_id: await STORE.nextId('history', 'hist_id'), next_note_id: await STORE.nextId('chart_notes', 'note_id'), reason: null };   /* 94: notes */
     console.log('[ui → engine] acceptRequests ' + ids.join(', '));
     const r = RM().acceptRequests({ tables: state.tables, req_ids: ids, ctx: ctx, me: me(), online: !!state.online });
     if (r.refusals) { refuse(r.refusals); return; }
@@ -395,7 +395,7 @@ const APP_REQUESTS = (function () {
       return accept(openIds);
     }
     if (openIds.length) {
-      const ctx = { who: state.editor, now: APP.nowIso(), next_hist_id: await STORE.nextId('history', 'hist_id'), reason: null };
+      const ctx = { who: state.editor, now: APP.nowIso(), next_hist_id: await STORE.nextId('history', 'hist_id'), next_note_id: await STORE.nextId('chart_notes', 'note_id'), reason: null };   /* 94: notes */
       const r = RM().acceptRequests({ tables: state.tables, req_ids: openIds, ctx: ctx, me: me(), online: !!state.online });
       if (r.refusals) { refuse(r.refusals); return; }
       await APP.writeTables(r.tables, ctx);

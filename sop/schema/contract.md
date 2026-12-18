@@ -718,3 +718,13 @@ do not change; no file of \data changes (the recordings live online only, as the
 - Online: the step 20261218060000_sop_process_93 (private.sop_batch_ok): such a step passes only with that link, a Standard one only as
   the Released revision of the process SOP has it. sop_meta stays 1.18; a page of 92 works with the step, and the page of 93 needs it for an
   Accept of a process SOP's steps.
+
+## Changes in 1.19 (2026-12-18, build 94, the job 78c3; Vishal's standing order of 7 Dec 2026 (contract changes approved, logged with their reason); FROM_UI_CHAT_16DEC.md section 4; spec\example_notes_78c3.md)
+- What: requests.kind gains Note added and Note done; requests.target_table gains chart_notes. A Note added carries the copy's note as
+  new_value {"fields": {chart, section, pin, pin_ref, x, y, text}} (target_id the copy's note number, field row); a Note done names the main
+  SOP's note (target_id its note number, field status, Open to Done).
+- Why: a copy's notes went nowhere ("Notes stay with the copy", guess 96); 78c2's last line asks for them.
+- Accept: a Note added becomes a new Open note of the main SOP's revision, with the next note number, written by the one who accepts; a Note
+  done makes that note Done, closed by the one who accepts. No table or column changes. 1.3 to 1.18 files read as 1.19. Every write says 1.19.
+- Online: the step 20261218070000_sop_notes_94 sets sop_meta 1.19 and lets an Accept write those notes (sop_req_kind_ok, sop_batch_ok,
+  sop_check_save, sop_check_changes); the page of build 94 goes with it.

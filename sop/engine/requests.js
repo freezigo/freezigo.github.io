@@ -386,7 +386,9 @@ const ENGINE_REQUESTS = (function () {
     /* build 78c (spec/example_lists_78c.md part 5): the lists' requests apart (engine/batch.js applyLists, after the fields) */
     const lists = reqs.filter(q => BA.isListRequest(q)).sort((a, b) => a.req_id - b.req_id);
     const sorted = reqs.filter(q => q.kind === 'Field' && !BA.isListRequest(q)).sort((a, b) => (a.batch - b.batch) || (a.req_id - b.req_id));
-    const structure = reqs.filter(q => q.kind !== 'Field' && !BA.isListRequest(q)).sort((a, b) => a.req_id - b.req_id);
+    /* build 94, the job 78c3: the notes' requests apart (engine/batch.js applyNotes, after the lists) */
+    const notes = reqs.filter(q => BA.NOTE_KINDS.indexOf(q.kind) >= 0).sort((a, b) => a.req_id - b.req_id);
+    const structure = reqs.filter(q => q.kind !== 'Field' && !BA.isListRequest(q) && BA.NOTE_KINDS.indexOf(q.kind) < 0).sort((a, b) => a.req_id - b.req_id);
     const groups = [], by = {};
     for (const q of sorted) {
       const k = q.batch + '|' + q.target_table + '|' + q.target_id;
@@ -399,7 +401,7 @@ const ENGINE_REQUESTS = (function () {
       by[k].changes[q.field] = q.new_value === undefined ? null : q.new_value;
       by[k].req_ids.push(q.req_id);
     }
-    return { refusals: null, groups: groups, structure: structure, structure_ids: structure.map(q => q.req_id), lists: lists, list_ids: lists.map(q => q.req_id) };
+    return { refusals: null, groups: groups, structure: structure, structure_ids: structure.map(q => q.req_id), lists: lists, list_ids: lists.map(q => q.req_id), notes: notes };
   }
 
   /* decideRows(tables, reqIds, decision, ctx, approver) → { refusals } or { refusals: null, requests, history }: decision = { status:

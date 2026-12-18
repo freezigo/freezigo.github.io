@@ -103,7 +103,9 @@ const ENGINE_RIGHTS = (function () {
       ((r.table === 'steps' || r.table === 'sections') && shaped.some(q => q.sop_id === r.sop_id && q.rev === r.rev)) ||
       (r.table === 'sops' && r.field === 'status' && r.old_value === 'Listed' && r.new_value === 'Built' && shaped.some(q => q.sop_id === r.sop_id)) ||
       /* build 78c (spec/example_lists_78c.md part 5): a list row of a main SOP, when the save accepts a request on that revision naming that list */
-      (BATCH_LISTS.indexOf(r.table) >= 0 && acc.some(q => q.sop_id === r.sop_id && q.rev === r.rev && q.target_table === r.table));
+      (BATCH_LISTS.indexOf(r.table) >= 0 && acc.some(q => q.sop_id === r.sop_id && q.rev === r.rev && q.target_table === r.table)) ||
+      /* build 94, the job 78c3: a note of a main SOP, when the save accepts a note request on that revision */
+      (r.table === 'chart_notes' && acc.some(q => q.sop_id === r.sop_id && q.rev === r.rev && q.target_table === 'chart_notes'));
     if (rows.some(r => r.table === 'sop_revisions' && r.field === 'status' && r.new_value === 'Released')) { return null; }
     const sopOf = id => tables.sops.find(s => s.sop_id === id) || null;
     const nameOf = id => { const s = sopOf(id); return s && !empty(s.copy_name) ? s.copy_name : id; };

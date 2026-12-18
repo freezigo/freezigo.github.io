@@ -117,6 +117,21 @@ const ENGINE_REQUESTS_MAIN = (function () {
       hist = hist.concat(r.new_history || []);
       next = lastId(r.new_history, next);
     }
+    /* build 94, the job 78c3 (spec/example_notes_78c3.md part 4): the notes after the lists (a new note takes the next note number, ctx.next_note_id) */
+    const nshapes = (plan.notes || []).map(q => q.sop_id + '|' + q.rev).filter((k, i, a) => a.indexOf(k) === i);
+    let nextNote = ctx.next_note_id;
+    for (const k of nshapes) {
+      const qs = plan.notes.filter(q => q.sop_id + '|' + q.rev === k), sopId = qs[0].sop_id, rev = qs[0].rev;
+      const reasons = {};
+      for (const q of qs) { reasons[q.batch] = RQ.reasonOf(q); }
+      const n = BA.applyNotes(work, sopId, rev, qs, { who: ctx.who, now: ctx.now, next_hist_id: next, next_note_id: nextNote, reasons: reasons });
+      if (n.refusals) { return { refusals: n.refusals }; }
+      work.chart_notes = n.chart_notes; changed.chart_notes = true;
+      work.history = work.history.concat(n.history);
+      hist = hist.concat(n.history);
+      next = lastId(n.history, next);
+      nextNote = n.next_note_id;
+    }
     for (const g of gone) {
       const needs = BA.retiredNeeds(work, g.sop_id, g.rev, g.numbers);
       if (needs) { return { refusals: needs }; }
@@ -205,7 +220,7 @@ const ENGINE_REQUESTS_MAIN = (function () {
       return { refusals: null, sent: b.requests.length, accepted: false, next_rev: true, req_ids: b.requests.map(q => q.req_id), main_id: mainId, new_history: b.history, tables: tables };
     }
     const a = acceptRequests({ tables: Object.assign({}, t, tables), req_ids: b.requests.map(q => q.req_id),
-      ctx: { who: ctx.who, now: ctx.now, next_hist_id: lastId(b.history, ctx.next_hist_id), reason: null }, me: input.me, online: input.online });
+      ctx: { who: ctx.who, now: ctx.now, next_hist_id: lastId(b.history, ctx.next_hist_id), next_note_id: ctx.next_note_id, reason: null }, me: input.me, online: input.online });
     if (a.refusals) { return { refusals: a.refusals }; }
     return { refusals: null, sent: b.requests.length, accepted: true, main_id: mainId, new_history: b.history.concat(a.new_history), tables: Object.assign({}, tables, a.tables) };
   }

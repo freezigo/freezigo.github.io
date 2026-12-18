@@ -34,8 +34,8 @@ const SETS = {
   link_mode: ['Standard', 'Revised'],
   /* contract 1.9 (build 77, spec/example_requests_77.md part 9): the requests */
   /* contract 1.11 (build 78c, spec/example_lists_78c.md part 7): Row added and Row removed, and the six lists, with a copy's batch */
-  request_kind: ['Field', 'Step added', 'Step retired', 'Step moved', 'Steps clubbed', 'Step split', 'Section added', 'Section retired', 'Section moved', 'Row added', 'Row removed'],
-  request_table: ['steps', 'sections', 'sops', 'sop_revisions', 'values_needed', 'safety_items', 'materials', 'tools', 'worked_examples', 'ref_tables', 'pictures'],
+  request_kind: ['Field', 'Step added', 'Step retired', 'Step moved', 'Steps clubbed', 'Step split', 'Section added', 'Section retired', 'Section moved', 'Row added', 'Row removed', 'Note added', 'Note done'],   /* 1.19 (build 94): a copy's notes */
+  request_table: ['steps', 'sections', 'sops', 'sop_revisions', 'values_needed', 'safety_items', 'materials', 'tools', 'worked_examples', 'ref_tables', 'pictures', 'chart_notes'],   /* 1.19 */
   request_status: ['Open', 'Accepted', 'Declined', 'Live', 'Waiting']
 };
 if (typeof module !== 'undefined') module.exports = SETS;
