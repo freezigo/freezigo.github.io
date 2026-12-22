@@ -35,7 +35,12 @@
    with an ERP login signs in with it (Office sign-in), no PIN, and picks one of his floor roles ("Work as"); the phone then holds a floor
    token from floor_office_sign_in and works as for a PIN sign-in, showing the screens of the role picked; the top bar's role button moves
    to another role (a new token, the old one signed out) or to View (86, for floor_view); the name tiles show only people with no ERP
-   login (engine flSignInTiles, flOfficeNext, flWorkAsPerson, flWorkAsShown; tests/golden92.js, tests/office92_check.js). */
+   login (engine flSignInTiles, flOfficeNext, flWorkAsPerson, flWorkAsShown; tests/golden92.js, tests/office92_check.js).
+   Build 96 (spec/example_final_96.md; FROM_UI_CHAT_22DEC parts 1 and 2; Floor App build 26): a hold sign can be undone for 1 minute by its
+   signer, as a tick (My jobs: the signed card with ↩️ and the seconds left; the lead's phone: the result with ↩️ until the minute ends, the
+   signer's token kept for it; the row kind sign_undo); nobody in the run's crew (the lead, a helper, one who left) is offered the sign or
+   the call, and the database's refusal says "You worked on this section. Call another supervisor." in the phone's language (engine
+   flCanSign, flCallList, flSignUndoLeft; tests/golden96.js, tests/final96_check.js). */
 (function () {
   'use strict';
   const E = ENGINE_FLOOR_RUN;
@@ -68,6 +73,7 @@
     drawing: { en: 'Drawing', gu: 'ડ્રોઇંગ', hi: 'ड्रॉइंग' }, sign: { en: 'Sign', gu: 'સહી', hi: 'साइन' }, skip: { en: 'Skip', gu: 'છોડો', hi: 'छोड़ें' },
     again: { en: 'Again', gu: 'ફરી', hi: 'फिर से' }, waiting: { en: 'Waiting', gu: 'બાકી', hi: 'बाकी' }, refused: { en: 'Stuck', gu: 'અટક્યું', hi: 'अटका' },
     callqc: { en: 'Call QC', gu: 'QCને બોલાવો', hi: 'QC को बुलाएँ' },   /* 84b (12DEC 4 g) */
+    crewsign: { en: 'You worked on this section. Call another supervisor.', gu: 'તમે આ વિભાગમાં કામ કર્યું. બીજા સુપરવાઇઝરને બોલાવો.', hi: 'आपने इस भाग में काम किया। दूसरे सुपरवाइज़र को बुलाएँ।' },   /* 96 (22DEC part 2): drafts, Divyal checks */
     noqc: { en: 'No QC person: the supervisor signs', gu: 'QC વ્યક્તિ નથી: સુપરવાઇઝર સહી કરે', hi: 'QC व्यक्ति नहीं: सुपरवाइज़र साइन करें' },   /* 84e (14DEC 3): drafts, Divyal checks */
     callsup: { en: 'Call supervisor', gu: 'સુપરવાઇઝરને બોલાવો', hi: 'सुपरवाइज़र को बुलाएँ' },
     callother: { en: 'Call another', gu: 'બીજાને બોલાવો', hi: 'दूसरे को बुलाएँ' }, callsyou: { en: 'calls you', gu: 'તમને બોલાવે છે', hi: 'आपको बुला रहे हैं' }, firstcalled: { en: 'Called first', gu: 'પહેલા બોલાવ્યા', hi: 'पहले बुलाया' },   /* 90 (16DEC 3 b): drafts, Divyal checks */   /* 84c (12DEC 5 j, k) */ nowork: { en: 'No work now', gu: 'હમણાં કામ નથી', hi: 'अभी काम नहीं' },
@@ -94,7 +100,8 @@
   };
   /* 84 (item 16): one word under each refusal icon of the red cloud (drafts) */
   const WHY_WORD = { hold: 'waiting', run_paused: 'pause', run_stopped: 'refused', stopped: 'refused', needs: 'waiting', role: 'refused', not_yours: 'refused', taken: 'refused',
-    defect_code: 'refused', photo: 'refused', sign_in: 'refused', steps_open: 'waiting', asked: 'waiting', not_open: 'refused', why: 'refused', kind: 'refused' };
+    defect_code: 'refused', photo: 'refused', sign_in: 'refused', steps_open: 'waiting', asked: 'waiting', not_open: 'refused', why: 'refused', kind: 'refused',
+    crew: 'crewsign', own: 'crewsign' };   /* 96 (22DEC part 2): the crew's sign refused, in words */
   /* 83 (5.4): the three tiles of the top bar, Vishal 12:41 IST "not gu but ga, ha, e" */
   const LANG_TILES = [['gu', 'ગ'], ['hi', 'ह'], ['en', 'E']];
   /* 84b (FROM_UI_CHAT_12DEC answer 1): ONE tile with the phone's language; a tap opens the three to pick (the name gets its room back) */
@@ -266,6 +273,8 @@
         }
       } else if (q.kind === 'sign') {
         const i = holds.findIndex(h => h.rec_id === q.rec_id); if (i >= 0) { holds.splice(i, 1); }
+      } else if (q.kind === 'sign_undo') {   /* 96 (22DEC part 1): the hold back on the signer's list at once */
+        if (q.hold && !holds.some(h => h.rec_id === q.rec_id)) { holds.push(Object.assign({}, q.hold)); }
       } else if (q.kind === 'answer') {
         const i = calls.findIndex(c => c.call_id === q.call_id); if (i >= 0) { calls.splice(i, 1); }
       } else if (q.kind === 'people') {
@@ -377,7 +386,7 @@
     try { const rd = await rpc('sop_rd_floor', { p_token: S.token }); if (rd && rd.ok) { S.rd = rd; ls.set(K.rd, rd); } else if (rd && rd.why === 'sign_in') { return signInAgain(); } }
     catch (e) { console.log('[floor] rd: ' + e.message); }
   }
-  const clean = function (r) { const o = Object.assign({}, r); delete o.n; delete o.refused; delete o.photo_local; delete o.stop; return o; };
+  const clean = function (r) { const o = Object.assign({}, r); delete o.n; delete o.refused; delete o.photo_local; delete o.stop; delete o.hold; return o; };   /* 96: the hold copy of a sign_undo stays on the phone */
   function signInAgain() {
     S.syncing = false; S.token = null; ls.del(K.token);
     if (S.via === 'ERP login') { workAsClear(); return officeOpen(); }   /* 92: an ERP login's token ended (link changed, login off, 7 days): Work as again */
@@ -629,6 +638,15 @@
         '<span class="pic">' + icon + '</span><span><div class="serial">' + esc(x.serial || '') + '</div><div class="sec">' + (x.section || '') + ' · ' + esc(secName(s)) + who + '</div></span>' +
         '<span class="state">' + sub + '</span></button>';
     }).join('\u0001') : '';
+    /* 96 (22DEC part 1, shape a): a hold I signed: its result with ↩️ and the seconds left, for 1 minute, as a tick */
+    const me0 = S.person && S.person.id;
+    S.mySigns = (S.mySigns || []).filter(x => E.flSignUndoLeft({ by: me0, at: x.at }, me0, nowIso()) > 0);
+    const signed = S.viewing ? '' : S.mySigns.map(function (x) {
+      const left = E.flSignUndoLeft({ by: me0, at: x.at }, me0, nowIso()), wo = woOf(x.wo), s = wo ? secOf(wo, x.section) : { section: x.section, name: '' };
+      return '<button class="card signed ' + (x.result === 'OK' ? 'ok' : 'bad') + '" data-act="sign-undo" data-id="' + esc(x.rec_id) + '"><span class="pic">' + (x.result === 'OK' ? '✓' : '✗') + '</span><span><div class="serial">' +
+        esc(wo ? wo.serial : '') + '</div><div class="sec">' + (x.section || '') + ' · ' + esc(secName(s)) + ' · ' + esc(wo ? stepNo(wo, x.key) : '') + '</div></span><span class="state">↩️<div class="count secs">' + left + '</div></span></button>';
+    }).join('\u0001');
+    if (signed) { clearTimeout(S.signTimer); S.signTimer = setTimeout(function () { if (S.screen === 'jobs') { draw(); } }, 1000); }
     /* 88 (FROM_UI_CHAT_14DEC 2 and 3): the store's cards: 🏁 a finished tank to send (Supervisor), 📦 a section's parts to give, 🏬 a tank to
        take in (Store); no minutes */
     const store = S.viewing ? [] : E.flStoreCards(S.store, S.queue).map(function (x) {
@@ -656,7 +674,7 @@
     const rdTile = S.viewing || !S.token ? '' : '<button class="tilecard rdtile" data-act="rd"><span class="pic">' + (rdSt && rdSt.kind === 'Service' ? '🛠' : '🔬') + '</span><span><div class="serial">' +
       esc(rdSt ? rdSt.name : w('rd')) + '</div>' + (rdSt ? '<div class="sec">' + esc(w(rdSt.kind)) + '</div>' : '') + '</span><span class="state">' + (rdSt ? (rdSt.status === 'Paused' ? '⏸' : '▶') : '') + '</span></button>';
     /* 82b (0t12): the cards stack from the bottom up: the first of the list (the running section, then the holds and calls) lowest */
-    const body = (cards.length || sup || store || inbox.length) ? '<div class="grow"></div>' + ringCard + recTile + rdTile + (sup + '\u0001' + store + '\u0001' + cards.map(function (c) {
+    const body = (cards.length || sup || signed || store || inbox.length) ? '<div class="grow"></div>' + ringCard + recTile + rdTile + (signed + '\u0001' + sup + '\u0001' + store + '\u0001' + cards.map(function (c) {
       const wo = woOf(c.wo_id), s = secOf(wo, c.section);
       const sw = c.state === 'ready' && !S.viewing ? E.flStoreWait(S.store, c.wo_id, c.section) : null;   /* 88: the section's parts not given yet (the switch On) */
       const icon = sw ? '⏳' : c.state === 'running' ? '▶' : c.state === 'hold' ? '⏳' : c.state === 'paused' ? '⏸' : c.state === 'stopped' ? '🛑' : '✓';
@@ -666,7 +684,7 @@
     }).join('\u0001')).split('\u0001').filter(Boolean).reverse().join('') + inbox.join('') :
       /* 84 (item 15): no cards: the words for "No work now" and 🙋, in place of ⏳ */
       '<div class="grow"></div>' + ringCard + recTile + rdTile + '<div class="nowork">' + esc(w('nowork')) + '</div><div class="bottom"><button class="main helpmain" data-act="help">🙋 ' + esc(w('help')) + '</button></div>';
-    return top(false, null, !(cards.length || sup || store || inbox.length)) + body;   /* 85b (item 23): no work: the big 🙋 alone */
+    return top(false, null, !(cards.length || sup || signed || store || inbox.length)) + body;   /* 85b (item 23): no work: the big 🙋 alone */
   }
   /* 84 (item 20): sound and vibration while the app is open, once per new request */
   function ring(ids) {
@@ -832,7 +850,9 @@
   }
   const clock = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
   /* the names of the people who can sign a hold or an asked ✗ of this run (84 item 11: while waiting) */
-  function signers(run, step) { return ((S.jobs && S.jobs.people) || []).filter(p => E.flCanSign(p, run, step, qcNone())).map(p => p.name); }   /* 84b (12DEC 4 g): the hold's role; 84e: the QC fallback */
+  function signers(run, step) { return ((S.jobs && S.jobs.people) || []).filter(p => E.flCanSign(p, crewRun(run), step, qcNone())).map(p => p.name); }
+  /* 96 (FROM_UI_CHAT_22DEC part 2): the run with its crew (everyone ever on it, a helper who left included): nobody in it is offered the sign */
+  function crewRun(run) { return run ? Object.assign({}, run, { crew: view().crew.filter(x => x.run_id === run.run_id).map(x => x.person_id) }) : run; }   /* 84b (12DEC 4 g): the hold's role; 84e: the QC fallback */
   /* 84e (FROM_UI_CHAT_14DEC section 3): while no active floor person holds the QC role, a QC hold is signed by a supervisor; the card says so */
   function qcNone() { return E.flQcNone(S.jobs); }
   function noQcHtml(step) { return step && E.flSignRole(step) === 'QC' && qcNone() ? '<div class="noqc">👷 ' + esc(w('noqc')) + '</div>' : ''; }
@@ -856,7 +876,7 @@
     const head = '<div class="head"><span class="pic">🙋</span><span><div class="serial">' + esc(wo ? wo.serial : '') + '</div><div class="sec">' + chip(g.step.step_no) + ' ' +
       esc(E.flLine(g.step, S.lang)) + '</div></span></div>';
     const tt = '<div class="top"><span class="me"></span>' + langTiles() + '</div>';
-    const list = E.flCallList((S.jobs && S.jobs.people) || [], g.run, g.kind === 'ask' ? undefined : g.step, g.not, qcNone());
+    const list = E.flCallList((S.jobs && S.jobs.people) || [], crewRun(g.run), g.kind === 'ask' ? undefined : g.step, g.not, qcNone());   /* 96: never the crew */
     return tt + head + (g.kind === 'ask' ? '' : noQcHtml(g.step)) + '<div class="grow"></div><div class="tiles">' + list.map(p => '<button class="tile" data-act="call-who" data-id="' + esc(p.id) + '">' + esc(p.name) + '</button>').join('') + '</div>' +
       (list.length ? '' : '<div class="empty">✗</div>') + '<div class="bottom"><button class="icon-btn" data-act="call-cancel">‹</button></div>';
   }
@@ -963,7 +983,7 @@
     const back = '<div class="bottom"><button class="icon-btn" data-act="sign-cancel">‹</button></div>';
     const tt = '<div class="top"><span class="me"></span>' + langTiles() + '</div>';   /* 83: the tiles on every screen */
     if (g.step === 'pick') {
-      const list = ((S.jobs && S.jobs.people) || []).filter(p => E.flCanSign(p, { lead: g.lead }, step && step.step_type === 'Hold' ? step : null, qcNone()));   /* 84b (12DEC 4 g); 84e: the QC fallback */
+      const list = ((S.jobs && S.jobs.people) || []).filter(p => E.flCanSign(p, crewRun({ run_id: g.run_id, lead: g.lead }), step && step.step_type === 'Hold' ? step : null, qcNone()));   /* 96: never the crew */   /* 84b (12DEC 4 g); 84e: the QC fallback */
       return tt + head + '<div class="grow"></div><div class="tiles">' + list.map(p => '<button class="tile" data-act="sign-who" data-id="' + esc(p.id) + '">' + esc(p.name) + '</button>').join('') + '</div>' +
         (list.length ? '' : '<div class="empty">✗</div>') + back;
     }
@@ -980,21 +1000,56 @@
     const ck = step ? E.flCheckLine(step, S.lang).text : '';
     const mine = g.own ? '<div class="callinfo"><div class="caller">🙋 <b>' + esc(nameOf(g.lead)) + '</b> ' + esc(w('callsyou')) + '</div>' + (ck ? '<div class="check">' + esc(ck) + '</div>' : '') +
       ((g.crew || []).length ? '<div class="crew">👥 ' + g.crew.map(id => esc(nameOf(id))).join(' · ') + '</div>' : '') + '</div>' : '';
-    return tt + head + mine + (g.by ? '<div class="pin-name">' + esc(g.by) + '</div>' : '') + (g.err ? '<div class="empty bad">☁ ✗</div>' : '') + '<div class="grow"></div>' +
+    const errLine = g.err === 'crew' || g.err === 'own' ? '<div class="empty bad crewsign">✋ ' + esc(w('crewsign')) + '</div>' : g.err ? '<div class="empty bad">☁ ✗</div>' : '';   /* 96 (22DEC part 2) */
+    return tt + head + mine + (g.by ? '<div class="pin-name">' + esc(g.by) + '</div>' : '') + errLine + '<div class="grow"></div>' +
       '<div class="bottom"><button class="icon-btn" data-act="sign-cancel">‹</button><button class="no" data-act="sign-no">✗</button><button class="yes" data-act="sign-ok">✓</button></div>';
   }
   async function sendSign(result, code) {
     const g = S.sign, t = nowIso();
     const row = { kind: 'sign', rec_id: g.rec_id, result: result, defect_code: code || undefined };
-    if (g.own) { queue(row); S.sign = null; return go('jobs'); }
+    if (g.own) {   /* 96 (22DEC part 1): the sign kept on My jobs for its minute, with ↩️ and the seconds left; no second screen, no extra tap */
+      const hold = view().holds.find(h => h.rec_id === g.rec_id);
+      const r = queue(row);
+      if (r && r.id) { S.mySigns = (S.mySigns || []).filter(x => x.rec_id !== g.rec_id).concat([{ rec_id: g.rec_id, sign_id: r.id, at: r.at, result: result, wo: g.wo, section: g.section, key: g.key, hold: hold || null }]); }
+      S.sign = null; return go('jobs');
+    }
     try {
       const id = nextId();
-      const out = await rpc('sop_floor_sync', { p_token: g.token, p_rows: [Object.assign(row, { id: id.id, at: t, recorded_at: t })] });
+      Object.assign(row, { id: id.id, at: t, recorded_at: t });
+      const out = await rpc('sop_floor_sync', { p_token: g.token, p_rows: [row] });
       const x = (out.results || [])[0] || {};
       if (!x.ok) { g.err = x.why || out.why || 'x'; g.step = 'result'; return draw(); }
     } catch (e) { g.err = 'net'; g.step = 'result'; return draw(); }
-    try { await rpc('floor_sign_out', { p_token: g.token }); } catch (e) { /* the token ends in 7 days */ }
+    /* 96 (22DEC part 1, shape a): the lead goes on at once; a bar keeps the result with ↩️ and the seconds left for the minute, the signer's
+       token kept for it, then signed out */
+    signBarEnd();
+    S.signBar = { rec_id: g.rec_id, sign_id: row.id, at: row.at, token: g.token, who: g.who || null, result: result };
     S.sign = null; S.screen = 'step'; draw(); return sync();
+  }
+  /* 96: the minute is over (or another sign came): the signer's token signed out */
+  function signBarEnd() {
+    const b = S.signBar; if (!b) { return; }
+    S.signBar = null; clearTimeout(S.signBarTimer);
+    rpc('floor_sign_out', { p_token: b.token }).catch(() => null);   /* the token ends in 7 days anyway */
+  }
+  function signBarHtml() {
+    const b = S.signBar; if (!b) { return ''; }
+    const who = b.who && b.who.id, left = E.flSignUndoLeft({ by: who, at: b.at }, who, nowIso());
+    if (!left) { setTimeout(signBarEnd, 0); return ''; }
+    clearTimeout(S.signBarTimer); S.signBarTimer = setTimeout(function () { if (S.signBar === b) { draw(); } }, 1000);
+    return '<div class="signbar ' + (b.result === 'OK' ? 'ok' : 'bad') + '"><span>✍ ' + esc(b.who ? b.who.name : '') + ' ' + (b.result === 'OK' ? '✓' : '✗') + '</span>' +
+      (b.err ? '<span class="bad">☁ ✗</span>' : '') + '<button class="signundo" data-act="sign-undo-bar">↩️ <span class="secs">' + left + '</span></button></div>';
+  }
+  /* 96: ↩️ on the lead's phone: the signer's own token sends the undo; the hold waits for its sign again */
+  async function signUndoBar() {
+    const b = S.signBar, t = nowIso(); if (!b) { return; }
+    try {
+      const id = nextId();
+      const out = await rpc('sop_floor_sync', { p_token: b.token, p_rows: [{ kind: 'sign_undo', rec_id: b.rec_id, sign_id: b.sign_id, id: id.id, at: t, recorded_at: t }] });
+      const x = (out.results || [])[0] || {};
+      if (!x.ok) { b.err = x.why || 'x'; return draw(); }
+    } catch (e) { b.err = 'net'; return draw(); }
+    signBarEnd(); draw(); return sync();
   }
   /* F6 after Finish: the names and ✓ ✗ only (79d, FLOOR RULES "No work time on the floor": no minutes on any floor screen; the times stay
      recorded on every tap and in the summary, shown later only to a person with See time) */
@@ -1185,7 +1240,7 @@
     else if (S.screen === 'sign' && S.sign) { h = drawSign(); }
     else if (S.screen === 'call' && S.call) { h = drawCall(); }
     else { h = drawJobs(); }
-    app.innerHTML = viewBar() + h + drawOverlay();
+    app.innerHTML = viewBar() + h + (live ? signBarHtml() : '') + drawOverlay();   /* 96: the sign bar on the lead's phone */
     if (S.lockUntil && Date.now() < S.lockUntil) { app.querySelectorAll(TICKS.map(t => '[data-act="' + t + '"]').join(',')).forEach(b => b.classList.add('locked')); }
     const fresh = app.querySelector('.line'); if (fresh && S.slideKey !== fresh.textContent) { S.slideKey = fresh.textContent; fresh.classList.add('slide'); }
     app.classList.toggle('reading', !!app.querySelector('[data-act="enter"]'));
@@ -1323,7 +1378,7 @@
     if (a === 'sign-here') {
       const c0 = current(), st = c0.list[c0.next.index], rec = E.flView([st], c0.recs, c0.run)[0];
       if (!rec || rec.local || !rec.rec_id) { return sync(); }   /* the hold must reach the server before it is signed */
-      S.sign = { rec_id: rec.rec_id, wo: S.wo, section: S.section, key: st.key, lead: S.person.id, own: false, step: 'pick', pin: '', ask: rec.result === 'NOT OK' };
+      S.sign = { rec_id: rec.rec_id, wo: S.wo, section: S.section, key: st.key, lead: S.person.id, own: false, step: 'pick', pin: '', ask: rec.result === 'NOT OK', run_id: S.run };
       return go('sign');
     }
     if (a === 'call-who' && S.call) {   /* 84c: the call goes with the hold, the 🙋 or the 🔁 */
@@ -1347,6 +1402,13 @@
       return go(g && g.mode === 'nohelper' ? 'start' : g && g.own ? 'jobs' : 'step');
     }
     if (a === 'sign-ok') { return sendSign('OK'); }
+    if (a === 'sign-undo-bar') { return signUndoBar(); }   /* 96 */
+    if (a === 'sign-undo') {   /* 96 (22DEC part 1): ↩️ on My jobs, by the signer within the minute */
+      const m = (S.mySigns || []).find(x => x.rec_id === el.dataset.id);
+      if (!m || !E.flSignUndoLeft({ by: S.person && S.person.id, at: m.at }, S.person && S.person.id, nowIso())) { S.mySigns = (S.mySigns || []).filter(x => x !== m); return draw(); }
+      queue({ kind: 'sign_undo', rec_id: m.rec_id, sign_id: m.sign_id, hold: m.hold || undefined });
+      S.mySigns = S.mySigns.filter(x => x !== m); return draw();
+    }
     if (a === 'sign-no') { if (S.sign.ask) { return sendSign('NOT OK'); } S.sign.step = 'code'; S.sign.defect = null; return draw(); }   /* 83: an asked ✗ keeps its code */
     if (a === 'sign-code') { S.sign.defect = el.dataset.k; return draw(); }
     if (a === 'sign-save') { if (!S.sign.defect) { return; } return sendSign('NOT OK', S.sign.defect); }
@@ -1510,7 +1572,7 @@
     if (a === 'ask') {   /* 83: 🙋 the step stays NOT OK with its code; a Supervisor or QC person signs "go ahead" or no */
       const rec = E.flView([step], c.recs, c.run)[0];
       if (!rec || !rec.rec_id) { return; }
-      const can = E.flCallList((S.jobs && S.jobs.people) || [], c.run, undefined, []);   /* 84c: pick ONE (none online: as before) */
+      const can = E.flCallList((S.jobs && S.jobs.people) || [], crewRun(c.run), undefined, []);   /* 84c: pick ONE (none online: as before) */
       if (can.length < 2) { queue(Object.assign({ kind: 'ask', run_id: S.run, rec_id: rec.rec_id }, can.length ? { called: can[0].id } : {})); if (can.length) { S.called[S.run + '|' + step.key] = can[0].id; ls.set(K.called, S.called); } return draw(); }   /* one person: called straight away (guess 357) */
       S.call = { kind: 'ask', step: step, run: c.run, rec_id: rec.rec_id, not: [] }; return go('call');
     }
@@ -1541,7 +1603,7 @@
       queue({ kind: 'step', run_id: S.run, key: step.key, result: 'OK' }); clearStep(wk); lockTicks(); return draw();
     }
     if (a === 'hold') {   /* 84c (12DEC 5 i): 🙋 opens the list of the people of the hold's role; the lead picks one */
-      const can = E.flCallList((S.jobs && S.jobs.people) || [], c.run, step, [], qcNone());   /* 84e: the QC fallback */
+      const can = E.flCallList((S.jobs && S.jobs.people) || [], crewRun(c.run), step, [], qcNone());   /* 84e: the QC fallback */
       if (can.length < 2) {   /* nobody online: as 84b; one person of the role: called straight away, no list to tap (guess 357) */
         queue(Object.assign({ kind: 'step', run_id: S.run, key: step.key, result: 'HOLD' }, can.length ? { called: can[0].id } : {}));
         if (can.length) { S.called[S.run + '|' + step.key] = can[0].id; ls.set(K.called, S.called); }
@@ -1653,6 +1715,6 @@
     navigator.serviceWorker.addEventListener('message', function (e) { if (e.data && e.data.floorRing && S.token) { S.overlay = null; go('jobs'); sync(); } });
   }
   if (/^#(hold|help|machine|store|test)=/.test(location.hash)) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* file:// */ } }
-  window.FLOOR = { state: S, sync: sync, view: view, fetchPics: fetchPics, viewRefresh: viewRefresh, ringKeep: ringKeep };
+  window.FLOOR = { state: S, sync: sync, draw: draw, view: view, fetchPics: fetchPics, viewRefresh: viewRefresh, ringKeep: ringKeep };
   begin();
 })();

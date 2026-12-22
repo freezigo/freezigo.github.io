@@ -6,6 +6,10 @@
      bomCheck(materials, bom, items, sopId, rev)  the one BOM "to check" line of To release (never blocks a release), or null
      pmStockRows(entries)             the Work orders page's "Stock entries to put in ERP" rows (public.sop_stock_entries()), oldest first
      pmEnteredCheck(ref)              "Entered by hand": '' when the ERPNext voucher is right, else the plain reason
+     pmUsedTotals(given)              96: the Used today report's table a, total per item code (no item code: per material, never left out)
+     pmUsedBook(report, meta)         96: the sheets of its Excel download, each a named table
+   Build 96 (FROM_UI_CHAT_22DEC part 4): pmStockRows, pmEnteredCheck and pmPutLink stay for the record; no page uses them (no request to
+   anyone to change ERP stock).
    The item list and the BOM are the ERP's daily copies (public.erp_item_copy, public.erp_bom_copy) or a file loaded on the PC; the app
    keeps working with neither (Vishal 14 Dec 2026: the app stays independent of ERPNext). Classic script (global ENGINE_STOCK); module in Node. */
 const ENGINE_STOCK = (function () {
@@ -125,6 +129,67 @@ const ENGINE_STOCK = (function () {
     return base + '?put=' + kind + '&wo=' + encodeURIComponent(row.wo_id) + (kind === 'issue' && row.section != null ? '&section=' + encodeURIComponent(row.section) : '');
   }
 
-  return { itemOf, itemLabel, itemFind, itemsFromText, bomCheck, pmStockRows, pmEnteredCheck, pmPutLink };
+  /* ---- build 96 (FROM_UI_CHAT_22DEC part 5): the Used today report for the stock manager (public.sop_report_used) ---- */
+  /* a quantity as the SOP writes it ("1 set", "16 m", "about 2.5 kg"): { n, unit, about } when it starts with a number, else null */
+  function qtyOf(q) {
+    const m = /^\s*(about\s+)?(\d+(?:\.\d+)?)\s*(.*?)\s*$/i.exec(String(q === null || q === undefined ? '' : q));
+    return m ? { n: Number(m[2]), unit: m[3], about: !!m[1] } : null;
+  }
+  const NO_CODE = 'No item code';
+  /* pmUsedTotals(given) → table a: one row per item code (a material with no item code: one row per material, "No item code", never left
+     out); the total summed when every quantity is a number with the same unit ("about" kept), else each quantity with how many times; the
+     number of tanks; item codes in order, "No item code" rows last, by material */
+  function pmUsedTotals(given) {
+    const groups = new Map();
+    for (const r of given || []) {
+      const code = empty(r.item_code) ? null : String(r.item_code).trim();
+      const k = code ? 'C|' + norm(code) : 'M|' + String(r.material || '').trim().toLowerCase();
+      if (!groups.has(k)) { groups.set(k, { code: code, materials: [], qtys: [], tanks: new Set() }); }
+      const g = groups.get(k);
+      const mat = String(r.material || '').trim();
+      if (mat && g.materials.indexOf(mat) < 0) { g.materials.push(mat); }
+      g.qtys.push(empty(r.qty) ? '' : String(r.qty).trim());
+      g.tanks.add(r.wo_id || r.serial);
+    }
+    const out = [];
+    groups.forEach(function (g) {
+      const p = g.qtys.map(qtyOf);
+      let total;
+      if (p.length && p.every(x => x && x.unit.toLowerCase() === p[0].unit.toLowerCase())) {
+        const sum = Math.round(p.reduce((a, x) => a + x.n, 0) * 1000) / 1000;
+        total = (p.some(x => x.about) ? 'about ' : '') + String(sum) + (p[0].unit ? ' ' + p[0].unit : '');
+      } else {
+        const count = new Map();
+        g.qtys.forEach(q => { const t = q || 'no quantity in the SOP'; count.set(t, (count.get(t) || 0) + 1); });
+        total = Array.from(count.entries()).map(e => e[1] + ' × ' + e[0]).join('; ');
+      }
+      out.push({ item_code: g.code || NO_CODE, material: g.materials.join(' / '), total: total, tanks: g.tanks.size });
+    });
+    return out.sort(function (a, b) {
+      const na = a.item_code === NO_CODE ? 1 : 0, nb = b.item_code === NO_CODE ? 1 : 0;
+      if (na !== nb) { return na - nb; }
+      const ka = na ? a.material.toLowerCase() : norm(a.item_code), kb = nb ? b.material.toLowerCase() : norm(b.item_code);
+      return ka < kb ? -1 : ka > kb ? 1 : 0;
+    });
+  }
+  /* pmUsedBook(report, meta) → the sheets of the Excel download (engine/xlsx.js xlsxBook): the day, table a, table b, table c, each a named
+     table with filter arrows (project rule: real named tables, no frozen panes) */
+  function pmUsedBook(rep, meta) {
+    rep = rep || {}; meta = meta || {};
+    const t = v => (v === null || v === undefined ? '' : String(v));
+    const T = pmUsedTotals(rep.given || []);
+    return [
+      { name: 'Day', table: 'tUsedDay', cols: [{ name: 'Field', type: 'text' }, { name: 'Value', type: 'text' }],
+        rows: [['Day', t(rep.day)], ['Made by', t(meta.made_by)], ['Made at', t(meta.made_at)], ['Builder build', t(meta.build)], ['Test work orders', 'left out']] },
+      { name: 'Parts given', table: 'tUsedTotals', cols: [{ name: 'Item code', type: 'text' }, { name: 'Material', type: 'text' }, { name: 'Total quantity', type: 'text' }, { name: 'Tanks', type: 'number' }],
+        rows: T.map(r => [r.item_code, r.material, r.total, r.tanks]) },
+      { name: 'Parts by tank', table: 'tUsedByTank', cols: ['Serial', 'Work order', 'SOP', 'Revision', 'Section', 'Item code', 'Material', 'Quantity', 'Given by', 'Time'].map(n => ({ name: n, type: 'text' })),
+        rows: (rep.given || []).map(r => [t(r.serial), t(r.wo_id), t(r.sop_id), t(r.rev), t(r.section) + (r.section_name ? ' ' + r.section_name : ''), empty(r.item_code) ? NO_CODE : String(r.item_code).trim(),
+          t(r.material), t(r.qty), t(r.given_by), t(r.at)]) },
+      { name: 'Tanks taken in', table: 'tUsedTakenIn', cols: ['Serial', 'Work order', 'SOP', 'Accepted by', 'Time', 'Store place'].map(n => ({ name: n, type: 'text' })),
+        rows: (rep.taken || []).map(r => [t(r.serial), t(r.wo_id), t(r.sop_id), t(r.accepted_by), t(r.at), t(r.place)]) }];
+  }
+
+  return { itemOf, itemLabel, itemFind, itemsFromText, bomCheck, pmStockRows, pmEnteredCheck, pmPutLink, pmUsedTotals, pmUsedBook };
 })();
 if (typeof module !== 'undefined') module.exports = ENGINE_STOCK;

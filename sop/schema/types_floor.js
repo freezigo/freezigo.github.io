@@ -32,6 +32,10 @@
    kept on the Work orders page), rd_runs (one time on a job, from a phone, Running, Paused or Stopped; Other with its note), rd_people
    (who was on it, join and leave), rd_pauses (a pause stops everyone), rd_notes (text and a photo), rd_log (every phone row taken, by its
    id), made by the step 20261218040100_sop_rd_91. No minutes on a phone; the minutes are counted for See time only.
+   1.17 (build 96; FROM_UI_CHAT_22DEC parts 1, 2 and 4): no table or field added. The phone's row kind sign_undo (rec_id, sign_id): the
+   signer takes back his hold sign within 60 seconds of it (by the two phone times); the old result goes to floor_edits (field sign, old
+   value as JSON, new value UNDONE, who, when). Nobody in a run's crew (its lead and anyone ever on it) signs its hold (why: crew). The
+   store's entry_state stays, unused: new rows leave it empty (no request to anyone to change ERP stock).
    Every floor row carries recorded_at (device clock when made) and
    synced_at (server clock when stored; null while offline).
    Classic script in the browser (global TYPES_FLOOR); module in Node. */
@@ -349,6 +353,6 @@ const TYPES_FLOOR = (function () {
     f('person_id', 'uuid', true, 'Who sent it.', ''), f('at', 'datetime', true, 'Phone time.', '')
   ].concat(STAMP) };
 
-  return { version: '1.16', tables: tables };
+  return { version: '1.17', tables: tables };
 })();
 if (typeof module !== 'undefined') module.exports = TYPES_FLOOR;

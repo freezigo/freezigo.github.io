@@ -384,3 +384,11 @@ button { font: inherit; color: inherit; border: 0; border-radius: 14px; cursor: 
 .viewrole.workrole.on { outline: 3px solid #2e7d32; }
 .top .workas-btn { min-width: 46px; margin-right: 4px; padding: 2px; }
 .top .workas-btn .ic { font-size: 18px; }
+/* 96 (FROM_UI_CHAT_22DEC parts 1 and 2): a hold sign with ↩️ and the seconds left for 1 minute; the crew's sign refused in words */
+.card.signed { border-color: var(--green); border-style: dashed; } .card.signed.bad { border-color: var(--red); }
+.card.signed .state .secs { font-size: 20px; font-weight: 700; }
+.empty.bad.crewsign { font-size: 22px; line-height: 1.3; }
+.signbar { position: fixed; left: 8px; right: 8px; top: 60px; z-index: 30; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 6px 10px; border-radius: 12px; background: #1b2a1f; border: 2px dashed var(--green); font-size: 22px; font-weight: 700; }
+.signbar.bad { border-color: var(--red); background: #2a1b1b; } .signbar .signundo { font-size: 24px; min-height: 48px; padding: 4px 14px; background: #24402b; color: #fff; border: 2px solid var(--green); border-radius: 10px; }
+.signbar .signundo .secs { font-weight: 800; margin-left: 4px; }

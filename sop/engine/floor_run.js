@@ -296,7 +296,20 @@ const ENGINE_FLOOR_RUN = (function () {
     const r = flRoles(person), named = flSignRole(step);   /* 84b (12DEC 4 g): a hold that names a role is signed only by that role */
     const need = named === 'QC' && qcNone === true ? 'Supervisor' : named;   /* 84e (14DEC 3): no QC person yet: the supervisor signs */
     if (!person || person.id === (run && run.lead)) { return false; }
+    if (inCrew(run, person.id)) { return false; }   /* 96 (FOUND NOT FIXED (95) (5)): nobody in the run's crew signs its hold, not a helper either */
     return need ? r.indexOf(need) >= 0 : (r.indexOf('Supervisor') >= 0 || r.indexOf('QC') >= 0);
+  }
+  /* inCrew(run, id) → true when id is in the run's crew (96): run.crew holds ids or { person_id } rows, a helper who left included */
+  function inCrew(run, id) {
+    return !!(run && Array.isArray(run.crew) && run.crew.some(x => (x && typeof x === 'object' ? x.person_id : x) === id));
+  }
+  /* flSignUndoLeft(sign, me, now) → the whole seconds left to undo a hold sign (96, FOUND NOT FIXED (95) (4) shape a: 1 minute, as a tick),
+     0 when it is final or not mine; a phone clock behind the sign gives the whole minute (the server checks by the two phone times) */
+  function flSignUndoLeft(sign, me, now) {
+    if (!sign || !me || sign.by !== me || !sign.at) { return 0; }
+    const d = ms(now) - ms(sign.at);
+    if (d < 0) { return 60; }
+    return d >= 60000 ? 0 : Math.ceil((60000 - d) / 1000);
   }
   /* flQcNone(jobs) → true while no active floor person holds the QC role (84e, FROM_UI_CHAT_14DEC section 3): the jobs' held roles, else the
      people list; nothing known: true (the database decides the same way: private.sop_floor_sign_role) */
@@ -1031,6 +1044,6 @@ const ENGINE_FLOOR_RUN = (function () {
     flHomeShown, flAlsoLine, flFirstCalled, flDoorAsk, flDoorWhy, flSectionMachines, flMaintPeople, flMaintState, flStoreWait, flStoreCards, flStoreItems, flViewScope, flViewBar, flViewAllowed, flSecName, flWarnText, flNeedsDraft, flSignRole, flCheckLine, flToolName, flRepeatOf, flTapView, flWait, flWaitLeft, flGoodBad, flListItems, flSerialWrite, flSetupAnswer, flHelpers, flUnitWord,
     flAutoHelp, flHelpRoute, flHelpState, flHelpInbox, flHelpOpen, flEscalate, HELP_REASONS,
     flFailView, flIfFail, flDoneFails, flCanEdit, flValues, flParts, flCheckText, flRestartNext, flRunSteps, flNeeds, flCards, flSteps, flView, flNext, flSkip, flAsks, flRepeat, flRepairs, flSetups, flJudge, flWarnIcons, flDefects, flSummary, flSuper, flCanSign, flQcNone, flPicCaption, flCallList, flCalls, flRoles, flCrewList, flNewMark, flInstallCase,
-    flLine, flDefectName, flDoneView, flTimeShown, flQueue, flCanUndo, flWhyIcon, flPhotoFiles, flPhotoNames, flStepPhoto, flDefectPhoto, flPhotoAsk, flPhotoKeep, flStepPictures, flDrawings, flHoldPhotoNames, PAUSE_REASONS };
+    flLine, flDefectName, flDoneView, flTimeShown, flQueue, flCanUndo, flSignUndoLeft, flWhyIcon, flPhotoFiles, flPhotoNames, flStepPhoto, flDefectPhoto, flPhotoAsk, flPhotoKeep, flStepPictures, flDrawings, flHoldPhotoNames, PAUSE_REASONS };
 })();
 if (typeof module !== 'undefined') module.exports = ENGINE_FLOOR_RUN;

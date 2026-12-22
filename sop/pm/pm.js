@@ -5,7 +5,10 @@
    Build 81 (S6, REPORTS_S6.md): the third tab Reports, for a person with See time or the Production Manager: the filters at the top left
    (each with a note and a worked example), Refresh at the top right with the time of the last read, the six reports (one table each, the
    level 1 line above, the total row below) and Excel (See time only). The rows come from public.sop_report_* (no time without See time);
-   the numbers are worked out by engine/reports.js (ENGINE_REPORTS); the workbook by engine/xlsx.js (ENGINE_XLSX). Classic script. */
+   the numbers are worked out by engine/reports.js (ENGINE_REPORTS); the workbook by engine/xlsx.js (ENGINE_XLSX).
+   Build 96 (spec/example_final_96.md; FROM_UI_CHAT_22DEC parts 4 and 5): no request to anyone to change ERP stock (88b's "Stock entries to
+   put in ERP" card and 92's "Put in ERP stock" link are gone); the tab Used today for the stock manager (public.sop_report_used; engine
+   stock.js pmUsedTotals, pmUsedBook; tests/golden96.js, tests/final96_check.js). Classic script. */
 (function () {
   'use strict';
   const E = ENGINE_PM;
@@ -49,9 +52,8 @@
     try { S.store = await rpc('sop_store_board'); } catch (e) { S.store = null; }
     /* 90 (FROM_UI_CHAT_16DEC 3 c, d): calls that move up the line; before the step of 90 there is none (no panel, no times) */
     try { S.calls = await rpc('sop_call_board'); } catch (e) { S.calls = null; }
-    /* 88b (FROM_UI_CHAT_18DEC 4 b): the stock entries to put in ERP, Raj, Samrat or Vishal only (the database answers ok false to anyone else);
-       before the step of 88b there is none */
-    try { S.stock = await rpc('sop_stock_entries'); } catch (e) { S.stock = null; }
+    /* 96 (FROM_UI_CHAT_22DEC part 4, Vishal 22 Dec 2026 02:44 IST): no request to anyone to change ERP stock: 88b's "Stock entries to put in
+       ERP" and 92's "Put in ERP stock" link are gone; the stock manager reads the Used today tab instead */
     topbar();
   }
 
@@ -101,23 +103,6 @@
     const t = E.pmTiles({ see_time: false, orders: [o] })[0];
     return t.state === 'running' ? 'Running' : t.state === 'paused' ? 'Paused' : t.state === 'hold' ? 'On hold' : 'Between sections';
   }
-  /* 88b (FROM_UI_CHAT_18DEC 4 b; Vishal 18 Dec 2026 01:27 and 01:35 IST): a store issue or a receipt makes no stock entry by itself; each
-     waits here for Raj, Samrat or Vishal to put it in ERP stock (the ERP's page, Home > Updates, Put in stock, the row opened: build 92), or to say it is
-     "Entered by hand" with the ERPNext voucher. The floor waits for none of it. */
-  function stockHtml() {
-    const s = S.stock;
-    if (!s || !s.ok) { return ''; }
-    const rows = E2.pmStockRows(s.waiting), home = (CONFIG.online && CONFIG.online.home_url) || 'https://freezigo.github.io/';
-    const key = r => r.kind + '|' + r.wo_id + '|' + (r.section || '');
-    const row = r => '<div class="stock-row" data-stock="' + esc(key(r)) + '"><b>' + esc(r.serial || r.wo_id) + '</b> <span class="muted">' + esc(r.wo_id) + '</span> · ' + esc(r.what) +
-      ' · ' + esc(r.who || '') + ' · ' + esc(when(r.at)) + (r.parts.length ? '<ul>' + r.parts.map(p => '<li>' + esc(p) + '</li>').join('') + '</ul>' : '') +
-      '<div class="ent"><a class="pm-go" href="' + esc(E2.pmPutLink(home, r)) + '" target="_self">Put in ERP stock</a>' + (CONFIG.stock_by_hand ? ' <span class="muted">or</span> <input data-ref="' + esc(key(r)) + '" placeholder="TRF-WEB-1234"> ' +
-      '<button data-entered="' + esc(key(r)) + '">Entered by hand</button>' : ' <span class="muted">in the ERP: Home, Updates, Put in stock</span>') + '</div></div>';   /* 91 (erp_sop88b's finding 1): one place to enter; 92 (FLOOR_PEOPLE.md part 14 A): the link opens the row on the ERP's Put in stock */
-    const done = (s.entered || []).slice(0, 5).map(x => '<li>' + esc(x.serial || x.wo_id) + (x.section ? ' section ' + esc(x.section) : ' tank') + ': ' + esc(x.entry_ref || '') + ' · ' + esc(x.entry_by_name || '') + ' · ' + esc(when(x.entry_at)) + '</li>').join('');
-    return '<div class="card stock-card" id="pm-stock"><h3>Stock entries to put in ERP: ' + rows.length + '</h3>' +
-      '<p class="muted">The store\'s Given and the tanks taken in change no ERPNext stock. One of Raj, Samrat or Vishal puts each in ERP stock. The floor does not wait for it.</p>' +
-      rows.map(row).join('') + (done ? '<details class="entered"><summary>Entered lately</summary><ul>' + done + '</ul></details>' : '') + '</div>';
-  }
   function when(iso) {
     if (!iso) { return ''; }
     try { return new Intl.DateTimeFormat('en-GB', { timeZone: CONFIG.timezone || 'Asia/Kolkata', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(iso)); } catch (e) { return String(iso); }
@@ -132,7 +117,7 @@
     const sw = st ? '<p class="pm-switch" id="pm-store-switch">The floor waits for the store: <b>' + (st.wait_on ? 'On' : 'Off') + '</b>' +
       (st.can_switch ? ' <button id="pm-store-flip">' + (st.wait_on ? 'Switch Off' : 'Switch On') + '</button>' : '') +
       '<br><span class="muted">On: a section whose tank parts are not given yet shows "waiting for the store" on the phone. Example: Off while the ERP does not send "issued" yet.</span></p>' : '';
-    let h = stockHtml() + sw + timesHtml() + (can ? '<p><button class="pm-go" id="pm-new">+ New work order</button></p>' : '') + (S.form ? formHtml() : '') +
+    let h = sw + timesHtml() + (can ? '<p><button class="pm-go" id="pm-new">+ New work order</button></p>' : '') + (S.form ? formHtml() : '') +
       (S.msg ? '<div class="pm-done-line" id="pm-msg">' + esc(S.msg) + '</div>' : '') + '<div class="pm-list" id="pm-list">';
     for (const g of groups) {
       const list = by[g] || [];
@@ -220,6 +205,45 @@
   }
 
   /* ---- Reports (build 81, S6) ---- */
+  /* ---- 96 (FROM_UI_CHAT_22DEC part 5; Vishal 22 Dec 2026 02:44 IST and his answers): the Used today tab for the stock manager (Samrat), a
+     page opened any time, no alert: a day picker (India date, today first); a. the parts given to the floor, total per item code; b. the same
+     parts by tank serial and section; c. the finished tanks taken into the store. Test work orders left out (the database). Excel: named
+     tables with filter arrows, no frozen panes. Read only: public.sop_report_used(p_day) ---- */
+  const USED = (function () {
+    const st = { day: null, data: null };
+    async function load() { if (!st.day) { st.day = today(); } st.data = await rpc('sop_report_used', { p_day: st.day }); }
+    const td = v => '<td>' + esc(v === null || v === undefined ? '' : v) + '</td>';
+    const table = (id, head, rows) => rows.length ? '<table class="grid" id="' + id + '"><tr>' + head.map(h => '<th>' + esc(h) + '</th>').join('') + '</tr>' +
+      rows.map(r => '<tr>' + r.map(td).join('') + '</tr>').join('') + '</table>' : '<p class="muted" id="' + id + '">None that day.</p>';
+    function html() {
+      const d = st.data || { given: [], taken: [] };
+      const book = E2.pmUsedBook({ day: st.day, given: d.given || [], taken: d.taken || [] }, {});
+      const rowsOf = n => book.find(x => x.name === n).rows;
+      return '<div class="card" id="ud"><h3>Used today</h3><div class="ud-head"><label>Day <input type="date" id="ud-day" value="' + esc(st.day || today()) + '"></label> ' +
+        '<button id="ud-today">Today</button> <button id="ud-refresh" title="Read again">↻</button> <button class="pm-go" id="ud-excel">Excel</button>' +
+        '<span class="muted"> India date. Test work orders left out.</span></div>' +
+        '<h4>a. Parts given to the floor, total per item code</h4>' + table('ud-a', ['Item code', 'Material', 'Total quantity', 'Tanks'], rowsOf('Parts given')) +
+        '<h4>b. The same parts by tank serial and section</h4>' + table('ud-b', ['Serial', 'Work order', 'SOP', 'Revision', 'Section', 'Item code', 'Material', 'Quantity', 'Given by', 'Time'],
+          rowsOf('Parts by tank').map(r => r.slice(0, 9).concat([when(r[9])]))) +
+        '<h4>c. Finished tanks taken into the store</h4>' + table('ud-c', ['Serial', 'Work order', 'SOP', 'Accepted by', 'Time', 'Store place'], rowsOf('Tanks taken in').map(r => r.slice(0, 4).concat([when(r[4]), r[5]]))) + '</div>';
+    }
+    function excel() {
+      const d = st.data || { given: [], taken: [] };
+      const at = new Intl.DateTimeFormat('en-CA', { timeZone: CONFIG.timezone || 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date());
+      const bytes = ENGINE_XLSX.xlsxBook(E2.pmUsedBook({ day: st.day, given: d.given || [], taken: d.taken || [] }, { made_by: S.me && S.me.name, made_at: at, build: CONFIG.builder_build }));
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+      a.download = 'SOP-used-' + st.day + '-b' + CONFIG.builder_build + '.xlsx'; document.body.appendChild(a); a.click();
+      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    }
+    function click(t) {
+      if (t.id === 'ud-today') { st.day = today(); return act(async () => { await load(); draw(); }); }
+      if (t.id === 'ud-refresh') { return act(async () => { await load(); draw(); }); }
+      if (t.id === 'ud-excel') { return act(async () => excel()); }
+    }
+    function change(el) { if (/^\d{4}-\d{2}-\d{2}$/.test(el.value)) { st.day = el.value; return act(async () => { await load(); draw(); }); } }
+    return { load, html, click, change, state: st };
+  })();
   function canReports() { return !!(S.board && (S.board.see_time || S.board.can_release)); }
   const REPORTS = (function () {
     const R = ENGINE_REPORTS;
@@ -398,8 +422,8 @@
     if (!S.board) { return; }
     const keep = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.serial;
     $('pm').innerHTML = '<div class="pm-tabs"><button data-tab="board"' + (S.tab === 'board' ? ' class="active"' : '') + '>WIP board</button><button data-tab="list"' +
-      (S.tab === 'list' ? ' class="active"' : '') + '>Work orders</button>' + '<button data-tab="rd"' + (S.tab === 'rd' ? ' class="active"' : '') + '>R&amp;D and Service</button>' + (canReports() ? '<button data-tab="reports"' + (S.tab === 'reports' ? ' class="active"' : '') + '>Reports</button>' : '') +
-      '</div><div id="pm-body">' + (S.tab === 'board' ? boardHtml() : S.tab === 'rd' ? rdHtml() : S.tab === 'reports' && canReports() ? REPORTS.html() : listHtml()) + '</div>';
+      (S.tab === 'list' ? ' class="active"' : '') + '>Work orders</button>' + '<button data-tab="rd"' + (S.tab === 'rd' ? ' class="active"' : '') + '>R&amp;D and Service</button>' + '<button data-tab="used"' + (S.tab === 'used' ? ' class="active"' : '') + '>Used today</button>' + (canReports() ? '<button data-tab="reports"' + (S.tab === 'reports' ? ' class="active"' : '') + '>Reports</button>' : '') +
+      '</div><div id="pm-body">' + (S.tab === 'board' ? boardHtml() : S.tab === 'rd' ? rdHtml() : S.tab === 'used' ? USED.html() : S.tab === 'reports' && canReports() ? REPORTS.html() : listHtml()) + '</div>';
     if (keep !== undefined) { const el = document.querySelector('[data-serial="' + keep + '"]'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }
   }
   function refusalOnly() {
@@ -433,19 +457,13 @@
       const to = !S.store.wait_on;
       return act(async () => { await rpc('sop_store_switch_set', { p_wait: to }); S.msg = 'The floor waits for the store: ' + (to ? 'On' : 'Off') + '.'; await loadBoard(); draw(); });
     }
-    if (t.dataset.entered && S.stock && CONFIG.stock_by_hand) {   /* 88b: Entered by hand; the database checks the person and the voucher again and writes the History row */
-      const k = t.dataset.entered.split('|'), inp = document.querySelector('[data-ref="' + t.dataset.entered + '"]'), ref = inp ? inp.value : '';
-      const why = E2.pmEnteredCheck(ref);
-      if (why) { return alertLine('Not entered: ' + why); }
-      return act(async () => { await rpc('sop_stock_entered', { p_kind: k[0], p_wo: k[1], p_section: k[2] ? Number(k[2]) : null, p_ref: ref.trim() }); S.msg = 'Entered: ' + k[1] + ' ' + ref.trim() + '.'; await loadBoard(); draw(); });
-    }
     if (t.dataset.tsave && S.calls) {   /* 90: the database checks the person and the numbers again and writes the History row */
       const k = t.dataset.tsave, a = document.querySelector('[data-t1="' + k + '"]').value, b = document.querySelector('[data-t2="' + k + '"]').value;
       const why = E.pmCallTimes(a, b);
       if (why) { return alertLine('Not changed: ' + why); }
       return act(async () => { await rpc('sop_call_times_set', { p_kind: k, p_first: Number(a), p_second: Number(b) }); S.msg = 'Calls that move up the line, ' + (KIND_WORD[k] || k) + ': ' + a + ' and ' + b + ' minutes.'; await loadBoard(); draw(); });
     }
-    if (t.dataset.tab) { S.tab = t.dataset.tab; if (S.tab === 'rd') { return act(async () => { await rdLoad(); draw(); }); } if (S.tab === 'reports' && !S.rep) { return act(async () => { await REPORTS.load(); draw(); }); } return draw(); }
+    if (t.dataset.tab) { S.tab = t.dataset.tab; if (S.tab === 'rd') { return act(async () => { await rdLoad(); draw(); }); } if (S.tab === 'used') { return act(async () => { await USED.load(); draw(); }); } if (S.tab === 'reports' && !S.rep) { return act(async () => { await REPORTS.load(); draw(); }); } return draw(); }
     if (t.id === 'rd-add') {   /* 91: the database checks the person and the name again and writes the History row */
       const f = RD.form; f.kind = $('rd-kind').value; f.name = $('rd-name').value; f.note = $('rd-note').value;
       const why = E.pmRdJobCheck(f, (RD.data && RD.data.jobs) || []);
@@ -457,6 +475,7 @@
       return act(async () => { await rpc('sop_rd_job_save', { p: { job_id: id, status: to } }); S.msg = id + ': ' + to + '.'; await rdLoad(); draw(); });
     }
     if (t.closest('#rp')) { return REPORTS.click(t); }
+    if (t.closest('#ud')) { return USED.click(t); }
     if (t.id === 'pm-reload') { return act(async () => { await loadBoard(); draw(); }); }
     if (t.dataset.wo) { S.open = S.open === t.dataset.wo ? null : t.dataset.wo; return draw(); }
     if (t.id === 'pm-new') { return act(async () => { await openForm(); draw(); }); }
@@ -492,6 +511,7 @@
   document.addEventListener('change', function (ev) {
     const el = ev.target;
     if (el.closest && el.closest('#rp-filters')) { return REPORTS.change(el); }
+    if (el.id === 'ud-day') { return USED.change(el); }   /* 96 */
     if (!S.form || !el.closest('#pm-form')) { return; }
     if (el.id === 'pm-sop') { return act(async () => { await pickSop(el.value); draw(); }); }
     if (el.id === 'pm-n') { S.form.n = Math.max(1, Math.min(20, Math.round(Number(el.value) || 1))); fill(); return draw(); }
@@ -509,6 +529,6 @@
       S.timer = setInterval(() => { if (S.tab === 'board') { loadBoard().then(draw).catch(e => banner('The board was not read again: ' + e.message + '.')); } }, 30000);
     } catch (e) { banner('The work orders were not read: ' + e.message + '.'); console.log('[pm] ' + (e.stack || e)); }
   }
-  window.PM_PAGE = { state: S, reload: () => loadBoard().then(draw), reports: REPORTS };
+  window.PM_PAGE = { state: S, reload: () => loadBoard().then(draw), reports: REPORTS, used: USED };
   start();
 })();
