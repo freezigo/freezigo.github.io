@@ -52,6 +52,7 @@
     start: { en: 'Start', gu: 'શરૂ કરો', hi: 'शुरू करें' }, finish: { en: 'Finish', gu: 'પૂરું કરો', hi: 'पूरा करें' },
     hold: { en: 'Hold started', gu: 'હોલ્ડ શરૂ', hi: 'होल्ड शुरू' }, serial: { en: 'Serial', gu: 'સીરીયલ', hi: 'सीरियल' },
     out: { en: 'Sign out', gu: 'બહાર નીકળો', hi: 'बाहर निकलें' },
+    people: { en: 'People', gu: 'લોકો', hi: 'लोग' },   /* 97 (28DEC 1 (1)): drafts for Divyal to check */
     yes: { en: 'YES', gu: 'હા', hi: 'हाँ' }, no: { en: 'NO', gu: 'ના', hi: 'नहीं' },
     'No material': { en: 'No material', gu: 'મટીરીયલ નથી', hi: 'मटीरियल नहीं' }, 'Waiting for QC': { en: 'Waiting for QC', gu: 'QC ની રાહ', hi: 'QC का इंतज़ार' },
     'Machine down': { en: 'Machine down', gu: 'મશીન બંધ', hi: 'मशीन बंद' }, 'Called away': { en: 'Called away', gu: 'બીજે બોલાવ્યા', hi: 'कहीं और बुलाया' },
@@ -570,12 +571,21 @@
   async function officeMe() {
     try { const c = await supa(); const r = await c.rpc('floor_office_me'); return r && !r.error ? r.data : null; } catch (e) { return null; }
   }
+  /* 97 (28DEC 1 (1)): the ERP's rule public.floor_people_rights() read with the ERP login's session; offline or refused: null (no 👥) */
+  async function peopleRights() {
+    if (!S.office) { S.peopleAns = null; return; }
+    let a = null;
+    try { const c = await supa(); const r = await c.rpc('floor_people_rights'); if (r && r.error) { console.log('[floor] people rights: ' + (r.error.message || r.error)); } else { a = r ? r.data : null; } }
+    catch (e) { console.log('[floor] people rights: ' + e.message); }
+    S.peopleAns = S.office ? a : null; if (S.screen === 'settings') { draw(); }
+  }
   function keepMe(me, nx) { S.officeMe = { name: me && me.person ? me.person.name : '', roles: nx.roles || [], view: !!nx.view }; }
   async function officeSwitch() {
     const me = await officeMe(), nx = E.flOfficeNext(me);
     if (nx.screen === 'switch') { return officeViewSwitch(); }
     if (nx.screen === 'office') { S.officeMe = null; S.officeErr = nx.why ? E.flOfficeWhy(nx.why, S.lang) : null; S.screen = 'office'; return draw(); }
     keepMe(me, nx); S.office = { viewer: null }; ls.set(K.office, true); S.officeErr = nx.why ? E.flOfficeWhy(nx.why, S.lang) : null;
+    setTimeout(peopleRights, 0);   /* 97: at each Office sign-in */
     if (nx.auto) { return workAs(nx.auto); }
     S.viewing = null; S.jobs = null; S.person = null; S.screen = 'workas'; draw();
   }
@@ -597,7 +607,7 @@
   async function officeViewSwitch() {
     try {
       const d = await officeView({});
-      S.office = { viewer: d.viewer, roles: d.roles, people: d.people }; ls.set(K.office, true); S.officeErr = null;
+      S.office = { viewer: d.viewer, roles: d.roles, people: d.people }; ls.set(K.office, true); S.officeErr = null; setTimeout(peopleRights, 0);   /* 97 */
     } catch (e) { S.office = null; S.officeErr = e.message.replace(/^.*?(Not shown:)/, '$1'); S.screen = 'office'; return draw(); }
     S.viewing = null; S.jobs = null; S.person = null; S.screen = 'switch'; draw();
   }
@@ -1098,7 +1108,10 @@
     const on = ls.get(K.ring, null) === 'on' && perm() === 'granted';
     const ring = pushThere() && !S.viewing ? '<div class="ringrow">' + (on ? lab('ring-off', '🔕', 'ringstop', 'ringbtn') + lab('ring-test', '🔔', 'testring', 'ringbtn') : lab('ring-on', '🔔', 'ring', 'ringbtn on')) + '</div>' +
       (S.ringMsg ? '<div class="ringmsg" id="ring-msg">' + esc(E.flRingWhy(S.ringMsg, S.lang)) + '</div>' : '') : '';
-    return top(true) + '<button class="out-btn" data-act="signout">' + esc(w('out')) + '</button>' + ring +
+    /* 97 (FROM_UI_CHAT_28DEC part 1 (1)): 👥 the ERP's Production people page in a new tab, for an ERP login the ERP's rule lets in */
+    const purl = E.flPeopleShown(S.peopleAns, !!S.office) ? E.flPeopleUrl(CONFIG.online && CONFIG.online.home_url) : '';
+    const people = purl ? '<a class="icon-btn lab peoplebtn" data-act="people" href="' + esc(purl) + '" target="_blank" rel="noopener"><span class="ic">👥</span><small>' + esc(w('people')) + '</small></a>' : '';
+    return top(true) + people + '<button class="out-btn" data-act="signout">' + esc(w('out')) + '</button>' + ring +
       '<div class="builds">Floor App ' + esc(CONFIG.floor_build) + ' · SOP Builder ' + esc(CONFIG.builder_build) + ' · ' + esc(dev) + '</div><div class="grow"></div>';
   }
   function drawOverlay() {
@@ -1344,7 +1357,7 @@
       if (S.token) { await ringDrop(); rpc('floor_sign_out', { p_token: S.token }).catch(() => null); S.token = null; ls.del(K.token); }
       workAsClear(); S.person = null; S.jobs = null; return officeViewSwitch();
     }
-    if (a === 'office-out') { S.officeMe = null; S.office = null; S.viewing = null; S.jobs = null; S.person = null; S.officeErr = null; ls.del(K.office); S.screen = 'signin'; loadPeople(); return draw(); }
+    if (a === 'office-out') { S.peopleAns = null; S.officeMe = null; S.office = null; S.viewing = null; S.jobs = null; S.person = null; S.officeErr = null; ls.del(K.office); S.screen = 'signin'; loadPeople(); return draw(); }
     if (a === 'view-role') { return viewAs({ role: el.dataset.k }); }
     if (a === 'view-person') { return viewAs({ person: el.dataset.id }); }
     if (a === 'view-back') { S.viewing = null; S.jobs = null; S.person = null; S.wo = null; S.run = null; S.overlay = null; S.screen = 'switch'; return draw(); }
@@ -1478,7 +1491,7 @@
       if (why.length < 2) { if (inp) { inp.focus(); } return; }
       queue({ kind: 'rd_stop', run_id: el.dataset.run, why: why }); return draw();
     }
-    if (a === 'settings') { return go('settings'); }
+    if (a === 'settings') { S.peopleAns = null; setTimeout(peopleRights, 0); return go('settings'); }   /* 97: read again each time ⚙ opens */
     /* 84 (items 17 to 21): 🙋 */
     if (a === 'help') {
       const c0 = S.screen === 'step' || S.screen === 'defect' ? current() : null, st = c0 && c0.list[c0.next.index];
@@ -1539,7 +1552,7 @@
       await ringDrop();   /* 91 (part 12 A step 3): first, so the phone stops ringing for this person */
       try { await rpc('floor_sign_out', { p_token: S.token }); } catch (e) { /* offline: the token ends in 7 days */ }
       if (S.via === 'ERP login') { S.office = null; S.officeMe = null; ls.del(K.office); }   /* 92: the ERP login stays in the browser; Office sign-in again goes to Work as */
-      workAsClear(); S.token = null; ls.del(K.token); S.screen = 'signin'; loadPeople(); return draw();
+      S.peopleAns = null; workAsClear(); S.token = null; ls.del(K.token); S.screen = 'signin'; loadPeople(); return draw();
     }
     if (a === 'card') {
       S.wo = el.dataset.wo; S.section = Number(el.dataset.sec); S.run = el.dataset.run || null; S.entry = ''; S.slip = false; S.noHelperBy = null;

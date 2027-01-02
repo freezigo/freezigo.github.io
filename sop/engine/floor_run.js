@@ -904,6 +904,24 @@ const ENGINE_FLOOR_RUN = (function () {
     if (office) { return true; }
     return (roles || []).some(r => r !== 'Lead' && r !== 'Helper');
   }
+  /* flPeopleShown(answer, office) → the 👥 People button in the ⚙ sheet (build 97, FROM_UI_CHAT_28DEC part 1 (1); Vishal 28 Dec 2026 13:20 IST
+     "2"): only for an ERP login (office: the Office sign-in, Work as or 👁 View) that the ERP's rule public.floor_people_rights() lets in,
+     manage or roles exactly true. answer: that rule's answer read now (an object, or the same as a one-row list; guess 560, 75%); null
+     (offline, refused, not asked) → no button. A PIN sign-in never shows it. */
+  function flPeopleShown(answer, office) {
+    if (!office) { return false; }
+    const a = Array.isArray(answer) ? answer[0] : answer;
+    if (!a || typeof a !== 'object' || a.ok === false) { return false; }
+    return a.manage === true || a.roles === true;
+  }
+  /* flPeopleUrl(home) → the ERP's Production people page (#/floor-people) on the ERP's home address (CONFIG.online.home_url); no home → ''
+     (no button: never a made-up address) */
+  function flPeopleUrl(home) {
+    const h = String(home || '').trim();
+    if (!h) { return ''; }
+    const base = h.split('#')[0];
+    return (base.endsWith('/') ? base : base + '/') + '#/floor-people';
+  }
   /* ---- build 91 (handover\FLOOR_PEOPLE.md part 12 A; spec/example_push_rd_91.md): ringing a shut phone (web push) ---- */
   const RING_WORDS = {
     token: { en: 'Sign in again.', gu: 'ફરી સાઇન ઇન કરો.', hi: 'फिर से साइन इन करें।' },
@@ -1041,7 +1059,7 @@ const ENGINE_FLOOR_RUN = (function () {
   }
   return { flSignInTiles, flOfficeNext, flOfficeWhy, flWorkAsPerson, flWorkAsShown,
     flRingWhy, flRingCard, flRingKeep, flRingKey, flRingSameKey, flRdOtherCheck, flRdState, flRdCanStart, flRdLong,
-    flHomeShown, flAlsoLine, flFirstCalled, flDoorAsk, flDoorWhy, flSectionMachines, flMaintPeople, flMaintState, flStoreWait, flStoreCards, flStoreItems, flViewScope, flViewBar, flViewAllowed, flSecName, flWarnText, flNeedsDraft, flSignRole, flCheckLine, flToolName, flRepeatOf, flTapView, flWait, flWaitLeft, flGoodBad, flListItems, flSerialWrite, flSetupAnswer, flHelpers, flUnitWord,
+    flHomeShown, flPeopleShown, flPeopleUrl, flAlsoLine, flFirstCalled, flDoorAsk, flDoorWhy, flSectionMachines, flMaintPeople, flMaintState, flStoreWait, flStoreCards, flStoreItems, flViewScope, flViewBar, flViewAllowed, flSecName, flWarnText, flNeedsDraft, flSignRole, flCheckLine, flToolName, flRepeatOf, flTapView, flWait, flWaitLeft, flGoodBad, flListItems, flSerialWrite, flSetupAnswer, flHelpers, flUnitWord,
     flAutoHelp, flHelpRoute, flHelpState, flHelpInbox, flHelpOpen, flEscalate, HELP_REASONS,
     flFailView, flIfFail, flDoneFails, flCanEdit, flValues, flParts, flCheckText, flRestartNext, flRunSteps, flNeeds, flCards, flSteps, flView, flNext, flSkip, flAsks, flRepeat, flRepairs, flSetups, flJudge, flWarnIcons, flDefects, flSummary, flSuper, flCanSign, flQcNone, flPicCaption, flCallList, flCalls, flRoles, flCrewList, flNewMark, flInstallCase,
     flLine, flDefectName, flDoneView, flTimeShown, flQueue, flCanUndo, flSignUndoLeft, flWhyIcon, flPhotoFiles, flPhotoNames, flStepPhoto, flDefectPhoto, flPhotoAsk, flPhotoKeep, flStepPictures, flDrawings, flHoldPhotoNames, PAUSE_REASONS };
